@@ -1,6 +1,6 @@
-# Who Would Win? — 40k MathHammer Dungeon
+# There Is Only War
 
-A grimdark, zero-build Warhammer 40,000 **Head-to-Head Duel** game hosted on GitHub Pages. Click your champion to instantly fight across a **5-floor escalating Daily Dungeon** — ending in a **3,500-point Warlord Titan Boss Battle** — sized to fit cleanly on a single desktop or mobile screen with zero scrolling.
+A grimdark, zero-build Warhammer 40,000 **Head-to-Head MathHammer Dungeon** game hosted on GitHub Pages. Click your champion to instantly fight across a **5-floor escalating Daily Dungeon** — ending in a **3,500-point Warlord Titan Boss Battle** — sized to fit cleanly on a single desktop or mobile screen with zero scrolling.
 
 **Live app:** https://evan-freeman.github.io/how-many-guardsmen/
 

@@ -1,4 +1,4 @@
-// "Who Would Win?" — Doodle-first, single-click 40k MathHammer Dungeon controller.
+// "There Is Only War" — Doodle-first, single-click 40k MathHammer Dungeon controller.
 import { UNITS, DUNGEON_STAGES, ENGAGEMENTS, PAINT_PACES } from "./data.js";
 import {
   getUnitById,
@@ -104,7 +104,7 @@ function extractBubble(svg) {
 function renderGallery() {
   const shell = document.querySelector(".app-shell");
   if (!shell) return;
-  document.title = "Doodle Gallery — Who Would Win?";
+  document.title = "Doodle Gallery — There Is Only War";
   const cards = DOODLE_IDS.map((id) => {
     const unit = getUnitById(id);
     const name = unit?.name || id;
@@ -973,7 +973,7 @@ function copyDailyScore() {
   const rank = getRankForScore(total, 5000);
   const emojis = results.map((r, i) => (i === 4 && r.result.correct ? "👑" : r.result.emoji)).join("");
   const text = [
-    `Who Would Win? (40k Dungeon) — Daily #${state.dungeon.dayNumber}`,
+    `There Is Only War — Daily #${state.dungeon.dayNumber}`,
     `${emojis}  ${cleared}/5 Cleared · ${fmtNum(total)} / 5,000`,
     `Rank: ${rank.title}`,
     `https://evan-freeman.github.io/how-many-guardsmen/`,
