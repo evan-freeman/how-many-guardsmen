@@ -1,0 +1,160 @@
+# Roadmap — Who Would Win? (40k MathHammer Dungeon)
+
+**Live app:** https://evan-freeman.github.io/how-many-guardsmen/  
+**Current baseline:** `v1.0` (commit `416463e`) — 19 dual-sided 10th-edition-inspired units, 19 bespoke napkin/Flork doodles, 1,500-trial Monte Carlo simulator (`engine.js`), compact tumbling felt D6 dice tray (`dicetray.js`), single-click instant fights, zero-scroll 5-floor Daily Dungeon + Endless Arena, and `⚙ DETAILS` drawer (Contender Dossier, Munitorum Plastic Cost Receipt, Attrition Curve, Victory Turns, Weapon Funnels, and Duel Sandbox).
+
+---
+
+## Core Guardrails (Non-Negotiable Invariants)
+
+1. **100% static on GitHub Pages** — zero build step, zero backend server, pure ES modules + `localStorage` + URL-encoded share links.
+2. **Doodles-only, zero-AI visual identity** — bespoke SVG napkin/Flork comedy art with zero mirrored `<text>` inside horizontally flipped Side B `<g>` transforms.
+3. **Single-click pick & fight** — clicking a contender card (or pressing `A`/`B`/`1`/`2`/`←`/`→`) immediately locks in and runs the `~1.15s` clash cadence.
+4. **Zero-scroll single-screen layout** — the entire active stage through `FLOOR N →` fits within a single viewport (`btnNext.bottom <= window.innerHeight`) on desktop (`1280×720`, `1280×800`) and mobile (`375×812`).
+5. **Minimalistic default, deep detail on demand** — punchy arcade stage by default; profiles, full receipts, career stats, and archives live cleanly inside `⚙ DETAILS`.
+
+---
+
+## Milestone Flow
+
+```mermaid
+flowchart LR
+  M1["M1: Swarm Doodle Art Pass & Reactions"] --> M2["M2: Why They Won & Richer Twists"]
+  M2 --> M3["M3: Roster & Boss Expansion (36+ Units)"]
+  M3 --> M4["M4: Daily Habit, Streaks & Archive"]
+  M4 --> M5["M5: Static Social Sharing & Bonus Modes"]
+  M5 --> M6["M6: Top-Down Mini-RTS Battle View"]
+  M6 -.-> Opt["Optional Future: Live Backend Features"]
+```
+
+---
+
+## Milestone 1 — Swarm Doodle Art Pass & Expressive KO Reactions (`P0 · Complete`)
+
+**Goal:** Elevate the bespoke napkin doodles into a signature, hilariously expressive art style and split `doodles.js` so parallel `/swarm` art workers can polish existing units and add new factions with zero file collisions.
+
+- **Swarm-Ready Modularization:**
+  - Split monolithic `doodles.js` (503 lines) into:
+    - `doodles/core.js` — shared lined notebook background, unmirrored speech-bubble renderer, shared ink/marker palette, and expression helpers (`xEye`, `spiralEye`, `bandaid`, `star`, `dizzyOrbit`, `bump`, `sweatDrop`, `groundShadow`).
+    - `doodles/imperium_troops.js` — Cadian, Krieg, Intercessor, Custodian, Deathwing Knight.
+    - `doodles/imperium_heavy.js` — Guilliman, Baneblade, Knight Castellan, Warlord Titan.
+    - `doodles/chaos.js` — Great Unclean One, Mortarion, Angron.
+    - `doodles/xenos.js` — Gretchin, Ork Boy, Ork Stompa, Termagant, Necron Warrior, Nightbringer, T'au Fire Warrior *(ready to split further as Aeldari, Drukhari, and Votann arrive in M3)*.
+    - `doodles.js` — thin barrel/registry exporting `renderDoodleSVG` and `DOODLE_IDS` (preserving `marine` → `intercessor` alias).
+- **Full Art Pass on All 19 Existing Doodles:**
+  - Stronger silhouette separation, crisper ink weight hierarchy (`#22201D` heavy outer contour vs. fine interior details), subtle marker/highlighter color pops, and funnier faction sight-gags.
+  - Verified legibility at both mobile (`132×132px`) and desktop (`200×200px`) card sizes.
+- **Pure Expressive KO Doodles (Option A — No Center `K.O.` Pill):**
+  - Upgrade signature to `renderDoodleSVG(unitId, side = "A", state = "idle")` supporting **`idle`** and **`ko`**.
+  - On defeat, replace the old center crimson `K.O.` CSS pill with a bespoke **`ko`** doodle (`X_X` eyes, askew helmets/pauldrons/wings, band-aids, dizzy stars, tipsy KO speech bubbles like `"PEW..."`, `"CELL #REF!"`, `"NOT ENUFF..."`) with crisp light desaturation so the joke reads unobstructed.
+- **Built-In Dev Art Gallery (`?gallery=1`):**
+  - Lightweight contact sheet gated behind `?gallery=1` rendering all 19 units across `idle` (Side A), `ko` (Side A), and `ko` (Side B) for rapid visual QA during art swarms without affecting normal players.
+
+### Additional Doodle States Exploration *(Queued Follow-Up)*
+- **Victory pose:** smug grins, crowns/confetti/sparkle halos, celebratory poses & victory speech bubbles (e.g., `"AS CALCULATED"`, `"EZ"`, `"TOO MANY SHOVELS"`).
+- **Attacking / firing clash frame:** brief dynamic mid-battle frame flashed during the `~1s` clash animation.
+- **Nervous / sweating reaction:** subtle sweat drops & worried brows on coin-flip (`<60%`) odds or card hover.
+- **Boss-phase hype poses:** dramatic glowing/charging idle variants for Floor V bosses.
+
+---
+
+## Milestone 2 — "Why They Won" Math Insights, Richer Twists & Combat Juice (`P1`)
+
+**Goal:** Turn every reveal into an instant tabletop "aha!" moment with a crisp 1-line explanation of the decisive MathHammer factor, richer battlefield modifiers, and snappier faction-flavored combat FX.
+
+- **1-Line "Why They Won" Takeaway (`engine.js`, `app.js`):**
+  - Extend `simulateDuel()` to accumulate aggregate telemetry per side (wounds soaked by armor vs. invuln vs. FNP, Lethal/Devastating/Sustained wound shares, overkill damage wasted, Turn-1 first-mover win delta, and Blast bonus attacks).
+  - Synthesize **one punchy takeaway line** for reveal / `⚙ DETAILS` (e.g., `"4+++ Feel No Pain soaked ~68 wounds"` or `"Overkill wasted 44% of D6+2 shots"`), keeping the reveal deck strictly zero-scroll.
+- **Expanded Tabletop Twists (`data.js`, `engine.js`):**
+  - Grow `TWISTS` from **6 → 12–14** memorable 10th-ed modifiers: e.g., *Overwatch Hell*, *Railgun Day (No Invulns)*, *4++ Warp Shield*, *Deadly Demise*, *Glass Cannon (+1 to Wound)*, *Turn-1 Alpha Strike*, *Trench Brawl (-1 to Hit Ranged)*, and *Close Quarters*.
+  - Allow optional twist modifiers on Floor IV (Super-Heavy) and Floor V (Boss) for extra daily variety.
+- **Faction-Flavored Clash FX (`app.js`, `audio.js`):**
+  - Distinct projectile trails, impact bursts, and micro-shake profiles per weapon class (green gauss fizz, golden titan beam flare, arcing shovel clangs, Ork dakka scatter) while preserving the snappy `~1.15s` duel cadence.
+
+---
+
+## Milestone 3 — Roster & Boss Expansion: 19 → 36+ Units (`P1`)
+
+**Goal:** Double unit diversity, represent every major 40k archetype, and turn Floor V into a rotating Colossal Boss Gauntlet.
+
+- **Floor V Boss Rotation (1 → 4 Colossal Bosses):**
+  - Keep **Warlord Titan** and add **Hierophant Bio-Titan** (Tyranids), **T'au Manta** (T'au Empire), and **Khorne Lord of Skulls** or **Reaver Battle Titan**, deterministically chosen per daily seed.
+- **17+ New Iconic Units & Missing Factions** (with parallel `/swarm` doodles in `doodles/*.js`):
+  - **Aeldari & Drukhari:** Howling Banshees, Avatar of Khaine, Kabalite Warriors.
+  - **Imperium:** Battle Sisters, Skitarii Rangers, Grey Knight Paladins, Leman Russ Battle Tank, Redemptor Dreadnought, Lion El'Jonson.
+  - **Chaos:** Chaos Legionaries, Abaddon the Despoiler, Rubric Marines, Magnus the Red.
+  - **Xenos:** Ghazghkull Thraka, Carnifex, The Swarmlord, T'au Crisis Battlesuits, Hearthkyn Warriors (Leagues of Votann), The Silent King.
+- **Seed Versioning & Roster Verification Harness:**
+  - Version daily seeds (e.g., `www-40k-dungeon-v2::`) or date-gate expanded pools so archive days from Milestone 4 remain reproducible forever.
+  - Add a repeatable Node verification script checking all unit stats, weapon parsing, all 3 doodle states (`idle` / `victory` / `ko`), zero flipped `<text>`, economy math, and strictly non-increasing `winnerTimeline`.
+
+---
+
+## Milestone 4 — Daily Habit, Persistence, Career Stats & Past Days Archive (`P2`)
+
+**Goal:** Reward daily check-ins with persistent runs, streak tracking, lifetime accuracy telemetry, and a replayable Past Days archive — all stored locally with zero login or backend.
+
+- **Full Run Persistence (`storage.js`):**
+  - Save today's in-progress and completed Daily Dungeon picks, points, timestamps, and final rank in `localStorage` (`www40k_daily_history_v1`, alongside existing `www40k_best_streak_v1`).
+  - Reloading mid-run seamlessly resumes on the current floor without resetting progress.
+- **Daily Streak & Career Stats (`Stats` tab inside `⚙ DETAILS`):**
+  - Current & best daily streak, dungeons completed, lifetime accuracy %, upset-call accuracy (`<65%` favorites), Floor V Boss clear rate, and cumulative grey plastic USD & Nuln Oil pots witnessed.
+- **Past Days Archive:**
+  - Compact day-number / date selector from `DAY_ONE_STR` (`2026-12-27`) through today so players can replay older Daily Dungeons without altering today's live streak.
+
+---
+
+## Milestone 5 — Static Social Sharing, Challenge Links & Bonus Modes (`P2 / P3`)
+
+**Goal:** Make matchups effortlessly shareable in group chats/Discord and add fun side challenges while staying 100% static on GitHub Pages.
+
+- **Shareable `?duel=` Challenge Links:**
+  - Encode any revealed duel or Duel Sandbox setup + sender's pick into compact URL query/hash params (`?duel=...`).
+  - Opening the link loads a focused single-fight **Challenge Card** where a friend picks first and immediately sees both picks vs. the MathHammer verdict.
+- **Comic-Strip Scorecard PNG Export:**
+  - One-click `📸 SHARE CARD` button on the Scorecard rendering a crisp canvas PNG (Boss doodle in victory/KO state, 5-floor badges, rank stamp, total plastic cost) with Web Share / clipboard / download support.
+- **Bonus Modes (tucked cleanly into mode selector):**
+  - **Dollar-Matched Arena ("Who Wins Per \$150?"):** Equalize forces by GW retail USD instead of tabletop points.
+  - **Classic "How Many?" Slider Challenge:** Reintroduce the original Guardsmen-count estimation challenge as an optional mode.
+
+---
+
+## Milestone 6 — Top-Down Tabletop / Mini-RTS Battle Visualizer (`P2 / P3`)
+
+**Goal:** Let players watch the matchup play out from a classic top-down tabletop / mini-RTS perspective using pre-baked turn-by-turn casualties straight from `engine.js` (zero extra simulation cost, 100% static `<canvas>`).
+
+- **Built Directly on Existing Data:**
+  - Every unit in `data.js` already carries `baseMm` (`25mm` Guardsmen up to `300mm` Warlord Titan bases), `side.count`, `engagement` (`shootout` / `clash` / `melee`), and `unit.projectile`.
+  - Pre-baked per-turn `modelsA` / `modelsB` attrition comes straight from `winnerTimeline` / `turnTimeline` in `engine.js` (zero upward healing).
+- **Pre-Baked Visual Battle Playback (`battlemap.js`):**
+  - Deterministic tabletop `<canvas>` drawing scaled circular miniature bases in formation (horde firing lines & swarms vs. towering monster/vehicle/titan bases, with subtle grid/terrain cover overlays on twist floors).
+  - Models advance/charge on `clash` & `melee` (or hold firing lanes on `shootout`), trade colored weapon tracers/beams/slashes, and pop into red `✕` markers / smoke puffs synced directly to the pre-baked turn timeline — clustered into squad tokens with count pips for mega-hordes (500+ models) so playback stays smooth at 60fps on mobile.
+- **Placement Options (Preserving Zero-Scroll Default):**
+  - **Primary (Zero default clutter):** Dedicated **`🗺️ BATTLE MAP`** tab/panel inside `⚙ DETAILS` post-reveal with `▶ Replay`, `1× / 2×` speed, and turn scrubber (`T1 → T5`).
+  - **Optional toggle / inline stage mode:** Compact live top-down battle strip playing during the `~1.15s` clash or a lightweight stage toggle (`✏️ DOODLES` | `🗺️ RTS VIEW`) without adding vertical scroll.
+- **Scheduling Note:** Independent of Milestones 4–5 — can be pulled forward anytime after Milestone 2.
+
+---
+
+## Optional Future Tier — Live Backend Features *(Deferred)*
+
+To preserve zero-cost, zero-maintenance static hosting on GitHub Pages, cross-user features are intentionally **out of scope** for Milestones 1–6:
+
+- Live **"% of players who picked A vs B"** polls
+- **Global Daily Leaderboards**
+- **Community Matchup Voting / Submissions**
+
+If we ever choose to add a lightweight backend later, a thin `telemetry.js` adapter can plug into reveal and scorecard events without disturbing the static core.
+
+---
+
+## Progress Tracker
+
+- [x] **v1.0 — Core Dungeon & UX Redesign (`416463e`):** 19 units, 19 doodles (memes cut), single-click fights, compact felt dice tray, zero-scroll desktop & mobile layout, `⚙ DETAILS` drawer (Dossier, Receipt, Charts, Sandbox)
+- [x] **Milestone 1:** Swarm Doodle Art Pass & Expressive Reactions (`doodles/` split, 3 states, `?gallery=1`)
+- [ ] **Milestone 2:** "Why They Won" Takeaways, Richer Twists & Clash FX
+- [ ] **Milestone 3:** Roster & Boss Expansion (19 → 36+ units, 4 rotating bosses, seed versioning)
+- [ ] **Milestone 4:** Daily Habit (`storage.js`, streak, career stats, Past Days archive)
+- [ ] **Milestone 5:** Static Social Sharing (`?duel=`, PNG Scorecard, bonus modes)
+- [ ] **Milestone 6:** Top-Down Tabletop / Mini-RTS Battle Visualizer (`battlemap.js`, pre-baked `baseMm` playback)
+- [ ] **Optional Future:** Live Backend Features *(deferred)*

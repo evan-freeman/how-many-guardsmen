@@ -480,11 +480,13 @@ kbd {
   transform: rotate(-2.5deg) translateY(5px);
 }
 
-/* Filter descendants individually so .ko-badge stays vivid crimson */
-.fighter-card.card-defeated .portrait-slot,
+/* Keep expressive KO doodle crisp instead of dark grey mud */
+.fighter-card.card-defeated .portrait-slot {
+  filter: saturate(0.62) brightness(0.92);
+}
 .fighter-card.card-defeated .count-pill,
 .fighter-card.card-defeated .fighter-meta {
-  filter: grayscale(0.86) brightness(0.56);
+  filter: saturate(0.65) brightness(0.82);
 }
 
 .fighter-card:not(.selectable) {
@@ -626,30 +628,14 @@ kbd {
   display: none;
 }
 
-/* Hand-Drawn Tilted Crimson K.O. Pill */
-.ko-badge {
-  position: absolute;
-  top: 46%;
-  left: 50%;
-  z-index: 6;
-  transform: translate(-50%, -50%) rotate(-12deg) scale(1);
-  background: var(--crimson);
-  color: #fff7e6;
-  border: 2.5px solid var(--ink);
-  border-radius: 6px;
-  padding: 2px 10px;
-  font-size: clamp(1rem, 2.2vw, 1.35rem);
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  box-shadow: 3px 3px 0 var(--ink);
-  text-shadow: 1.5px 1.5px 0 var(--ink);
-  pointer-events: none;
-  animation: koPop 0.22s cubic-bezier(0.22, 1.5, 0.36, 1) forwards;
+/* Subtle pop when swapping portrait to expressive KO doodle */
+.portrait-slot.is-ko svg {
+  animation: koSwapPop 0.22s ease-out;
 }
 
-@keyframes koPop {
-  0% { transform: translate(-50%, -50%) rotate(-24deg) scale(2); opacity: 0; }
-  100% { transform: translate(-50%, -50%) rotate(-12deg) scale(1); opacity: 1; }
+@keyframes koSwapPop {
+  0% { transform: scale(1.07); }
+  100% { transform: scale(1); }
 }
 
 .fighter-meta {
@@ -1777,6 +1763,73 @@ kbd {
   opacity: 0.8;
 }
 
+/* ==================== DEV DOODLE GALLERY (?gallery=1) ==================== */
+.gallery-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 0 18px;
+}
+
+.gallery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--brass-dim);
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+}
+
+.gallery-card {
+  background: var(--iron-deep);
+  border: 1.5px solid var(--iron-line);
+  border-top: 3px solid var(--brass);
+  border-radius: 9px;
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.gallery-variants {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.gallery-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.gallery-cell svg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 4px;
+  display: block;
+}
+
+.gallery-label {
+  font-size: 0.64rem;
+  line-height: 1.2;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ==================== MOBILE (<= 680px, ZERO-SCROLL AT 375x812) ==================== */
 @media (max-width: 680px) {
   .hide-sm {
@@ -1950,11 +2003,6 @@ kbd {
 
   .cta-key {
     display: none;
-  }
-
-  .ko-badge {
-    font-size: 1rem;
-    padding: 2px 7px;
   }
 
   .fighter-meta {

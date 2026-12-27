@@ -17,7 +17,7 @@ import {
   fmtHours,
   clamp,
 } from "./engine.js";
-import { renderDoodleSVG } from "./doodles.js";
+import { DOODLE_IDS, renderDoodleSVG } from "./doodles.js";
 import { createDiceTray } from "./dicetray.js";
 import { sound } from "./audio.js";
 
@@ -86,13 +86,59 @@ function portraitIdFor(side) {
   return side.unit.id === "intercessor" && side.count === 1 ? "marine" : side.unit.id;
 }
 
-function renderFighterPortrait(slotEl, side, sideKey, salt) {
+function renderFighterPortrait(slotEl, side, sideKey, salt, mood = "idle") {
   if (!slotEl) return;
   const pid = portraitIdFor(side);
-  const artKey = `doodle:${salt}:${sideKey}:${pid}`;
+  const artKey = `doodle:${salt}:${sideKey}:${pid}:${mood}`;
+  slotEl.classList.toggle("is-ko", mood === "ko");
   if (slotEl.dataset.artKey === artKey && slotEl.childElementCount > 0) return;
   slotEl.dataset.artKey = artKey;
-  slotEl.innerHTML = renderDoodleSVG(pid, sideKey, salt);
+  slotEl.innerHTML = renderDoodleSVG(pid, sideKey, mood);
+}
+
+function extractBubble(svg) {
+  const m = svg.match(/aria-label="([^"]*) doodle"/);
+  return m ? m[1] : "";
+}
+
+function renderGallery() {
+  const shell = document.querySelector(".app-shell");
+  if (!shell) return;
+  document.title = "Doodle Gallery — Who Would Win?";
+  const cards = DOODLE_IDS.map((id) => {
+    const unit = getUnitById(id);
+    const name = unit?.name || id;
+    const idleA = renderDoodleSVG(id, "A", "idle");
+    const koA = renderDoodleSVG(id, "A", "ko");
+    const koB = renderDoodleSVG(id, "B", "ko");
+    const idleBubble = extractBubble(idleA);
+    const koBubble = extractBubble(koA);
+    return `
+      <article class="gallery-card">
+        <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px;">
+          <strong class="font-display" style="font-size:0.95rem; color:var(--parchment);">${name}</strong>
+          <span class="font-mono-num" style="font-size:0.64rem; color:var(--muted);">${id}</span>
+        </div>
+        <div class="gallery-label" style="text-align:left;">idle: &ldquo;${idleBubble}&rdquo; &middot; ko: &ldquo;${koBubble}&rdquo;</div>
+        <div class="gallery-variants">
+          <div class="gallery-cell">${idleA}<span class="gallery-label font-mono-num">idle (A)</span></div>
+          <div class="gallery-cell">${koA}<span class="gallery-label font-mono-num">ko (A)</span></div>
+          <div class="gallery-cell">${koB}<span class="gallery-label font-mono-num">ko (B)</span></div>
+        </div>
+      </article>`;
+  }).join("");
+
+  shell.innerHTML = `
+    <section class="gallery-view" aria-label="Doodle art contact sheet">
+      <header class="gallery-head">
+        <div>
+          <h1 class="app-title font-display">DOODLE GALLERY (${DOODLE_IDS.length})</h1>
+          <div class="font-mono-num" style="font-size:0.7rem; color:var(--muted); margin-top:3px;">idle (A) &middot; ko (A) &middot; ko (B) &mdash; zero flipped speech-bubble text</div>
+        </div>
+        <a href="./" class="icon-btn font-display" style="text-decoration:none; color:var(--brass); border-color:var(--brass-dim);">&larr; Back to Dungeon</a>
+      </header>
+      <div class="gallery-grid">${cards}</div>
+    </section>`;
 }
 
 function bumpScorePlate() {
@@ -107,6 +153,10 @@ function bumpScorePlate() {
 // INITIALIZATION
 // =========================================================================
 function init() {
+  if (new URLSearchParams(window.location.search).get("gallery") === "1") {
+    renderGallery();
+    return;
+  }
   state.dungeon = generateDailyDungeon(getTodayDateStr());
   state.endlessMatch = generateEndlessDuel(Math.random, "");
   diceTray = createDiceTray({
@@ -434,14 +484,14 @@ function renderMain() {
   if (state.phase === "pick") {
     cardA.className = "fighter-card card-a selectable";
     cardB.className = "fighter-card card-b selectable";
-    $("ko-badge-a").classList.add("hidden");
-    $("ko-badge-b").classList.add("hidden");
   }
 
   // Bespoke Napkin / Flork Doodles
   const salt = `${state.mode}-${state.floorIdx}-${sideA.unit.id}-${sideB.unit.id}`;
-  renderFighterPortrait($("portrait-a"), sideA, "A", salt);
-  renderFighterPortrait($("portrait-b"), sideB, "B", salt);
+  const moodA = state.phase === "reveal" && duel.winner === "B" ? "ko" : "idle";
+  const moodB = state.phase === "reveal" && duel.winner === "A" ? "ko" : "idle";
+  renderFighterPortrait($("portrait-a"), sideA, "A", salt, moodA);
+  renderFighterPortrait($("portrait-b"), sideB, "B", salt, moodB);
 
   // Count + points pills (no USD pre-reveal)
   const ptsA = Math.round(sideA.count * sideA.unit.pts);
@@ -801,14 +851,15 @@ function triggerDuelClash() {
       $("hp-text-a").textContent = `${fmtNum(Math.round(finalPctA * duel.totalWA))} / ${fmtNum(duel.totalWA)} W`;
       $("hp-text-b").textContent = `${fmtNum(Math.round(finalPctB * duel.totalWB))} / ${fmtNum(duel.totalWB)} W`;
 
+      const salt = `${state.mode}-${state.floorIdx}-${sideA.unit.id}-${sideB.unit.id}`;
       if (duel.winner === "A") {
         $("card-a").classList.add("card-victor");
         $("card-b").classList.add("card-defeated");
-        $("ko-badge-b").classList.remove("hidden");
+        renderFighterPortrait($("portrait-b"), sideB, "B", salt, "ko");
       } else {
         $("card-b").classList.add("card-victor");
         $("card-a").classList.add("card-defeated");
-        $("ko-badge-a").classList.remove("hidden");
+        renderFighterPortrait($("portrait-a"), sideA, "A", salt, "ko");
       }
 
       frame.classList.add("shake-lg");
