@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Guess How Many? — 40k MathHammer Arcade</title>
-  <meta name="description" content="How many Guardsmen does it take to kill Mortarion? A grimdark Warhammer 40,000 arcade guessing game with exact MathHammer hidden in Nerd Mode." />
+  <title>Who Would Win? — 40k MathHammer Dungeon</title>
+  <meta name="description" content="A grimdark Warhammer 40,000 Head-to-Head Duel game. Pick the winner of 5 escalating point-matched MathHammer matchups—ending with a Warlord Titan boss—plus real-world plastic cost receipts and exact Nerd Mode stats." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='10' fill='%231A1C20'/><path d='M32 8L40 28L58 32L40 36L32 56L24 36L6 32L24 28Z' fill='%23D4A843' stroke='%23C8322B' stroke-width='3'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,10 +18,10 @@
     <header class="topbar">
       <div class="topbar-left">
         <div class="mode-switch" role="tablist" aria-label="Game mode">
-          <button id="btn-mode-daily" class="mode-pill active" type="button" role="tab" aria-selected="true">DAILY 5</button>
+          <button id="btn-mode-daily" class="mode-pill active" type="button" role="tab" aria-selected="true">DAILY DUNGEON</button>
           <button id="btn-mode-endless" class="mode-pill" type="button" role="tab" aria-selected="false">ENDLESS</button>
         </div>
-        <span id="round-badge" class="round-badge font-mono-num">ROUND 1 / 5</span>
+        <span id="round-badge" class="round-badge font-mono-num">FLOOR I / V</span>
       </div>
 
       <div id="score-plate" class="score-plate font-mono-num">
@@ -41,56 +41,83 @@
 
     <!-- Compact Title Strip -->
     <div class="stage-header">
-      <h1 class="app-title font-display">GUESS HOW MANY?</h1>
+      <h1 class="app-title font-display">WHO WOULD WIN?</h1>
       <span id="day-subtitle" class="app-sub font-mono-num"></span>
     </div>
 
-    <!-- Main Game Container (hidden when viewing Final Scorecard) -->
-    <main id="game-view" style="display:flex; flex-direction:column; gap:14px;">
+    <!-- 5-Stage Dungeon Progression Track (Daily Mode) -->
+    <nav id="dungeon-track" class="dungeon-track" aria-label="Dungeon floor progress"></nav>
 
-      <!-- Fighting-Game VS Stage -->
-      <section id="arena-frame" class="arena-frame" aria-label="Matchup stage">
+    <!-- Compact Endless Strip (Endless Mode) -->
+    <div id="endless-strip" class="endless-strip hidden">
+      <span id="endless-weight" class="twist-chip font-display">SKIRMISH</span>
+      <span id="endless-streak-text" class="font-mono-num">STREAK: 0 &bull; BEST: 0</span>
+    </div>
+
+    <!-- Main Game Container (hidden on Final Scorecard) -->
+    <main id="game-view" style="display:flex; flex-direction:column; gap:12px;">
+
+      <!-- Fighting-Game Head-to-Head VS Stage -->
+      <section id="arena-frame" class="arena-frame" aria-label="Duel stage">
+        <!-- Engagement & Twist Banner -->
+        <div id="encounter-banner" class="encounter-banner">
+          <span id="encounter-pill" class="encounter-pill font-display">⚔️ FULL BATTLE</span>
+          <span id="encounter-desc" class="encounter-desc">Shoot T1 &rarr; Melee T2+</span>
+        </div>
+
         <div class="vs-grid">
-          <!-- Attacker Portrait Card -->
-          <article id="attacker-card" class="fighter-card">
+          <!-- Contender A Card -->
+          <article id="card-a" class="fighter-card card-a" role="button" tabindex="0" aria-pressed="false" aria-label="Select contender A">
             <span class="rivet tl"></span><span class="rivet tr"></span>
             <span class="rivet bl"></span><span class="rivet br"></span>
+            <div id="pick-ribbon-a" class="pick-ribbon hidden font-display">MY PICK ✓</div>
             <div class="portrait-wrap">
-              <div id="twist-badge" class="twist-badge hidden"></div>
-              <div id="attacker-portrait" style="width:100%; height:100%;"></div>
+              <div id="count-pill-a" class="count-pill font-mono-num">22× &bull; 132 PTS</div>
+              <div id="portrait-a" class="portrait-slot"></div>
             </div>
             <div class="fighter-meta">
-              <h2 id="attacker-name" class="fighter-name font-display">KRIEG GUARDSMAN</h2>
-              <div id="attacker-stats" class="fighter-stats font-mono-num"></div>
+              <h2 id="name-a" class="fighter-name font-display">CONTENDER A</h2>
+              <p id="caption-a" class="meme-caption"></p>
+              <div id="stats-a" class="fighter-stats font-mono-num"></div>
+              <div class="hp-wrap">
+                <div class="hp-track">
+                  <div id="hp-fill-a" class="hp-fill hp-fill-a"></div>
+                </div>
+                <div id="hp-text-a" class="hp-text font-mono-num"></div>
+              </div>
             </div>
           </article>
 
           <!-- Center VS Emblem -->
           <div class="vs-emblem-wrap" aria-hidden="true">
             <div class="vs-emblem">VS</div>
+            <div id="vs-bounty" class="vs-bounty font-mono-num">+600</div>
           </div>
 
-          <!-- Target Portrait Card -->
-          <article id="target-card" class="fighter-card target-card">
+          <!-- Contender B Card -->
+          <article id="card-b" class="fighter-card card-b" role="button" tabindex="0" aria-pressed="false" aria-label="Select contender B">
             <span class="rivet tl"></span><span class="rivet tr"></span>
             <span class="rivet bl"></span><span class="rivet br"></span>
+            <div id="pick-ribbon-b" class="pick-ribbon hidden font-display">MY PICK ✓</div>
             <div class="portrait-wrap">
-              <div id="target-portrait" style="width:100%; height:100%;"></div>
+              <div id="count-pill-b" class="count-pill font-mono-num">1× &bull; 380 PTS</div>
+              <div id="portrait-b" class="portrait-slot"></div>
             </div>
             <div class="fighter-meta">
-              <h2 id="target-name" class="fighter-name font-display">ANGRON</h2>
-              <div id="target-stats" class="fighter-stats font-mono-num"></div>
-              <div class="boss-hp-wrap">
-                <div class="boss-hp-track">
-                  <div id="boss-hp-fill" class="boss-hp-fill"></div>
+              <h2 id="name-b" class="fighter-name font-display">CONTENDER B</h2>
+              <p id="caption-b" class="meme-caption"></p>
+              <div id="stats-b" class="fighter-stats font-mono-num"></div>
+              <div class="hp-wrap">
+                <div class="hp-track">
+                  <div id="hp-fill-b" class="hp-fill hp-fill-b"></div>
                 </div>
-                <div id="boss-hp-text" class="boss-hp-text font-mono-num"></div>
+                <div id="hp-text-b" class="hp-text font-mono-num"></div>
               </div>
             </div>
           </article>
         </div>
 
-        <!-- 2D Clash Animation Canvas -->
+        <!-- 2D Dual-Sided Clash Canvas -->
         <canvas id="clash-canvas"></canvas>
 
         <!-- Slammed Rubber Stamp Verdict -->
@@ -102,81 +129,78 @@
         </div>
       </section>
 
-      <!-- Bottom Deck: Guess State -->
-      <section id="guess-deck" class="deck-panel">
-        <div class="guess-layout">
-          <div class="guess-controls">
-            <p id="guess-prompt" class="guess-prompt font-display">HOW MANY TO TAKE HIM DOWN?</p>
-            <div class="guess-stepper">
-              <button id="nudge-neg-big" type="button" class="nudge-btn">-100</button>
-              <button id="nudge-neg-small" type="button" class="nudge-btn">-10</button>
-              <button id="guess-readout-btn" type="button" class="guess-readout-btn font-mono-num" title="Click to type an exact number">850</button>
-              <input id="guess-inline-input" type="number" min="1" max="500000" class="guess-inline-input font-mono-num hidden" aria-label="Enter exact guess" />
-              <button id="nudge-pos-small" type="button" class="nudge-btn">+10</button>
-              <button id="nudge-pos-big" type="button" class="nudge-btn">+100</button>
-            </div>
-            <div class="slider-wrap">
-              <input id="guess-slider" type="range" min="0" max="1000" value="500" class="arcade-slider" aria-label="Logarithmic guess slider" />
-              <div class="slider-ends font-mono-num">
-                <span id="slider-min-label">1</span>
-                <span>logarithmic scale</span>
-                <span id="slider-max-label">5,000</span>
-              </div>
+      <!-- Bottom Deck: Pick A / B & Roll for Wounds -->
+      <section id="pick-deck" class="deck-panel">
+        <div class="pick-layout">
+          <div class="pick-buttons-wrap">
+            <p id="pick-hint" class="pick-hint font-display">PICK YOUR CHAMPION, THEN ROLL FOR WOUNDS</p>
+            <div class="ab-btn-row">
+              <button id="btn-pick-a" type="button" class="ab-pick-btn ab-pick-a font-display">
+                <span class="ab-tag">A</span>
+                <span id="btn-pick-a-label" class="ab-label">SIDE A</span>
+              </button>
+              <button id="btn-pick-b" type="button" class="ab-pick-btn ab-pick-b font-display">
+                <span class="ab-tag">B</span>
+                <span id="btn-pick-b-label" class="ab-label">SIDE B</span>
+              </button>
             </div>
           </div>
 
-          <button id="btn-send" type="button" class="arcade-btn">SEND THEM IN!</button>
+          <button id="btn-roll" type="button" class="arcade-btn" disabled>🎲 ROLL FOR WOUNDS!</button>
         </div>
       </section>
 
       <!-- Bottom Deck: Reveal State -->
       <section id="reveal-deck" class="deck-panel reveal-panel hidden">
-        <div class="accuracy-row">
-          <div class="accuracy-bar-wrap">
-            <div class="accuracy-track">
-              <div id="accuracy-span" class="accuracy-span"></div>
-              <div id="pin-guess" class="acc-pin guess-pin">
-                <span id="pin-guess-label" class="acc-pin-label"></span>
-                <span class="acc-pin-stem"></span>
-              </div>
-              <div id="pin-exact" class="acc-pin exact-pin">
-                <span id="pin-exact-label" class="acc-pin-label"></span>
-                <span class="acc-pin-stem"></span>
-              </div>
-            </div>
+        <div class="winprob-header">
+          <div class="winprob-meta">
+            <span id="winprob-label-a" class="winprob-side side-a font-mono-num">A: 50%</span>
+            <span id="winprob-summary" class="winprob-center font-mono-num">AVG 3.2 TURNS</span>
+            <span id="winprob-label-b" class="winprob-side side-b font-mono-num">B: 50%</span>
           </div>
           <div id="pts-badge" class="pts-badge">+0 PTS</div>
         </div>
+        <div class="winprob-track" role="img" aria-label="Win probability comparison">
+          <div id="win-bar-a" class="win-bar-a" style="width:50%;"></div>
+          <div id="win-bar-b" class="win-bar-b" style="width:50%;"></div>
+        </div>
 
-        <div class="receipt-strip">
-          <div id="receipt-stats" class="receipt-stats"></div>
-          <p id="receipt-quip" class="receipt-quip"></p>
+        <!-- Torn Parchment Points & Real-World Plastic Cost Receipt -->
+        <div id="cost-receipt" class="receipt-strip">
+          <div class="receipt-head font-mono-num">MUNITORUM REQUISITION &amp; PLASTIC COST COMPARISON</div>
+          <div class="receipt-cols">
+            <div id="receipt-col-a" class="receipt-col"></div>
+            <div class="receipt-vs font-display">VS</div>
+            <div id="receipt-col-b" class="receipt-col"></div>
+          </div>
+          <p id="wallet-verdict" class="receipt-quip"></p>
         </div>
 
         <div class="reveal-footer">
           <button id="btn-show-math" type="button" class="nerd-link">Show the Nerdy Math</button>
-          <button id="btn-next" type="button" class="arcade-btn">NEXT ROUND &rarr;</button>
+          <button id="btn-next" type="button" class="arcade-btn">DESCEND TO FLOOR 2 &rarr;</button>
         </div>
       </section>
     </main>
 
-    <!-- 5-Round Daily Scorecard View -->
-    <section id="scorecard-view" class="scorecard-panel hidden" aria-label="Daily scorecard">
-      <div class="app-sub font-mono-num" id="sc-header">DAILY REQUISITION COMPLETE</div>
+    <!-- 5-Floor Dungeon Clear Scorecard View -->
+    <section id="scorecard-view" class="scorecard-panel hidden" aria-label="Dungeon scorecard">
+      <div class="app-sub font-mono-num" id="sc-header">DUNGEON RUN COMPLETE</div>
       <div class="scorecard-total font-display" id="sc-total">0 / 5,000</div>
+      <div class="scorecard-floors font-mono-num" id="sc-floors">0 / 5 FLOORS CLEARED</div>
       <div class="scorecard-rank font-display" id="sc-rank"></div>
       <p class="receipt-quip" style="color: var(--muted); margin-top:-4px;" id="sc-rank-quip"></p>
       <div class="emoji-strip" id="sc-emojis"></div>
       <div class="scorecard-list" id="sc-list"></div>
       <div class="scorecard-actions">
-        <button id="btn-copy-score" type="button" class="arcade-btn brass-btn">COPY SCORE</button>
-        <button id="btn-sc-endless" type="button" class="arcade-btn">PLAY ENDLESS &rarr;</button>
+        <button id="btn-copy-score" type="button" class="arcade-btn brass-btn">COPY SCORECARD</button>
+        <button id="btn-sc-endless" type="button" class="arcade-btn">PLAY ENDLESS ARENA &rarr;</button>
       </div>
-      <button id="btn-replay-daily" type="button" class="nerd-link">Replay Today's 5 Rounds</button>
+      <button id="btn-replay-daily" type="button" class="nerd-link">Replay Today's Dungeon</button>
     </section>
 
     <footer class="site-footer">
-      Unofficial fan-made satirical MathHammer toy &bull; Approximate 10th/11th-ed stats &amp; US retail prices &bull; Zero AI portraits (hand-coded SVG propaganda art)
+      Unofficial fan-made satirical MathHammer game &bull; Approximate 10th-ed profiles &amp; US retail prices &bull; Zero AI portraits (hand-coded SVG propaganda art)
     </footer>
   </div>
 
@@ -184,12 +208,12 @@
   <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
   <aside id="nerd-drawer" class="nerd-drawer hidden" role="dialog" aria-modal="true" aria-label="Nerd Mode MathHammer Inspector">
     <div class="drawer-header">
-      <span class="font-display" style="font-size:1.2rem; color:var(--brass);">⚙ NERD MODE // EXACT COGITATOR</span>
+      <span class="font-display" style="font-size:1.2rem; color:var(--brass);">⚙ NERD MODE // DUEL COGITATOR</span>
       <button id="btn-nerd-close" class="icon-btn" type="button" aria-label="Close Nerd Mode">CLOSE ✕</button>
     </div>
     <div class="drawer-tabs" role="tablist">
-      <button id="tab-round-math" class="drawer-tab active" type="button" role="tab" aria-selected="true">Round Math</button>
-      <button id="tab-sandbox" class="drawer-tab" type="button" role="tab" aria-selected="false">Sandbox Lab</button>
+      <button id="tab-round-math" class="drawer-tab active" type="button" role="tab" aria-selected="true">Duel Math</button>
+      <button id="tab-sandbox" class="drawer-tab" type="button" role="tab" aria-selected="false">Duel Sandbox</button>
     </div>
     <div class="drawer-body">
       <div id="panel-round-math" style="display:flex; flex-direction:column; gap:12px;"></div>

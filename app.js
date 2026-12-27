@@ -1,14 +1,16 @@
-// "Guess How Many?" — Grimdark 40k arcade guessing game controller.
-import { ATTACKERS, TARGETS, PAINT_PACES, CONF_MODES } from "./data.js";
+// "Who Would Win?" — 40k MathHammer Dungeon controller.
+import { UNITS, DUNGEON_STAGES, ENGAGEMENTS, PAINT_PACES } from "./data.js";
 import {
-  buildEngine,
-  computeHobbyStats,
-  scoreGuess,
-  generateDailyRun,
-  generateEndlessRound,
+  getUnitById,
+  defaultMods,
+  simulateDuel,
+  computeDuelEconomy,
+  scoreDuelPick,
+  generateDailyDungeon,
+  generateEndlessDuel,
   getTodayDateStr,
   getRankForScore,
-  defaultMods,
+  engagementInfo,
   fmtNum,
   fmtUSD,
   fmtPct,
@@ -18,41 +20,40 @@ import {
 import { renderPortraitSVG } from "./portraits.js";
 import { sound } from "./audio.js";
 
-const BEST_STREAK_KEY = "hmg_best_streak_v1";
+const BEST_STREAK_KEY = "www40k_best_streak_v1";
 const $ = (id) => document.getElementById(id);
 
 const state = {
   mode: "daily", // "daily" | "endless"
-  daily: null,
-  roundIdx: 0,
-  dailyResults: [], // { round, result, hobby }
-  endlessRound: null,
+  dungeon: null,
+  floorIdx: 0,
+  dailyResults: [], // { matchup, result }
+  endlessMatch: null,
   endlessStreak: 0,
   endlessBest: (() => {
     try { return Number(localStorage.getItem(BEST_STREAK_KEY)) || 0; } catch { return 0; }
   })(),
   endlessPrevKey: "",
 
-  guess: 100,
-  phase: "guess", // "guess" | "clashing" | "reveal" | "scorecard"
+  pickedSide: null, // null | "A" | "B"
+  phase: "pick", // "pick" | "clashing" | "reveal" | "scorecard"
   lastResult: null,
-  lastHobby: null,
-  lastSim: null,
 
   nerdOpen: false,
   nerdTab: "round", // "round" | "sandbox"
-  nerdChartTab: "curve", // "curve" | "pmf"
+  nerdChartTab: "attrition", // "attrition" | "hist"
   paintPace: "tabletop",
 
   // Sandbox Lab state
   lab: {
-    atkId: "cadian",
-    tgtId: "mortarion",
-    mode: "ranged",
-    conf: "mean",
-    sortCol: "models",
-    sortAsc: true,
-    mods: { ...defaultMods(), rf: true },
+    unitAId: "cadian",
+    countA: 63,
+    unitBId: "mortarion",
+    countB: 1,
+    engagement: "clash",
+    mods: defaultMods(),
+    lastDuel: null,
+    built: false,
   },
 
   animId: null,
@@ -60,32 +61,35 @@ const state = {
   floatingTexts: [],
 };
 
-function currentRound() {
+function currentMatch() {
   if (state.mode === "daily") {
-    return state.daily.rounds[Math.min(state.roundIdx, state.daily.rounds.length - 1)];
+    return state.dungeon.stages[Math.min(state.floorIdx, state.dungeon.stages.length - 1)];
   }
-  return state.endlessRound;
+  return state.endlessMatch;
 }
 
-function sliderFracFromValue(val, bounds) {
-  const ratio = bounds.max / bounds.min;
-  if (ratio <= 1) return 0.5;
-  return clamp(Math.log(clamp(val, bounds.min, bounds.max) / bounds.min) / Math.log(ratio), 0, 1);
+function portraitIdFor(side) {
+  return side.unit.id === "intercessor" && side.count === 1 ? "marine" : side.unit.id;
 }
 
-function valueFromSliderFrac(frac, bounds) {
-  const raw = bounds.min * Math.pow(bounds.max / bounds.min, clamp(frac, 0, 1));
-  return clamp(Math.round(raw), bounds.min, bounds.max);
+function compactStatsLine(side, engagement) {
+  const u = side.unit;
+  const invActive = u.invuln > 0 && !(u.invulnRangedOnly && engagement === "melee");
+  const invTxt = invActive ? `/${u.invuln}++` : "";
+  const fnpTxt = u.fnp > 0 ? `/${u.fnp}+++` : "";
+  const dmgTag = u.dmgMod === "halve" ? " ½D" : u.dmgMod === "minus1" ? " -1D" : "";
+  const weapon = engagement === "melee"
+    ? u.melee[0]?.name
+    : (u.ranged[0]?.name || u.melee[0]?.name);
+  return `T${u.t} · ${u.sv}+${invTxt}${fnpTxt} · ${u.wounds}W${dmgTag} · ${weapon || "Claws"}`;
 }
 
 // =========================================================================
 // INITIALIZATION
 // =========================================================================
 function init() {
-  state.daily = generateDailyRun(getTodayDateStr());
-  state.endlessRound = generateEndlessRound(Math.random, "");
-  state.guess = currentRound().sliderBounds.startValue;
-
+  state.dungeon = generateDailyDungeon(getTodayDateStr());
+  state.endlessMatch = generateEndlessDuel(Math.random, "");
   bindEvents();
   updateMuteUI();
   renderMain();
@@ -97,9 +101,9 @@ function bindEvents() {
     sound.playClick();
     if (state.mode === "daily" && state.phase !== "scorecard") return;
     state.mode = "daily";
-    state.phase = state.dailyResults.length >= 5 ? "scorecard" : "guess";
-    if (state.phase === "guess") {
-      state.guess = currentRound().sliderBounds.startValue;
+    state.phase = state.dailyResults.length >= 5 ? "scorecard" : "pick";
+    if (state.phase === "pick") {
+      state.pickedSide = null;
       state.lastResult = null;
     }
     renderMain();
@@ -108,9 +112,9 @@ function bindEvents() {
   $("btn-mode-endless").addEventListener("click", () => {
     sound.playClick();
     state.mode = "endless";
-    if (!state.endlessRound) state.endlessRound = generateEndlessRound(Math.random, state.endlessPrevKey);
-    state.phase = "guess";
-    state.guess = state.endlessRound.sliderBounds.startValue;
+    if (!state.endlessMatch) state.endlessMatch = generateEndlessDuel(Math.random, state.endlessPrevKey);
+    state.phase = "pick";
+    state.pickedSide = null;
     state.lastResult = null;
     renderMain();
   });
@@ -143,67 +147,34 @@ function bindEvents() {
     renderNerdDrawer();
   });
 
-  // Nudge buttons
-  const nudge = (delta) => {
-    if (state.phase !== "guess") return;
-    sound.playClick();
-    const b = currentRound().sliderBounds;
-    setGuess(state.guess + delta, b);
-  };
-  $("nudge-neg-big").addEventListener("click", () => nudge(-currentRound().sliderBounds.bigStep));
-  $("nudge-neg-small").addEventListener("click", () => nudge(-currentRound().sliderBounds.smallStep));
-  $("nudge-pos-small").addEventListener("click", () => nudge(currentRound().sliderBounds.smallStep));
-  $("nudge-pos-big").addEventListener("click", () => nudge(currentRound().sliderBounds.bigStep));
+  // Contender selection (Portrait Cards + A/B Buttons)
+  const onPickA = () => selectSide("A");
+  const onPickB = () => selectSide("B");
+  $("card-a").addEventListener("click", onPickA);
+  $("card-b").addEventListener("click", onPickB);
+  $("btn-pick-a").addEventListener("click", onPickA);
+  $("btn-pick-b").addEventListener("click", onPickB);
 
-  // Click readout to type exact number
-  $("guess-readout-btn").addEventListener("click", () => {
-    if (state.phase !== "guess") return;
-    $("guess-readout-btn").classList.add("hidden");
-    const inp = $("guess-inline-input");
-    inp.value = String(state.guess);
-    inp.classList.remove("hidden");
-    inp.focus();
-    inp.select();
-  });
-
-  const commitInlineInput = () => {
-    const inp = $("guess-inline-input");
-    if (inp.classList.contains("hidden")) return;
-    const v = Number(inp.value);
-    inp.classList.add("hidden");
-    $("guess-readout-btn").classList.remove("hidden");
-    if (Number.isFinite(v) && v >= 1) {
-      const b = currentRound().sliderBounds;
-      setGuess(clamp(Math.round(v), 1, Math.max(b.max, 500000)), b);
-    }
-  };
-  $("guess-inline-input").addEventListener("blur", commitInlineInput);
-  $("guess-inline-input").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
+  $("card-a").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      commitInlineInput();
-    } else if (e.key === "Escape") {
-      $("guess-inline-input").classList.add("hidden");
-      $("guess-readout-btn").classList.remove("hidden");
+      selectSide("A");
+    }
+  });
+  $("card-b").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      selectSide("B");
     }
   });
 
-  // Slider
-  $("guess-slider").addEventListener("input", (e) => {
-    if (state.phase !== "guess") return;
-    const b = currentRound().sliderBounds;
-    const frac = Number(e.target.value) / 1000;
-    state.guess = valueFromSliderFrac(frac, b);
-    $("guess-readout-btn").textContent = fmtNum(state.guess);
-  });
+  // Primary battle trigger
+  $("btn-roll").addEventListener("click", triggerDuelClash);
 
-  // Fire!
-  $("btn-send").addEventListener("click", triggerClash);
-
-  // Next Round
+  // Next floor / duel
   $("btn-next").addEventListener("click", () => {
     sound.playClick();
-    advanceRound();
+    advanceFloor();
   });
 
   // Scorecard buttons
@@ -211,18 +182,19 @@ function bindEvents() {
   $("btn-sc-endless").addEventListener("click", () => {
     sound.playClick();
     state.mode = "endless";
-    state.endlessRound = generateEndlessRound(Math.random, state.endlessPrevKey);
-    state.phase = "guess";
-    state.guess = state.endlessRound.sliderBounds.startValue;
+    state.endlessMatch = generateEndlessDuel(Math.random, state.endlessPrevKey);
+    state.phase = "pick";
+    state.pickedSide = null;
+    state.lastResult = null;
     renderMain();
   });
   $("btn-replay-daily").addEventListener("click", () => {
     sound.playClick();
     state.mode = "daily";
     state.dailyResults = [];
-    state.roundIdx = 0;
-    state.phase = "guess";
-    state.guess = currentRound().sliderBounds.startValue;
+    state.floorIdx = 0;
+    state.phase = "pick";
+    state.pickedSide = null;
     state.lastResult = null;
     renderMain();
   });
@@ -234,23 +206,57 @@ function bindEvents() {
       return;
     }
     if (state.nerdOpen) return;
-    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
-    if (e.key === "Enter") {
-      if (state.phase === "guess") triggerClash();
-      else if (state.phase === "reveal") advanceRound();
+    const tag = e.target?.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+
+    if (state.phase === "pick") {
+      if (e.key === "ArrowLeft" || e.key === "1" || e.key.toLowerCase() === "a") {
+        selectSide("A");
+      } else if (e.key === "ArrowRight" || e.key === "2" || e.key.toLowerCase() === "b") {
+        selectSide("B");
+      } else if ((e.key === "Enter" || e.key === " ") && state.pickedSide && tag !== "BUTTON" && e.target?.getAttribute?.("role") !== "button") {
+        e.preventDefault();
+        triggerDuelClash();
+      }
+    } else if (state.phase === "reveal" && e.key === "Enter" && tag !== "BUTTON") {
+      advanceFloor();
     }
   });
 
   window.addEventListener("resize", () => {
     sizeClashCanvas();
-    if (state.nerdOpen && state.nerdTab === "round") drawNerdChart();
+    if (state.nerdOpen && state.nerdTab === "round") drawDuelChart($("nerd-chart-canvas"), currentMatch().duel, state.nerdChartTab);
+    if (state.nerdOpen && state.nerdTab === "sandbox" && state.lab.lastDuel) drawDuelChart($("lab-chart-canvas"), state.lab.lastDuel, "attrition");
   });
 }
 
-function setGuess(val, bounds) {
-  state.guess = clamp(Math.round(val), 1, Math.max(bounds.max, 500000));
-  $("guess-readout-btn").textContent = fmtNum(state.guess);
-  $("guess-slider").value = String(Math.round(sliderFracFromValue(state.guess, bounds) * 1000));
+function selectSide(side) {
+  if (state.phase !== "pick") return;
+  sound.playClick();
+  state.pickedSide = side;
+  updateSelectionUI();
+}
+
+function updateSelectionUI() {
+  const pickA = state.pickedSide === "A";
+  const pickB = state.pickedSide === "B";
+  $("card-a").classList.toggle("selected", pickA);
+  $("card-b").classList.toggle("selected", pickB);
+  $("card-a").setAttribute("aria-pressed", String(pickA));
+  $("card-b").setAttribute("aria-pressed", String(pickB));
+  $("pick-ribbon-a").classList.toggle("hidden", !pickA);
+  $("pick-ribbon-b").classList.toggle("hidden", !pickB);
+  $("btn-pick-a").classList.toggle("active", pickA);
+  $("btn-pick-b").classList.toggle("active", pickB);
+  $("btn-roll").disabled = !state.pickedSide || state.phase === "clashing";
+
+  const m = currentMatch();
+  if (!state.pickedSide) {
+    $("pick-hint").textContent = "PICK YOUR CHAMPION, THEN ROLL FOR WOUNDS";
+  } else {
+    const chosen = state.pickedSide === "A" ? m.sideA : m.sideB;
+    $("pick-hint").textContent = `LOCKED ON ${chosen.unit.shortName.toUpperCase()} — READY TO ROLL BUCKETS OF DICE!`;
+  }
 }
 
 function updateMuteUI() {
@@ -260,6 +266,39 @@ function updateMuteUI() {
 // =========================================================================
 // MAIN STAGE RENDER
 // =========================================================================
+function renderDungeonTrack() {
+  const track = $("dungeon-track");
+  if (state.mode !== "daily") {
+    track.classList.add("hidden");
+    $("endless-strip").classList.remove("hidden");
+    const m = currentMatch();
+    $("endless-weight").textContent = `${m.stage.icon} ${m.stage.name} · ${m.stage.ptsLabel}`;
+    $("endless-streak-text").textContent = `STREAK: ${state.endlessStreak} • BEST: ${state.endlessBest}`;
+    return;
+  }
+
+  track.classList.remove("hidden");
+  $("endless-strip").classList.add("hidden");
+  track.innerHTML = DUNGEON_STAGES.map((st, idx) => {
+    const rec = state.dailyResults[idx];
+    let cls = "dungeon-node";
+    if (st.isBoss) cls += " is-boss";
+    if (rec) cls += rec.result.correct ? " cleared" : " failed";
+    else if (idx === state.floorIdx && state.phase !== "scorecard") cls += " active";
+
+    const statusIcon = rec ? (rec.result.correct ? "✓" : "✕") : st.icon;
+    return `
+      <div class="${cls}" title="Floor ${st.roman}: ${st.name} (${st.ptsLabel})">
+        <div class="dungeon-node-top">
+          <span aria-hidden="true">${statusIcon}</span>
+          <span>${st.roman}</span>
+        </div>
+        <div class="dungeon-node-name">${st.name}</div>
+        <div class="dungeon-node-sub">${st.ptsLabel}</div>
+      </div>`;
+  }).join("");
+}
+
 function renderMain() {
   const isDaily = state.mode === "daily";
   $("btn-mode-daily").classList.toggle("active", isDaily);
@@ -271,14 +310,16 @@ function renderMain() {
     const score = state.dailyResults.reduce((s, r) => s + r.result.points, 0);
     $("round-badge").textContent = state.phase === "scorecard"
       ? "COMPLETE"
-      : `ROUND ${state.roundIdx + 1} / 5`;
+      : `FLOOR ${DUNGEON_STAGES[state.floorIdx].roman} / V`;
     $("score-plate").textContent = `SCORE: ${fmtNum(score)}`;
-    $("day-subtitle").textContent = `DAILY #${state.daily.dayNumber} · ${state.daily.dateStr}`;
+    $("day-subtitle").textContent = `DAILY #${state.dungeon.dayNumber} · ${state.dungeon.dateStr}`;
   } else {
     $("round-badge").textContent = `STREAK: ${state.endlessStreak}`;
     $("score-plate").textContent = `BEST: ${state.endlessBest}`;
-    $("day-subtitle").textContent = "ENDLESS MUNITORUM DEPLOYMENT";
+    $("day-subtitle").textContent = "ENDLESS ARENA · ESCALATING MATCHUPS";
   }
+
+  renderDungeonTrack();
 
   if (state.phase === "scorecard") {
     $("game-view").classList.add("hidden");
@@ -290,148 +331,138 @@ function renderMain() {
   $("game-view").classList.remove("hidden");
   $("scorecard-view").classList.add("hidden");
 
-  const r = currentRound();
-  const atk = r.attacker;
-  const tgt = r.target;
-  const eng = r.engine;
-  const w = eng.weapon;
+  const m = currentMatch();
+  const { sideA, sideB, rules, twist, duel, captions, stage } = m;
 
-  // Reset card animation classes cleanly
-  const atkCard = $("attacker-card");
-  const tgtCard = $("target-card");
-  if (state.phase === "guess") {
-    atkCard.className = "fighter-card";
-    tgtCard.className = "fighter-card target-card";
-  }
+  // Boss stage styling
+  $("arena-frame").classList.toggle("boss-stage", Boolean(stage.isBoss));
 
-  // Render portraits
-  $("attacker-portrait").innerHTML = renderPortraitSVG(atk.id, "L", `${state.mode}-${state.roundIdx}`);
-  $("target-portrait").innerHTML = renderPortraitSVG(tgt.id, "R", `${state.mode}-${state.roundIdx}`);
-
-  // Twist badge
-  const tb = $("twist-badge");
-  if (r.twistLabel) {
-    tb.textContent = r.twistLabel;
-    tb.classList.remove("hidden");
+  // Encounter / Twist banner
+  const eng = engagementInfo(rules.engagement);
+  const pill = $("encounter-pill");
+  if (twist) {
+    pill.textContent = `🔥 TWIST: ${twist.label}`;
+    pill.classList.add("is-twist");
+    $("encounter-desc").textContent = twist.desc;
   } else {
-    tb.classList.add("hidden");
+    pill.textContent = `${eng.icon} ${eng.label}`;
+    pill.classList.remove("is-twist");
+    $("encounter-desc").textContent = eng.summary;
   }
 
-  // Minimal concise labels
-  $("attacker-name").textContent = atk.name;
-  const modeTxt = r.mode === "melee" ? "MELEE" : "RANGED";
-  const shotsTxt = `${eng.attacksPerModel} ${eng.attacksPerModel === 1 ? (r.mode === "melee" ? "SWING" : "SHOT") : (r.mode === "melee" ? "SWINGS" : "SHOTS")}`;
-  $("attacker-stats").textContent = `${modeTxt} · ${shotsTxt} · S${w.s}${w.ap > 0 ? ` AP-${w.ap}` : ""}${w.dmg !== "1" ? ` D${w.dmg}` : ""}`;
-
-  $("target-name").textContent = tgt.name;
-  const invTxt = tgt.invuln > 0 && !(tgt.invulnRangedOnly && r.mode === "melee") ? ` / ${tgt.invuln}++` : "";
-  const fnpTxt = tgt.fnp > 0 ? ` · ${tgt.fnp}+++` : "";
-  const dmgTag = tgt.dmgMod === "halve" ? " · ½D" : tgt.dmgMod === "minus1" ? " · -1D" : "";
-  $("target-stats").textContent = `${eng.totalW} W · T${tgt.t} · ${tgt.sv}+${invTxt}${fnpTxt}${dmgTag}`;
-
-  // Boss HP bar
-  if (state.phase === "guess") {
-    $("boss-hp-fill").style.width = "100%";
-    $("boss-hp-text").textContent = `${eng.totalW} / ${eng.totalW} W`;
+  // Cards & animation state reset
+  const cardA = $("card-a");
+  const cardB = $("card-b");
+  if (state.phase === "pick") {
+    cardA.className = "fighter-card card-a selectable";
+    cardB.className = "fighter-card card-b selectable";
   }
 
-  // Decks
-  const isGuess = state.phase === "guess" || state.phase === "clashing";
-  $("guess-deck").classList.toggle("hidden", !isGuess);
+  // Portraits
+  const salt = `${state.mode}-${state.floorIdx}-${sideA.unit.id}-${sideB.unit.id}`;
+  $("portrait-a").innerHTML = renderPortraitSVG(portraitIdFor(sideA), "A", salt);
+  $("portrait-b").innerHTML = renderPortraitSVG(portraitIdFor(sideB), "B", salt);
+
+  // Count + points pills (NO USD price pre-reveal!)
+  const ptsA = Math.round(sideA.count * sideA.unit.pts);
+  const ptsB = Math.round(sideB.count * sideB.unit.pts);
+  $("count-pill-a").textContent = `${fmtNum(sideA.count)}× · ${fmtNum(ptsA)} PTS`;
+  $("count-pill-b").textContent = `${fmtNum(sideB.count)}× · ${fmtNum(ptsB)} PTS`;
+
+  // Names + "Who Would Win?" meme captions
+  $("name-a").textContent = sideA.count === 1 ? sideA.unit.name : sideA.unit.plural;
+  $("name-b").textContent = sideB.count === 1 ? sideB.unit.name : sideB.unit.plural;
+
+  const capA = $("caption-a");
+  const capB = $("caption-b");
+  capA.textContent = captions.a;
+  capB.textContent = captions.b;
+  capA.className = `meme-caption is-${captions.aStyle}`;
+  capB.className = `meme-caption is-${captions.bStyle}`;
+
+  // Compact stats
+  $("stats-a").textContent = compactStatsLine(sideA, rules.engagement);
+  $("stats-b").textContent = compactStatsLine(sideB, rules.engagement);
+
+  // Bounty chip
+  $("vs-bounty").textContent = isDaily ? `+${fmtNum(stage.bounty)}` : "STREAK +1";
+
+  // Pick button short labels
+  $("btn-pick-a-label").textContent = `${fmtNum(sideA.count)}× ${sideA.unit.shortName}`;
+  $("btn-pick-b-label").textContent = `${fmtNum(sideB.count)}× ${sideB.unit.shortName}`;
+
+  // HP bars at full before clash
+  if (state.phase === "pick") {
+    $("hp-fill-a").style.width = "100%";
+    $("hp-fill-b").style.width = "100%";
+    $("hp-text-a").textContent = `${fmtNum(duel.totalWA)} / ${fmtNum(duel.totalWA)} W`;
+    $("hp-text-b").textContent = `${fmtNum(duel.totalWB)} / ${fmtNum(duel.totalWB)} W`;
+  }
+
+  // Toggle decks
+  const isPick = state.phase === "pick" || state.phase === "clashing";
+  $("pick-deck").classList.toggle("hidden", !isPick);
   $("reveal-deck").classList.toggle("hidden", state.phase !== "reveal");
   $("stamp-overlay").classList.toggle("hidden", state.phase !== "reveal");
 
-  if (isGuess) {
-    const b = r.sliderBounds;
-    $("guess-prompt").textContent = tgt.models > 1
-      ? `HOW MANY ${atk.plural.toUpperCase()} TO WIPE THEM OUT?`
-      : `HOW MANY ${atk.plural.toUpperCase()} TO TAKE HIM DOWN?`;
-    $("nudge-neg-big").textContent = `-${fmtNum(b.bigStep)}`;
-    $("nudge-neg-small").textContent = `-${fmtNum(b.smallStep)}`;
-    $("nudge-pos-small").textContent = `+${fmtNum(b.smallStep)}`;
-    $("nudge-pos-big").textContent = `+${fmtNum(b.bigStep)}`;
-    $("slider-min-label").textContent = fmtNum(b.min);
-    $("slider-max-label").textContent = fmtNum(b.max);
-    setGuess(state.guess, b);
-    $("btn-send").disabled = state.phase === "clashing";
-  }
-
+  if (isPick) updateSelectionUI();
   if (state.phase === "reveal" && state.lastResult) {
-    renderReveal(r, state.lastResult, state.lastHobby);
+    renderReveal(m, state.lastResult);
   }
 
   if (state.nerdOpen) renderNerdDrawer();
 }
 
-function renderReveal(r, res, hobby) {
+function renderReveal(m, res) {
+  const { sideA, sideB, duel } = m;
   const stamp = $("rubber-stamp");
   stamp.className = `rubber-stamp tier-${res.tier}`;
   $("stamp-main").textContent = res.stamp;
   $("stamp-sub").textContent = res.subtext;
 
-  // Accuracy bar positions
-  const b = r.sliderBounds;
-  const minBar = Math.min(b.min, res.guess, res.exact);
-  const maxBar = Math.max(b.max, res.guess, res.exact);
-  const frac = (v) => clamp(Math.log(Math.max(1, v) / Math.max(1, minBar)) / Math.max(0.01, Math.log(Math.max(2, maxBar) / Math.max(1, minBar))), 0.04, 0.96) * 100;
-  const gPct = frac(res.guess);
-  const ePct = frac(res.exact);
+  // Win probability split bar
+  const pctA = Math.round(duel.winRateA * 100);
+  const pctB = 100 - pctA;
+  $("win-bar-a").style.width = `${clamp(duel.winRateA * 100, 2, 98)}%`;
+  $("win-bar-b").style.width = `${clamp(duel.winRateB * 100, 2, 98)}%`;
+  $("winprob-label-a").textContent = `${sideA.unit.shortName.toUpperCase()}: ${pctA}%`;
+  $("winprob-label-b").textContent = `${sideB.unit.shortName.toUpperCase()}: ${pctB}%`;
 
-  const left = Math.min(gPct, ePct);
-  const width = Math.max(1, Math.abs(ePct - gPct));
-  $("accuracy-span").style.left = `${left}%`;
-  $("accuracy-span").style.width = `${width}%`;
+  const avgSurv = Math.max(1, Math.round(duel.avgSurvivorsWinner));
+  const winUnit = duel.winner === "A" ? sideA.unit : sideB.unit;
+  const turnNote = duel.avgTurns >= 11.5
+    ? "12-TURN CAP · %HP TIEBREAK"
+    : `AVG ${duel.avgTurns.toFixed(1)} TURNS`;
+  $("winprob-summary").textContent = `${turnNote} · ~${fmtNum(avgSurv)} ${avgSurv === 1 ? winUnit.shortName : winUnit.plural} LEFT`;
 
-  const pinG = $("pin-guess");
-  const pinE = $("pin-exact");
-  pinG.style.left = `${gPct}%`;
-  pinE.style.left = `${ePct}%`;
-  $("pin-guess-label").textContent = `YOU: ${fmtNum(res.guess)}`;
-  $("pin-exact-label").textContent = `EXACT: ${fmtNum(res.exact)}`;
+  $("pts-badge").textContent = state.mode === "daily"
+    ? (res.correct ? `+${fmtNum(res.points)} PTS` : "+0 PTS")
+    : (res.correct ? `STREAK: ${state.endlessStreak}` : "STREAK LOST");
 
-  // Avoid pin label collision when very close by staggering vertically
-  if (Math.abs(gPct - ePct) < 22) {
-    pinG.style.top = "-50px";
-    pinG.querySelector(".acc-pin-stem").style.height = "46px";
+  // Torn Parchment Points & Real-World Plastic Cost Comparison Receipt
+  const econ = computeDuelEconomy(sideA, sideB, duel.winner, state.paintPace);
+  const renderCol = (side, eco, isWin) => `
+    <div class="receipt-col ${isWin ? "is-winner" : ""}">
+      <div class="receipt-col-title">${isWin ? "🏆 " : ""}${fmtNum(side.count)}× ${side.count === 1 ? side.unit.shortName : side.unit.plural}</div>
+      <div class="receipt-col-nums">${fmtNum(eco.pts)} pts &bull; ${fmtUSD(eco.usd)}</div>
+      <div class="receipt-col-sub">${fmtNum(eco.boxes)} ${eco.boxes === 1 ? "box" : "boxes"} &bull; ${fmtHours(eco.paintHours)} paint</div>
+    </div>`;
+  $("receipt-col-a").outerHTML = renderCol(sideA, econ.a, duel.winner === "A").replace('class="receipt-col', 'id="receipt-col-a" class="receipt-col');
+  $("receipt-col-b").outerHTML = renderCol(sideB, econ.b, duel.winner === "B").replace('class="receipt-col', 'id="receipt-col-b" class="receipt-col');
+  $("wallet-verdict").textContent = `"${econ.walletVerdict}"`;
+
+  // Dynamic next button
+  if (state.mode === "daily") {
+    if (state.floorIdx >= 4) $("btn-next").textContent = "VIEW DUNGEON SCORECARD →";
+    else if (state.floorIdx === 3) $("btn-next").textContent = "FACE THE TITAN BOSS →";
+    else $("btn-next").textContent = `DESCEND TO FLOOR ${state.floorIdx + 2} →`;
   } else {
-    pinG.style.top = "-26px";
-    pinG.querySelector(".acc-pin-stem").style.height = "22px";
+    $("btn-next").textContent = "NEXT ARENA DUEL →";
   }
-
-  $("pts-badge").textContent = `+${fmtNum(res.points)} PTS`;
-
-  // Torn parchment 3-stat receipt
-  const unitLbl = res.exact === 1 ? r.attacker.shortName.toUpperCase() : r.attacker.plural.toUpperCase();
-  $("receipt-stats").innerHTML = `
-    <span class="receipt-stat">${fmtNum(res.exact)} ${unitLbl}</span>
-    <span class="receipt-dot">&bull;</span>
-    <span class="receipt-stat">${fmtUSD(hobby.usd)} PLASTIC</span>
-    <span class="receipt-dot">&bull;</span>
-    <span class="receipt-stat">${fmtHours(hobby.paintHours).toUpperCase()} PAINTING</span>
-  `;
-
-  let quip;
-  if (res.tier === "bullseye") {
-    quip = `"Textbook requisition. The Commissar sheds one proud tear."`;
-  } else if (res.tier === "close") {
-    quip = `"Close enough for Munitorum paperwork. Expect a modest medal."`;
-  } else if (res.tier === "too_few") {
-    quip = `"${r.target.retaliation}"`;
-  } else {
-    const wastedUSD = Math.max(0, Math.round((res.guess - res.exact) / r.attacker.boxSize) * r.attacker.boxPrice);
-    quip = wastedUSD > 0
-      ? `"Glorious overkill — you just vaporized ${fmtUSD(wastedUSD)} of extra plastic!"`
-      : `"Glorious overkill. Nothing remains but brass shells and tinnitus."`;
-  }
-  $("receipt-quip").textContent = quip;
-
-  $("btn-next").textContent = state.mode === "daily" && state.roundIdx >= 4
-    ? "VIEW SCORECARD →"
-    : "NEXT ROUND →";
 }
 
 // =========================================================================
-// 2D PORTRAIT CLASH ANIMATION
+// 2D DUAL-SIDED PORTRAIT CLASH ANIMATION
 // =========================================================================
 function sizeClashCanvas() {
   const canvas = $("clash-canvas");
@@ -446,28 +477,84 @@ function sizeClashCanvas() {
   return { w: rect.width, h: rect.height };
 }
 
-function triggerClash() {
-  if (state.phase !== "guess") return;
-  const r = currentRound();
-  const res = scoreGuess(state.guess, r.exact);
-  const hobby = computeHobbyStats(r.exact, r.attacker, r.target, r.engine, r.mode, state.paintPace);
+function drawProjectile(ctx, p, u) {
+  const x = p.x0 + (p.x1 - p.x0) * u;
+  const arc = p.kind === "shovel" ? -Math.sin(u * Math.PI) * 32 : p.kind === "cannon" ? -Math.sin(u * Math.PI) * 14 : 0;
+  const y = p.y0 + (p.y1 - p.y0) * u + arc;
 
-  // Expected damage fraction achieved by the user's guess
-  const ratio = state.guess / r.exact;
-  const killed = ratio >= 0.92; // bullseye or overkill visually finishes boss
-  const remHP = killed ? 0 : Math.max(1, Math.round(r.engine.totalW * (1 - clamp(ratio, 0.04, 0.9))));
+  ctx.save();
+  if (p.kind === "lasbeam" || p.kind === "gauss" || p.kind === "plasma" || p.kind === "titan_beam") {
+    const tailX = p.x0 + (p.x1 - p.x0) * Math.max(0, u - 0.28);
+    const tailY = p.y0 + (p.y1 - p.y0) * Math.max(0, u - 0.28);
+    ctx.beginPath();
+    ctx.moveTo(tailX, tailY);
+    ctx.lineTo(x, y);
+    ctx.strokeStyle =
+      p.kind === "lasbeam" ? "#ff4d42" :
+      p.kind === "gauss" ? "#58C472" :
+      p.kind === "titan_beam" ? "#ffe066" : "#60A5FA";
+    ctx.lineWidth = p.kind === "titan_beam" ? 8 : p.kind === "gauss" ? 4 : 3;
+    ctx.lineCap = "round";
+    ctx.stroke();
+  } else if (p.kind === "shovel") {
+    ctx.translate(x, y);
+    ctx.rotate(p.rot + u * 11 * p.dir);
+    ctx.strokeStyle = "#D4A843";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-9, 0); ctx.lineTo(4, 0);
+    ctx.stroke();
+    ctx.fillStyle = "#B8C0CC";
+    ctx.beginPath();
+    ctx.moveTo(4, -5); ctx.lineTo(13, 0); ctx.lineTo(4, 5);
+    ctx.closePath();
+    ctx.fill();
+  } else if (p.kind === "void_slash" || p.kind === "cleave") {
+    ctx.translate(x, y);
+    ctx.rotate(p.dir < 0 ? Math.PI : 0);
+    ctx.strokeStyle = p.kind === "void_slash" ? "#58C472" : "#ff5f56";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+  } else if (p.kind === "rot") {
+    ctx.fillStyle = "#88c456";
+    ctx.strokeStyle = "#171614";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = p.kind === "bio" ? "#d672b6" : p.kind === "spear" ? "#e8c266" : p.kind === "cannon" ? "#ffae42" : "#f2e0a5";
+    ctx.strokeStyle = "#171614";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y, p.kind === "cannon" ? 9 : 7, p.kind === "cannon" ? 5 : 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function triggerDuelClash() {
+  if (state.phase !== "pick" || !state.pickedSide) return;
+  const m = currentMatch();
+  const { sideA, sideB, duel, stage } = m;
+  const bounty = state.mode === "daily" ? stage.bounty : 1;
+  const res = scoreDuelPick(state.pickedSide, duel, bounty);
 
   state.phase = "clashing";
   state.lastResult = res;
-  state.lastHobby = hobby;
-  $("btn-send").disabled = true;
+  $("btn-roll").disabled = true;
+  sound.playDiceRoll();
 
-  // Record results
+  // Save result immediately
   if (state.mode === "daily") {
-    state.dailyResults[state.roundIdx] = { round: r, result: res, hobby };
+    state.dailyResults[state.floorIdx] = { matchup: m, result: res };
   } else {
-    state.endlessPrevKey = `${r.attackerId}:${r.targetId}`;
-    if (res.tier === "bullseye" || res.tier === "close") {
+    state.endlessPrevKey = [sideA.unit.id, sideB.unit.id].sort().join(":");
+    if (res.correct) {
       state.endlessStreak += 1;
       if (state.endlessStreak > state.endlessBest) {
         state.endlessBest = state.endlessStreak;
@@ -478,189 +565,186 @@ function triggerClash() {
     }
   }
 
-  // Launch 2D projectile clash canvas
   const { w, h } = sizeClashCanvas();
   const frameRect = $("arena-frame").getBoundingClientRect();
-  const aRect = $("attacker-card").getBoundingClientRect();
-  const tRect = $("target-card").getBoundingClientRect();
-  const startX = aRect.right - frameRect.left - 18;
-  const startY = aRect.top - frameRect.top + aRect.height * 0.46;
-  const endX = tRect.left - frameRect.left + 26;
-  const endY = tRect.top - frameRect.top + tRect.height * 0.46;
+  const aRect = $("card-a").getBoundingClientRect();
+  const bRect = $("card-b").getBoundingClientRect();
 
-  const projType = r.attacker.projectile || "lasbeam";
-  const projCount = clamp(Math.round(14 + Math.log10(Math.max(10, state.guess)) * 12), 14, 52);
-  const t0 = performance.now();
-  const clashDur = 1150;
+  const aOutX = aRect.right - frameRect.left - 14;
+  const aMidX = aRect.left - frameRect.left + aRect.width * 0.5;
+  const aMidY = aRect.top - frameRect.top + aRect.height * 0.44;
+  const bOutX = bRect.left - frameRect.left + 14;
+  const bMidX = bRect.left - frameRect.left + bRect.width * 0.5;
+  const bMidY = bRect.top - frameRect.top + bRect.height * 0.44;
+
+  const t0 = performance.now() + 140; // brief beat for dice rattle
+  const clashDur = 1350;
+  const projA = sideA.unit.projectile || "bolt";
+  const projB = sideB.unit.projectile || "bolt";
+  const calloutPool = ["6s TO WOUND!", "LETHAL!", "SAVED!", "FNP!", "DEV WOUNDS!", "BUCKETS OF DICE!"];
+
+  const countProjA = clamp(Math.round(10 + Math.log10(Math.max(5, sideA.count)) * 8), 10, 26);
+  const countProjB = clamp(Math.round(10 + Math.log10(Math.max(5, sideB.count)) * 8), 10, 26);
 
   state.particles = [];
   state.floatingTexts = [];
-  for (let i = 0; i < projCount; i++) {
-    const delay = Math.random() * 680;
+
+  for (let i = 0; i < countProjA; i++) {
     state.particles.push({
-      kind: projType,
-      x0: startX - Math.random() * 20,
-      y0: startY + (Math.random() - 0.5) * (aRect.height * 0.62),
-      x1: endX + Math.random() * (tRect.width * 0.55),
-      y1: endY + (Math.random() - 0.5) * (tRect.height * 0.55),
-      start: t0 + delay,
-      dur: 220 + Math.random() * 140,
-      color: r.attacker.accent || "#C8322B",
+      dir: 1,
+      kind: projA,
+      x0: aOutX - Math.random() * 14,
+      y0: aMidY + (Math.random() - 0.5) * (aRect.height * 0.52),
+      x1: bMidX + (Math.random() - 0.5) * (bRect.width * 0.5),
+      y1: bMidY + (Math.random() - 0.5) * (bRect.height * 0.45),
+      start: t0 + Math.random() * (clashDur - 340),
+      dur: 210 + Math.random() * 130,
+      rot: Math.random() * Math.PI * 2,
+      hitDone: false,
+    });
+  }
+  for (let i = 0; i < countProjB; i++) {
+    state.particles.push({
+      dir: -1,
+      kind: projB,
+      x0: bOutX + Math.random() * 14,
+      y0: bMidY + (Math.random() - 0.5) * (bRect.height * 0.52),
+      x1: aMidX + (Math.random() - 0.5) * (aRect.width * 0.5),
+      y1: aMidY + (Math.random() - 0.5) * (aRect.height * 0.45),
+      start: t0 + 120 + Math.random() * (clashDur - 420),
+      dur: 210 + Math.random() * 130,
       rot: Math.random() * Math.PI * 2,
       hitDone: false,
     });
   }
 
-  $("attacker-card").classList.add("atk-lunge");
-  sound.playVolley(projType, Math.round(projCount / 3));
+  // Trigger dual volleys & lunges
+  setTimeout(() => {
+    if (state.phase !== "clashing") return;
+    $("card-a").classList.add("atk-lunge-a");
+    sound.playVolley(projA, 5);
+  }, 150);
+  setTimeout(() => {
+    if (state.phase !== "clashing") return;
+    $("card-b").classList.add("atk-lunge-b");
+    sound.playVolley(projB, 5);
+  }, 380);
+  setTimeout(() => {
+    if (state.phase !== "clashing") return;
+    $("card-a").classList.remove("atk-lunge-a");
+    $("card-b").classList.remove("atk-lunge-b");
+    $("card-a").classList.add("hit-shake");
+    $("card-b").classList.add("hit-shake");
+  }, 620);
 
-  const frame = $("arena-frame");
-  let hpShown = r.engine.totalW;
+  // Target final HP values for visual climax (loser hits 0, winner keeps avg surviving %)
+  const tl = duel.turnTimeline;
+  const finalPctA = duel.winner === "A" ? clamp(Math.max(0.08, duel.avgSurvivorsWinner / sideA.count), 0.08, 1) : 0;
+  const finalPctB = duel.winner === "B" ? clamp(Math.max(0.08, duel.avgSurvivorsWinner / sideB.count), 0.08, 1) : 0;
+
   let climaxDone = false;
-
-  if (state.animId) cancelAnimationFrame(state.animId);
-
+  const frame = $("arena-frame");
   const canvas = $("clash-canvas");
   const ctx = canvas.getContext("2d");
+
+  if (state.animId) cancelAnimationFrame(state.animId);
 
   const tick = (now) => {
     const elapsed = now - t0;
     ctx.clearRect(0, 0, w, h);
 
-    // Draw projectiles in flight
     for (const p of state.particles) {
       const u = (now - p.start) / p.dur;
       if (u < 0) continue;
       if (u <= 1) {
-        const x = p.x0 + (p.x1 - p.x0) * u;
-        const y = p.y0 + (p.y1 - p.y0) * u + (p.kind === "shovel" ? -Math.sin(u * Math.PI) * 34 : 0);
-
-        ctx.save();
-        if (p.kind === "lasbeam" || p.kind === "gauss" || p.kind === "plasma") {
-          const tailX = p.x0 + (p.x1 - p.x0) * Math.max(0, u - 0.24);
-          const tailY = p.y0 + (p.y1 - p.y0) * Math.max(0, u - 0.24);
-          ctx.beginPath();
-          ctx.moveTo(tailX, tailY);
-          ctx.lineTo(x, y);
-          ctx.strokeStyle = p.kind === "lasbeam" ? "#ff4d42" : p.kind === "gauss" ? "#58C472" : "#60A5FA";
-          ctx.lineWidth = p.kind === "gauss" ? 4 : 3;
-          ctx.lineCap = "round";
-          ctx.stroke();
-        } else if (p.kind === "shovel") {
-          ctx.translate(x, y);
-          ctx.rotate(p.rot + u * 11);
-          ctx.strokeStyle = "#D4A843";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(-10, 0);
-          ctx.lineTo(4, 0);
-          ctx.stroke();
-          ctx.fillStyle = "#B8C0CC";
-          ctx.beginPath();
-          ctx.moveTo(4, -5);
-          ctx.lineTo(13, 0);
-          ctx.lineTo(4, 5);
-          ctx.closePath();
-          ctx.fill();
-        } else {
-          ctx.fillStyle = p.kind === "bio" ? "#d672b6" : p.kind === "spear" ? "#e8c266" : "#f2e0a5";
-          ctx.strokeStyle = "#171614";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.ellipse(x, y, 7, 3.5, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-        ctx.restore();
+        drawProjectile(ctx, p, u);
       } else if (!p.hitDone) {
         p.hitDone = true;
-        // Impact flash particle + occasional floating text
-        if (Math.random() < 0.22 && state.floatingTexts.length < 10) {
-          const isSaved = !killed && Math.random() < 0.45;
+        if (Math.random() < 0.28 && state.floatingTexts.length < 10) {
+          const word = calloutPool[Math.floor(Math.random() * calloutPool.length)];
           state.floatingTexts.push({
-            text: isSaved ? (r.target.fnp > 0 && Math.random() < 0.4 ? "FNP!" : "PING!") : `-${Math.max(1, Math.round(r.engine.evDmgPerUnsaved))}`,
+            text: word,
             x: p.x1,
-            y: p.y1 - 8,
-            color: isSaved ? "#D4A843" : "#ff5f56",
+            y: p.y1 - 6,
+            color: word === "SAVED!" || word === "FNP!" ? "#D4A843" : word === "LETHAL!" ? "#58C472" : "#ff6b63",
             start: now,
-            dur: 620,
+            dur: 680,
           });
         }
-        // Burst ring
         ctx.beginPath();
-        ctx.arc(p.x1, p.y1, 10, 0, Math.PI * 2);
+        ctx.arc(p.x1, p.y1, 9, 0, Math.PI * 2);
         ctx.fillStyle = "#FFE066";
         ctx.fill();
       }
     }
 
-    // Drain HP bar smoothly over clash duration
-    const hpProgress = clamp(elapsed / clashDur, 0, 1);
-    const curHp = Math.round(r.engine.totalW - (r.engine.totalW - remHP) * hpProgress);
-    if (curHp !== hpShown) {
-      hpShown = curHp;
-      $("boss-hp-fill").style.width = `${(curHp / r.engine.totalW) * 100}%`;
-      $("boss-hp-text").textContent = `${curHp} / ${r.engine.totalW} W`;
+    // Drain BOTH HP bars smoothly along turnTimeline
+    if (elapsed >= 0) {
+      const prog = clamp(elapsed / clashDur, 0, 1);
+      const segPos = prog * (tl.length - 1);
+      const i0 = Math.min(tl.length - 1, Math.floor(segPos));
+      const i1 = Math.min(tl.length - 1, i0 + 1);
+      const frac = segPos - i0;
+      let pA = tl[i0].pctA + (tl[i1].pctA - tl[i0].pctA) * frac;
+      let pB = tl[i0].pctB + (tl[i1].pctB - tl[i0].pctB) * frac;
+      // Blend toward decisive visual finale in final 28%
+      if (prog > 0.72) {
+        const bp = (prog - 0.72) / 0.28;
+        pA = pA * (1 - bp) + finalPctA * bp;
+        pB = pB * (1 - bp) + finalPctB * bp;
+      }
+      const hpA = Math.round(pA * duel.totalWA);
+      const hpB = Math.round(pB * duel.totalWB);
+      $("hp-fill-a").style.width = `${pA * 100}%`;
+      $("hp-fill-b").style.width = `${pB * 100}%`;
+      $("hp-text-a").textContent = `${fmtNum(hpA)} / ${fmtNum(duel.totalWA)} W`;
+      $("hp-text-b").textContent = `${fmtNum(hpB)} / ${fmtNum(duel.totalWB)} W`;
     }
 
-    if (elapsed > 260 && !$("target-card").classList.contains("tgt-hit") && !climaxDone) {
-      $("target-card").classList.add("tgt-hit");
-    }
-
-    // Floating damage/ping pops
-    ctx.font = "800 14px 'JetBrains Mono', ui-monospace, monospace";
+    // Floating tabletop callouts
+    ctx.font = "800 12px 'JetBrains Mono', ui-monospace, monospace";
     ctx.textAlign = "center";
     for (const ft of state.floatingTexts) {
       const fu = (now - ft.start) / ft.dur;
       if (fu < 0 || fu > 1) continue;
       ctx.globalAlpha = 1 - fu;
       ctx.fillStyle = "#171614";
-      ctx.fillText(ft.text, ft.x + 1.5, ft.y - fu * 36 + 1.5);
+      ctx.fillText(ft.text, ft.x + 1.5, ft.y - fu * 34 + 1.5);
       ctx.fillStyle = ft.color;
-      ctx.fillText(ft.text, ft.x, ft.y - fu * 36);
+      ctx.fillText(ft.text, ft.x, ft.y - fu * 34);
       ctx.globalAlpha = 1;
     }
 
-    // Climax effect!
     if (!climaxDone && elapsed >= clashDur) {
       climaxDone = true;
-      $("target-card").classList.remove("tgt-hit");
-      $("attacker-card").classList.remove("atk-lunge");
-      $("boss-hp-fill").style.width = `${(remHP / r.engine.totalW) * 100}%`;
-      $("boss-hp-text").textContent = `${remHP} / ${r.engine.totalW} W`;
+      $("card-a").classList.remove("atk-lunge-a", "hit-shake", "selectable", "selected");
+      $("card-b").classList.remove("atk-lunge-b", "hit-shake", "selectable", "selected");
 
-      if (killed) {
-        $("target-card").classList.add("tgt-dead");
-        frame.classList.add("shake-lg");
-        sound.playExplosion();
-        // Raining dollar bills on overkill!
-        if (res.tier === "overkill") {
-          for (let i = 0; i < 20; i++) {
-            state.floatingTexts.push({
-              text: "$",
-              x: w * 0.25 + Math.random() * w * 0.5,
-              y: h * 0.15 + Math.random() * h * 0.3,
-              color: "#58C472",
-              start: now + i * 25,
-              dur: 850,
-            });
-          }
-        }
+      $("hp-fill-a").style.width = `${finalPctA * 100}%`;
+      $("hp-fill-b").style.width = `${finalPctB * 100}%`;
+      $("hp-text-a").textContent = `${fmtNum(Math.round(finalPctA * duel.totalWA))} / ${fmtNum(duel.totalWA)} W`;
+      $("hp-text-b").textContent = `${fmtNum(Math.round(finalPctB * duel.totalWB))} / ${fmtNum(duel.totalWB)} W`;
+
+      if (duel.winner === "A") {
+        $("card-a").classList.add("card-victor");
+        $("card-b").classList.add("card-defeated");
       } else {
-        $("target-card").classList.add("tgt-swipe");
-        $("attacker-card").classList.add("atk-knockback");
-        frame.classList.add("shake-sm");
-        sound.playCounterSwipe();
+        $("card-b").classList.add("card-victor");
+        $("card-a").classList.add("card-defeated");
       }
+
+      frame.classList.add("shake-lg");
+      sound.playExplosion();
+
       setTimeout(() => {
-        frame.classList.remove("shake-sm", "shake-lg");
+        frame.classList.remove("shake-lg");
         state.phase = "reveal";
         sound.playStamp(res.tier);
         renderMain();
-      }, 420);
+      }, 380);
     }
 
-    if (elapsed < clashDur + 460) {
+    if (elapsed < clashDur + 430) {
       state.animId = requestAnimationFrame(tick);
     } else {
       ctx.clearRect(0, 0, w, h);
@@ -671,20 +755,20 @@ function triggerClash() {
   state.animId = requestAnimationFrame(tick);
 }
 
-function advanceRound() {
+function advanceFloor() {
   if (state.mode === "daily") {
-    if (state.roundIdx >= 4) {
+    if (state.floorIdx >= 4) {
       state.phase = "scorecard";
     } else {
-      state.roundIdx += 1;
-      state.phase = "guess";
-      state.guess = currentRound().sliderBounds.startValue;
+      state.floorIdx += 1;
+      state.phase = "pick";
+      state.pickedSide = null;
       state.lastResult = null;
     }
   } else {
-    state.endlessRound = generateEndlessRound(Math.random, state.endlessPrevKey);
-    state.phase = "guess";
-    state.guess = state.endlessRound.sliderBounds.startValue;
+    state.endlessMatch = generateEndlessDuel(Math.random, state.endlessPrevKey);
+    state.phase = "pick";
+    state.pickedSide = null;
     state.lastResult = null;
   }
   renderMain();
@@ -696,43 +780,50 @@ function advanceRound() {
 function renderScorecard() {
   const results = state.dailyResults.slice(0, 5);
   const total = results.reduce((s, r) => s + r.result.points, 0);
+  const cleared = results.filter((r) => r.result.correct).length;
   const rank = getRankForScore(total, 5000);
-  const emojis = results.map((r) => r.result.emoji).join("");
+  const emojis = results.map((r, i) => (i === 4 && r.result.correct ? "👑" : r.result.emoji)).join("");
 
-  $("sc-header").textContent = `DAILY #${state.daily.dayNumber} COMPLETE · ${state.daily.dateStr}`;
+  $("sc-header").textContent = `DAILY DUNGEON #${state.dungeon.dayNumber} COMPLETE · ${state.dungeon.dateStr}`;
   $("sc-total").textContent = `${fmtNum(total)} / 5,000`;
+  $("sc-floors").textContent = `${cleared} / 5 FLOORS CLEARED`;
   $("sc-rank").textContent = rank.title;
   $("sc-rank-quip").textContent = `"${rank.quip}"`;
   $("sc-emojis").textContent = emojis;
 
-  $("sc-list").innerHTML = results.map((item, idx) => `
-    <div class="scorecard-row">
-      <span style="font-size:1.15rem;">${item.result.emoji}</span>
-      <div>
-        <strong>R${idx + 1}: ${item.round.attacker.shortName} vs ${item.round.target.shortName}</strong>
-        <span style="color:var(--muted); font-size:0.75rem;">${item.round.twistLabel ? ` [${item.round.twistLabel}]` : ""}</span>
-      </div>
-      <span class="font-mono-num" style="color:var(--muted);">${fmtNum(item.result.guess)} / ${fmtNum(item.result.exact)}</span>
-      <span class="font-mono-num" style="color:var(--brass-bright); font-weight:700;">+${item.result.points}</span>
-    </div>
-  `).join("");
+  $("sc-list").innerHTML = results.map((item) => {
+    const m = item.matchup;
+    const econ = m.duel.economy;
+    const favPct = Math.round(m.duel.favoritePct * 100);
+    return `
+      <div class="scorecard-row">
+        <span style="font-size:1.15rem;">${item.matchup.stage.isBoss && item.result.correct ? "👑" : item.result.emoji}</span>
+        <div>
+          <strong>Floor ${m.stage.roman}: ${fmtNum(m.sideA.count)}× ${m.sideA.unit.shortName} vs ${fmtNum(m.sideB.count)}× ${m.sideB.unit.shortName}</strong>
+          <div style="color:var(--muted); font-size:0.7rem;">${m.twist ? `Twist: ${m.twist.label} · ` : ""}Fav: ${(m.duel.winner === "A" ? m.sideA : m.sideB).unit.shortName} (${favPct}%)</div>
+        </div>
+        <span class="scorecard-cost-col font-mono-num" style="color:var(--muted); font-size:0.72rem;">${fmtUSD(econ.a.usd)} vs ${fmtUSD(econ.b.usd)}</span>
+        <span class="font-mono-num" style="color:${item.result.correct ? "var(--auspex)" : "var(--crimson-bright)"}; font-weight:700;">+${fmtNum(item.result.points)}</span>
+      </div>`;
+  }).join("");
 }
 
 function copyDailyScore() {
   const results = state.dailyResults.slice(0, 5);
   const total = results.reduce((s, r) => s + r.result.points, 0);
+  const cleared = results.filter((r) => r.result.correct).length;
   const rank = getRankForScore(total, 5000);
-  const emojis = results.map((r) => r.result.emoji).join("");
+  const emojis = results.map((r, i) => (i === 4 && r.result.correct ? "👑" : r.result.emoji)).join("");
   const text = [
-    `Guess How Many? (40k) — Daily #${state.daily.dayNumber}`,
-    `${emojis}  ${fmtNum(total)} / 5,000`,
+    `Who Would Win? (40k Dungeon) — Daily #${state.dungeon.dayNumber}`,
+    `${emojis}  ${cleared}/5 Cleared · ${fmtNum(total)} / 5,000`,
     `Rank: ${rank.title}`,
     `https://evan-freeman.github.io/how-many-guardsmen/`,
   ].join("\n");
 
   const done = () => {
     $("btn-copy-score").textContent = "COPIED! ✓";
-    setTimeout(() => { $("btn-copy-score").textContent = "COPY SCORE"; }, 1800);
+    setTimeout(() => { $("btn-copy-score").textContent = "COPY SCORECARD"; }, 1800);
   };
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
@@ -754,7 +845,7 @@ function fallbackCopy(text, cb) {
 }
 
 // =========================================================================
-// HIDDEN NERD MODE DRAWER (ROUND MATH + SANDBOX LAB)
+// HIDDEN NERD MODE DRAWER (DUEL MATH + DUEL SANDBOX)
 // =========================================================================
 function openNerdDrawer(tab = "round") {
   state.nerdOpen = true;
@@ -783,20 +874,44 @@ function renderNerdDrawer() {
   else renderSandboxTab();
 }
 
+function renderWeaponFunnelHTML(label, evalW, targetUnit) {
+  const steps = [
+    { lbl: evalW.hitReq === 0 ? "Hits (Auto)" : `Hits (${evalW.hitReq}+)`, p: evalW.pAnyHit, color: "#D4A843" },
+    { lbl: `Wounds (${evalW.woundReq}+${evalW.lethal ? " · Lethal" : ""})`, p: Math.min(1, evalW.evWoundsTotal), color: "#E07B2C" },
+    { lbl: `Unsaved (${evalW.effSv > 6 ? "No sv" : evalW.effSv + "+" + (evalW.usedInvuln ? " inv" : "")})`, p: Math.min(1, evalW.evUnsaved), color: "#C8322B" },
+    { lbl: `Past FNP (${targetUnit.fnp > 0 ? targetUnit.fnp + "+++" : "None"})`, p: Math.min(1, evalW.evDmgPerAttack), color: "#58C472" },
+  ];
+  return `
+    <div class="funnel-col">
+      <div style="font-size:0.74rem; font-weight:700; color:var(--parchment);">${label}</div>
+      <div style="font-size:0.68rem; color:var(--muted); margin-bottom:2px;">${evalW.weapon.name} (S${evalW.weapon.s} AP-${evalW.weapon.ap} D${evalW.weapon.dmg})</div>
+      ${steps.map((st, idx) => {
+        const wPct = st.p <= 0 ? 0 : idx === 0 ? Math.min(100, st.p * 100) : Math.max(4, Math.min(100, st.p * 100));
+        return `
+          <div class="funnel-row">
+            <div style="display:flex; justify-content:space-between;">
+              <span style="color:var(--muted);">${st.lbl}</span>
+              <span class="font-mono-num">${idx === 3 ? evalW.evDmgPerAttack.toFixed(3) + " D" : fmtPct(st.p)}</span>
+            </div>
+            <div class="funnel-bar"><div class="funnel-fill" style="width:${wPct}%; background:${st.color};"></div></div>
+          </div>`;
+      }).join("")}
+    </div>`;
+}
+
 function renderRoundMathTab() {
   const container = $("panel-round-math");
-  const r = currentRound();
-  if (state.phase === "guess" || state.phase === "clashing") {
+  const m = currentMatch();
+  if (state.phase === "pick" || state.phase === "clashing") {
     container.innerHTML = `
       <div class="sealed-card">
         <div class="wax-seal" aria-hidden="true">☠</div>
         <div class="font-display" style="font-size:1.35rem; color:var(--brass);">INQUISITORIAL SEAL ACTIVE</div>
         <p style="margin:0; font-size:0.86rem; color:var(--muted); max-width:340px;">
-          Exact MathHammer for this round is redacted until you lock in your guess! Switch to <strong>Sandbox Lab</strong> anytime to experiment freely.
+          Exact win probabilities and attrition curves for this duel are redacted until you pick a champion and roll for wounds! Open <strong>Duel Sandbox</strong> anytime to test custom matchups.
         </p>
-        <button id="btn-seal-to-lab" type="button" class="drawer-tab active">Open Sandbox Lab</button>
-      </div>
-    `;
+        <button id="btn-seal-to-lab" type="button" class="drawer-tab active">Open Duel Sandbox</button>
+      </div>`;
     $("btn-seal-to-lab").addEventListener("click", () => {
       state.nerdTab = "sandbox";
       renderNerdDrawer();
@@ -804,100 +919,92 @@ function renderRoundMathTab() {
     return;
   }
 
-  const eng = r.engine;
-  const atk = r.attacker;
-  const tgt = r.target;
-  const hobby = computeHobbyStats(r.exact, atk, tgt, eng, r.mode, state.paintPace);
-  const n50 = eng.solveConfidence(0.5);
-  const n80 = eng.solveConfidence(0.8);
-  const n95 = eng.solveConfidence(0.95);
-  const n99 = eng.solveConfidence(0.99);
-
-  const funnel = [
-    { label: `Hits (${eng.hitReq}+)`, p: eng.pAnyHit, color: "#D4A843" },
-    { label: `Wounds (${eng.woundReq}+)`, p: eng.evWoundsTotal, color: "#E07B2C" },
-    { label: `Unsaved (${eng.effSv > 6 ? "No sv" : eng.effSv + "+" + (eng.usedInvuln ? " inv" : "")})`, p: eng.evUnsaved, color: "#C8322B" },
-    { label: `Past FNP (${tgt.fnp > 0 ? tgt.fnp + "+++" : "None"})`, p: eng.evDmgPerShot, color: "#58C472" },
-  ];
+  const { sideA, sideB, duel } = m;
+  const econ = computeDuelEconomy(sideA, sideB, duel.winner, state.paintPace);
 
   container.innerHTML = `
     <div class="nerd-card">
-      <h3>Single-Shot Survival Funnel &bull; ${Number.isFinite(eng.shotsPerWound) ? eng.shotsPerWound.toFixed(1) : "∞"} shots/wound</h3>
-      ${funnel.map((st, idx) => {
-        const base = Math.max(0.01, eng.pAnyHit);
-        const wPct = st.p <= 0 ? 0 : idx === 0 ? Math.min(100, st.p * 100) : Math.max(3, Math.min(100, Math.sqrt(st.p / base) * (eng.pAnyHit * 100)));
-        return `
-          <div class="funnel-row">
-            <div style="display:flex; justify-content:space-between;">
-              <span style="color:var(--muted);">${st.label}</span>
-              <span class="font-mono-num">${idx === 3 ? (st.p * 100).toFixed(2) + "% D" : fmtPct(st.p)}</span>
-            </div>
-            <div class="funnel-bar"><div class="funnel-fill" style="width:${wPct}%; background:${st.color};"></div></div>
-          </div>`;
-      }).join("")}
-    </div>
-
-    <div class="nerd-card">
-      <h3>Exact Kill Confidence Thresholds</h3>
-      <div class="conf-grid font-mono-num">
-        <div class="conf-cell"><div style="color:var(--muted);">Mean</div><strong>${fmtNum(eng.meanModels)}</strong></div>
-        <div class="conf-cell"><div style="color:var(--muted);">50%</div><strong>${fmtNum(n50)}</strong></div>
-        <div class="conf-cell"><div style="color:var(--muted);">80%</div><strong style="color:var(--brass-bright);">${fmtNum(n80)}</strong></div>
-        <div class="conf-cell"><div style="color:var(--muted);">95%</div><strong style="color:var(--auspex);">${fmtNum(n95)}</strong></div>
-        <div class="conf-cell"><div style="color:var(--muted);">99%</div><strong style="color:var(--crimson-bright);">${fmtNum(n99)}</strong></div>
-      </div>
-    </div>
-
-    <div class="nerd-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <h3>Absurd Hobby Logistics</h3>
-        <div class="pace-btns">
-          ${Object.entries(PAINT_PACES).map(([k, v]) => `<button type="button" class="pace-btn ${state.paintPace === k ? "active" : ""}" data-pace="${k}">${v.label.split(" ")[0]}</button>`).join("")}
-        </div>
-      </div>
-      <div class="hobby-grid font-mono-num">
-        <div class="hobby-box"><div style="color:var(--muted);">Plastic Cost</div><strong>${fmtUSD(hobby.usd)}</strong> (${fmtNum(hobby.boxes)} boxes)</div>
-        <div class="hobby-box"><div style="color:var(--muted);">Dice Buckets</div><strong>${fmtNum(hobby.totalDice)} D6</strong> (${hobby.buckets.toFixed(2)}× 5-gal)</div>
-        <div class="hobby-box"><div style="color:var(--muted);">Painting &amp; Wash</div><strong>${fmtHours(hobby.paintHours)}</strong> · ${fmtNum(hobby.nulnPots)} Nuln Oil</div>
-        <div class="hobby-box"><div style="color:var(--muted);">Range Fit (${hobby.rangeRingIn.toFixed(0)}")</div><strong style="color:${hobby.fitsInRange ? "var(--auspex)" : "var(--crimson-bright)"};">${hobby.fitsInRange ? "FITS" : "NO FIT"}</strong> (max ${fmtNum(hobby.maxFitModels)})</div>
+      <h3>${fmtNum(duel.trials)}-Trial Monte Carlo Verdict</h3>
+      <div class="mc-grid font-mono-num">
+        <div class="mc-cell"><div style="color:var(--muted);">${sideA.unit.shortName} Win</div><strong style="color:var(--brass-bright);">${fmtPct(duel.winRateA)}</strong></div>
+        <div class="mc-cell"><div style="color:var(--muted);">${sideB.unit.shortName} Win</div><strong style="color:var(--crimson-bright);">${fmtPct(duel.winRateB)}</strong></div>
+        <div class="mc-cell"><div style="color:var(--muted);">A First / Second</div><strong>${Math.round(duel.winRateAWhenFirst * 100)}% / ${Math.round(duel.winRateAWhenSecond * 100)}%</strong></div>
+        <div class="mc-cell"><div style="color:var(--muted);">Avg Turns</div><strong>${duel.avgTurns.toFixed(1)}${duel.avgTurns >= 11.5 ? " (cap)" : ""}</strong></div>
       </div>
     </div>
 
     <div class="nerd-card">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <h3>Exact Probability Chart</h3>
+        <h3>Duel Dynamics Chart</h3>
         <div class="pace-btns">
-          <button id="nc-curve" type="button" class="pace-btn ${state.nerdChartTab === "curve" ? "active" : ""}">Kill Curve</button>
-          <button id="nc-pmf" type="button" class="pace-btn ${state.nerdChartTab === "pmf" ? "active" : ""}">Damage PMF</button>
+          <button id="nc-attrition" type="button" class="pace-btn ${state.nerdChartTab === "attrition" ? "active" : ""}">Attrition Curve</button>
+          <button id="nc-hist" type="button" class="pace-btn ${state.nerdChartTab === "hist" ? "active" : ""}">Victory Turns</button>
         </div>
       </div>
       <div class="nerd-canvas-wrap"><canvas id="nerd-chart-canvas"></canvas></div>
+      <div style="display:flex; gap:14px; font-size:0.7rem; color:var(--muted);">
+        <span><span style="display:inline-block; width:10px; height:10px; background:#D4A843; border-radius:2px; vertical-align:middle;"></span> ${sideA.unit.shortName}</span>
+        <span><span style="display:inline-block; width:10px; height:10px; background:#C8322B; border-radius:2px; vertical-align:middle;"></span> ${sideB.unit.shortName}</span>
+      </div>
     </div>
-  `;
+
+    <div class="nerd-card">
+      <h3>Primary Weapon Survival Funnels (Per Attack)</h3>
+      <div class="dual-funnel-grid">
+        ${renderWeaponFunnelHTML(sideA.unit.shortName, duel.funnels.a, sideB.unit)}
+        ${renderWeaponFunnelHTML(sideB.unit.shortName, duel.funnels.b, sideA.unit)}
+      </div>
+    </div>
+
+    <div class="nerd-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <h3>Plastic &amp; Hobby Logistics</h3>
+        <div class="pace-btns">
+          ${Object.entries(PAINT_PACES).map(([k, v]) => `<button type="button" class="pace-btn ${state.paintPace === k ? "active" : ""}" data-pace="${k}">${v.label.split(" ")[0]}</button>`).join("")}
+        </div>
+      </div>
+      <table class="cmp-table font-mono-num">
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th class="num" style="color:var(--brass-bright);">${sideA.unit.shortName}</th>
+            <th class="num" style="color:var(--crimson-bright);">${sideB.unit.shortName}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Models</td><td class="num">${fmtNum(sideA.count)}</td><td class="num">${fmtNum(sideB.count)}</td></tr>
+          <tr><td>Points</td><td class="num">${fmtNum(econ.a.pts)}</td><td class="num">${fmtNum(econ.b.pts)}</td></tr>
+          <tr><td>Boxes Needed</td><td class="num">${fmtNum(econ.a.boxes)}</td><td class="num">${fmtNum(econ.b.boxes)}</td></tr>
+          <tr><td>Retail USD</td><td class="num">${fmtUSD(econ.a.usd)}</td><td class="num">${fmtUSD(econ.b.usd)}</td></tr>
+          <tr><td>$ / 100 pts</td><td class="num">${fmtUSD(econ.a.usdPer100Pts)}</td><td class="num">${fmtUSD(econ.b.usdPer100Pts)}</td></tr>
+          <tr><td>Painting Time</td><td class="num">${fmtHours(econ.a.paintHours)}</td><td class="num">${fmtHours(econ.b.paintHours)}</td></tr>
+          <tr><td>Nuln Oil Pots</td><td class="num">${fmtNum(econ.a.nulnPots)}</td><td class="num">${fmtNum(econ.b.nulnPots)}</td></tr>
+          <tr><td>Dice / Turn</td><td class="num">${fmtNum(econ.a.dicePerTurn)} D6</td><td class="num">${fmtNum(econ.b.dicePerTurn)} D6</td></tr>
+        </tbody>
+      </table>
+    </div>`;
 
   container.querySelectorAll("[data-pace]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.paintPace = btn.dataset.pace;
       renderRoundMathTab();
+      if (state.phase === "reveal" && state.lastResult) renderReveal(m, state.lastResult);
     });
   });
-  $("nc-curve").addEventListener("click", () => {
-    state.nerdChartTab = "curve";
+  $("nc-attrition").addEventListener("click", () => {
+    state.nerdChartTab = "attrition";
     renderRoundMathTab();
   });
-  $("nc-pmf").addEventListener("click", () => {
-    state.nerdChartTab = "pmf";
+  $("nc-hist").addEventListener("click", () => {
+    state.nerdChartTab = "hist";
     renderRoundMathTab();
   });
 
-  drawNerdChart();
+  drawDuelChart($("nerd-chart-canvas"), duel, state.nerdChartTab);
 }
 
-function drawNerdChart() {
-  const canvas = $("nerd-chart-canvas");
-  if (!canvas) return;
-  const r = currentRound();
-  const eng = r.engine;
+function drawDuelChart(canvas, duel, mode = "attrition") {
+  if (!canvas || !duel) return;
   const rect = canvas.parentElement.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   const dpr = window.devicePixelRatio || 1;
@@ -907,14 +1014,14 @@ function drawNerdChart() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, rect.width, rect.height);
 
-  const pad = { l: 42, r: 18, t: 14, b: 28 };
+  const pad = { l: 42, r: 16, t: 14, b: 26 };
   const plotW = Math.max(40, rect.width - pad.l - pad.r);
   const plotH = Math.max(40, rect.height - pad.t - pad.b);
+  ctx.font = "10.5px 'JetBrains Mono', ui-monospace, monospace";
 
-  ctx.font = "11px 'JetBrains Mono', ui-monospace, monospace";
-  if (state.nerdChartTab === "curve") {
-    const n95 = eng.solveConfidence(0.95);
-    const xMax = Math.max(5, Math.ceil(Math.max(n95 * 1.15, (state.lastResult?.guess || r.exact) * 1.1)));
+  if (mode === "attrition") {
+    const tl = duel.turnTimeline;
+    const maxT = Math.max(1, tl.length - 1);
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     for (const p of [0, 0.5, 1]) {
@@ -924,62 +1031,47 @@ function drawNerdChart() {
       ctx.fillStyle = "#a6a094";
       ctx.fillText(Math.round(p * 100) + "%", pad.l - 6, y);
     }
-    const steps = 60;
-    ctx.beginPath();
-    ctx.moveTo(pad.l, pad.t + plotH);
-    for (let i = 0; i <= steps; i++) {
-      const n = Math.round((i / steps) * xMax);
-      ctx.lineTo(pad.l + (n / xMax) * plotW, pad.t + plotH * (1 - eng.killProb(n)));
-    }
-    ctx.lineTo(pad.l + plotW, pad.t + plotH);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(212, 168, 67, 0.16)";
-    ctx.fill();
 
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const n = Math.round((i / steps) * xMax);
-      const x = pad.l + (n / xMax) * plotW;
-      const y = pad.t + plotH * (1 - eng.killProb(n));
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.strokeStyle = "#D4A843";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Mark exact mean
-    const ex = pad.l + clamp(r.exact / xMax, 0, 1) * plotW;
-    const ey = pad.t + plotH * (1 - eng.killProb(r.exact));
-    ctx.fillStyle = "#58C472";
-    ctx.beginPath(); ctx.arc(ex, ey, 4.5, 0, Math.PI * 2); ctx.fill();
+    const drawLine = (key, color) => {
+      ctx.beginPath();
+      tl.forEach((pt, idx) => {
+        const x = pad.l + (idx / maxT) * plotW;
+        const y = pad.t + plotH * (1 - clamp(pt[key], 0, 1));
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      tl.forEach((pt, idx) => {
+        const x = pad.l + (idx / maxT) * plotW;
+        const y = pad.t + plotH * (1 - clamp(pt[key], 0, 1));
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+      });
+    };
+    drawLine("pctA", "#D4A843");
+    drawLine("pctB", "#C8322B");
 
     ctx.fillStyle = "#a6a094";
     ctx.textBaseline = "top";
-    for (let i = 0; i <= 4; i++) {
-      const v = Math.round((i / 4) * xMax);
-      ctx.textAlign = i === 0 ? "left" : i === 4 ? "right" : "center";
-      ctx.fillText(fmtNum(v), pad.l + (i / 4) * plotW, pad.t + plotH + 6);
+    const step = Math.max(1, Math.ceil(tl.length / 7));
+    for (let i = 0; i < tl.length; i += step) {
+      const x = pad.l + (i / maxT) * plotW;
+      ctx.textAlign = i === 0 ? "left" : i === tl.length - 1 ? "right" : "center";
+      ctx.fillText(`T${i}`, x, pad.t + plotH + 6);
+    }
+    if ((tl.length - 1) % step !== 0) {
+      ctx.textAlign = "right";
+      ctx.fillText(`T${tl.length - 1}`, pad.l + plotW, pad.t + plotH + 6);
     }
   } else {
-    const dist = eng.dmgDistribution(r.exact);
-    const totalW = eng.totalW;
-    const bins = [];
-    if (totalW <= 26) {
-      for (let k = 0; k <= totalW; k++) bins.push({ lbl: k === totalW ? `${k}+` : `${k}`, p: dist[k], kill: k === totalW });
-    } else {
-      const step = Math.ceil(totalW / 20);
-      for (let s = 0; s < totalW; s += step) {
-        let sum = 0;
-        for (let k = s; k < Math.min(totalW, s + step); k++) sum += dist[k];
-        bins.push({ lbl: `${s}`, p: sum, kill: false });
-      }
-      bins.push({ lbl: `${totalW}+`, p: dist[totalW], kill: true });
-    }
-    const maxP = Math.max(0.05, ...bins.map((b) => b.p));
-    const yMax = Math.min(1, maxP * 1.15);
-    const slot = plotW / bins.length;
-    const bw = Math.max(2, slot * 0.78);
-    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    const hA = duel.winTurnHistA;
+    const hB = duel.winTurnHistB;
+    const len = Math.max(1, hA.length);
+    const maxP = Math.max(0.08, ...hA, ...hB);
+    const yMax = Math.min(1, maxP * 1.18);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
     for (const frac of [0, 0.5, 1]) {
       const y = pad.t + plotH * (1 - frac);
       ctx.strokeStyle = "#2d323c";
@@ -987,133 +1079,186 @@ function drawNerdChart() {
       ctx.fillStyle = "#a6a094";
       ctx.fillText(Math.round(frac * yMax * 100) + "%", pad.l - 6, y);
     }
-    const every = Math.max(1, Math.ceil(bins.length / 5));
+    const slot = plotW / len;
+    const bw = Math.max(3, Math.min(18, slot * 0.36));
     ctx.textBaseline = "top";
-    bins.forEach((b, i) => {
-      const x = pad.l + i * slot + (slot - bw) / 2;
-      const h = (b.p / yMax) * plotH;
-      ctx.fillStyle = b.kill ? "#58C472" : "#C8322B";
-      ctx.fillRect(x, pad.t + plotH - h, bw, h);
-      const nearEnd = !b.kill && (bins.length - 1 - i) < Math.max(2, Math.ceil(every * 0.75));
-      if ((i % every === 0 && !nearEnd) || b.kill) {
-        ctx.fillStyle = b.kill ? "#58C472" : "#a6a094";
-        ctx.textAlign = b.kill ? "right" : i === 0 ? "left" : "center";
-        ctx.fillText(b.lbl, b.kill ? x + bw : i === 0 ? x : x + bw / 2, pad.t + plotH + 6);
+    ctx.textAlign = "center";
+    for (let i = 0; i < len; i++) {
+      const cx = pad.l + i * slot + slot / 2;
+      const ha = (hA[i] / yMax) * plotH;
+      const hb = (hB[i] / yMax) * plotH;
+      ctx.fillStyle = "#D4A843";
+      ctx.fillRect(cx - bw - 1, pad.t + plotH - ha, bw, ha);
+      ctx.fillStyle = "#C8322B";
+      ctx.fillRect(cx + 1, pad.t + plotH - hb, bw, hb);
+      if (len <= 8 || i % 2 === 0 || i === len - 1) {
+        ctx.fillStyle = "#a6a094";
+        ctx.fillText(`T${i + 1}`, cx, pad.t + plotH + 6);
       }
-    });
+    }
   }
 }
 
+// =========================================================================
+// SANDBOX LAB (built once to preserve input focus!)
+// =========================================================================
 function renderSandboxTab() {
-  const lab = state.lab;
-  const atk = ATTACKERS.find((a) => a.id === lab.atkId) || ATTACKERS[0];
-  const tgt = TARGETS.find((t) => t.id === lab.tgtId) || TARGETS[0];
-  const eng = buildEngine(atk, tgt, lab.mode, lab.mods);
-  const confObj = CONF_MODES.find((c) => c.key === lab.conf) || CONF_MODES[0];
-  const models = confObj.q === null ? eng.meanModels : eng.solveConfidence(confObj.q);
-  const hobby = computeHobbyStats(models, atk, tgt, eng, lab.mode, state.paintPace);
-
-  const w = lab.mode === "ranged" ? atk.ranged : atk.melee;
-  const hasRf = lab.mode === "ranged" && w.rf > 0;
-  const modList = [
-    { key: "rf", label: `Rapid Fire (+${w.rf}A)`, active: lab.mods.rf && hasRf, disabled: !hasRf },
-    { key: "frfsrf", label: "FRFSRF (+1A)", active: lab.mods.frfsrf && hasRf, disabled: !hasRf },
-    { key: "takeAim", label: "Take Aim (+1 Hit)", active: lab.mods.takeAim, disabled: false },
-    { key: "lethal", label: "Lethal Hits", active: lab.mods.lethal || eng.innateLethal, disabled: eng.innateLethal },
-    { key: "sustained", label: "Sustained 1", active: lab.mods.sustained, disabled: false },
-    { key: "rr1", label: "RR 1s Hit", active: lab.mods.rerollHit === "ones", disabled: false },
-    { key: "rrAll", label: "Full RR Hit", active: lab.mods.rerollHit === "all", disabled: false },
-    { key: "twinLinked", label: "Twin-Linked", active: lab.mods.twinLinked, disabled: false },
-    { key: "devWounds", label: "Dev Wounds", active: lab.mods.devWounds, disabled: false },
-    { key: "cover", label: "Cover", active: lab.mods.cover && lab.mode === "ranged", disabled: lab.mode !== "ranged" },
-  ];
-
-  const rows = ATTACKERS.map((a) => {
-    const e = buildEngine(a, tgt, lab.mode, lab.mods);
-    const m = confObj.q === null ? e.meanModels : e.solveConfidence(confObj.q);
-    const h = computeHobbyStats(m, a, tgt, e, lab.mode, state.paintPace);
-    return { id: a.id, name: a.shortName, models: m, usd: h.usd, paint: h.paintHours };
-  }).sort((x, y) => {
-    const d = lab.sortAsc ? 1 : -1;
-    if (lab.sortCol === "name") return x.name.localeCompare(y.name) * d;
-    return (x[lab.sortCol] - y[lab.sortCol]) * d;
-  });
-
   const panel = $("panel-sandbox");
-  panel.innerHTML = `
-    <div class="nerd-card">
-      <h3>Unrestricted MathHammer Lab</h3>
-      <div class="lab-row">
-        <select id="lab-atk" class="nerd-select">${ATTACKERS.map((a) => `<option value="${a.id}" ${a.id === lab.atkId ? "selected" : ""}>${a.name}</option>`).join("")}</select>
-        <select id="lab-tgt" class="nerd-select">${TARGETS.map((t) => `<option value="${t.id}" ${t.id === lab.tgtId ? "selected" : ""}>${t.name}</option>`).join("")}</select>
-      </div>
-      <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
-        <div class="pace-btns">
-          <button id="lab-ranged" type="button" class="pace-btn ${lab.mode === "ranged" ? "active" : ""}">Shooting</button>
-          <button id="lab-melee" type="button" class="pace-btn ${lab.mode === "melee" ? "active" : ""}">Bayonets!</button>
+  const lab = state.lab;
+
+  if (!panel.dataset.built) {
+    panel.dataset.built = "1";
+    const opts = UNITS.map((u) => `<option value="${u.id}">${u.name} (${u.pts} pts)</option>`).join("");
+    const modDefs = [
+      { key: "rf", label: "Rapid Fire" },
+      { key: "lethal", label: "Lethal Hits" },
+      { key: "sustained", label: "Sustained 1" },
+      { key: "devWounds", label: "Dev Wounds" },
+      { key: "takeAim", label: "+1 Hit" },
+      { key: "cover", label: "Cover" },
+    ];
+    panel.innerHTML = `
+      <div class="nerd-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h3>Custom Duel Simulator</h3>
+          <button id="lab-match-pts" type="button" class="pace-btn active">⚖ Match Points</button>
         </div>
-        <div class="pace-btns">
-          ${CONF_MODES.map((c) => `<button type="button" data-lconf="${c.key}" class="pace-btn ${lab.conf === c.key ? "active" : ""}">${c.label}</button>`).join("")}
+        <div class="lab-sides">
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <span style="font-size:0.7rem; color:var(--brass-bright); font-weight:700;">SIDE A</span>
+            <div class="lab-grid">
+              <select id="lab-unit-a" class="nerd-select">${opts}</select>
+              <input id="lab-count-a" type="number" min="1" max="5000" class="nerd-input font-mono-num" aria-label="Side A model count" />
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <span style="font-size:0.7rem; color:var(--crimson-bright); font-weight:700;">SIDE B</span>
+            <div class="lab-grid">
+              <select id="lab-unit-b" class="nerd-select">${opts}</select>
+              <input id="lab-count-b" type="number" min="1" max="5000" class="nerd-input font-mono-num" aria-label="Side B model count" />
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
+          <div class="pace-btns" id="lab-eng-btns">
+            ${Object.values(ENGAGEMENTS).map((e) => `<button type="button" data-leng="${e.id}" class="pace-btn">${e.label.split(" ")[0]}</button>`).join("")}
+          </div>
+        </div>
+        <div class="mod-pills" id="lab-mod-pills">
+          ${modDefs.map((m) => `<button type="button" data-lmod="${m.key}" class="nerd-mod-pill">${m.label}</button>`).join("")}
         </div>
       </div>
-      <div class="mod-pills">
-        ${modList.map((m) => `<button type="button" data-lmod="${m.key}" ${m.disabled ? "disabled" : ""} class="nerd-mod-pill ${m.active ? "active" : ""}">${m.label}</button>`).join("")}
-      </div>
-    </div>
+      <div id="lab-results" style="display:flex; flex-direction:column; gap:12px;"></div>`;
 
-    <div class="nerd-card font-mono-num" style="text-align:center;">
-      <div class="font-display" style="font-size:2.1rem; color:var(--brass-bright); line-height:1;">${fmtNum(models)} ${models === 1 ? atk.shortName : atk.plural}</div>
-      <div style="font-size:0.78rem; color:var(--muted);">
-        ${fmtUSD(hobby.usd)} &bull; ${fmtNum(hobby.totalDice)} D6 &bull; ${fmtHours(hobby.paintHours)} &bull; ${fmtPct(eng.killProb(models))} kill
-      </div>
-    </div>
+    $("lab-unit-a").addEventListener("change", (e) => {
+      lab.unitAId = e.target.value;
+      updateSandboxResults();
+    });
+    $("lab-unit-b").addEventListener("change", (e) => {
+      lab.unitBId = e.target.value;
+      updateSandboxResults();
+    });
+    $("lab-count-a").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      if (Number.isFinite(v) && v >= 1) {
+        lab.countA = clamp(Math.round(v), 1, 5000);
+        updateSandboxResults();
+      }
+    });
+    $("lab-count-b").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      if (Number.isFinite(v) && v >= 1) {
+        lab.countB = clamp(Math.round(v), 1, 5000);
+        updateSandboxResults();
+      }
+    });
+    $("lab-match-pts").addEventListener("click", () => {
+      sound.playClick();
+      const uA = getUnitById(lab.unitAId);
+      const uB = getUnitById(lab.unitBId);
+      const anchorPts = uB.unique ? uB.pts : Math.max(uB.pts, lab.countB * uB.pts);
+      lab.countA = Math.max(1, Math.round(anchorPts / uA.pts));
+      $("lab-count-a").value = String(lab.countA);
+      updateSandboxResults();
+    });
+    panel.querySelectorAll("[data-leng]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sound.playClick();
+        lab.engagement = btn.dataset.leng;
+        updateSandboxControls();
+        updateSandboxResults();
+      });
+    });
+    panel.querySelectorAll("[data-lmod]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sound.playClick();
+        const k = btn.dataset.lmod;
+        lab.mods[k] = !lab.mods[k];
+        updateSandboxControls();
+        updateSandboxResults();
+      });
+    });
+  }
 
+  $("lab-unit-a").value = lab.unitAId;
+  $("lab-unit-b").value = lab.unitBId;
+  $("lab-count-a").value = String(lab.countA);
+  $("lab-count-b").value = String(lab.countB);
+  updateSandboxControls();
+  updateSandboxResults();
+}
+
+function updateSandboxControls() {
+  const panel = $("panel-sandbox");
+  const lab = state.lab;
+  panel.querySelectorAll("[data-leng]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.leng === lab.engagement);
+  });
+  panel.querySelectorAll("[data-lmod]").forEach((btn) => {
+    btn.classList.toggle("active", Boolean(lab.mods[btn.dataset.lmod]));
+  });
+}
+
+function updateSandboxResults() {
+  const lab = state.lab;
+  const uA = getUnitById(lab.unitAId);
+  const uB = getUnitById(lab.unitBId);
+  const eng = lab.engagement === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0)
+    ? "clash"
+    : lab.engagement;
+  const duel = simulateDuel(
+    { unit: uA, count: lab.countA },
+    { unit: uB, count: lab.countB },
+    { engagement: eng, modsA: lab.mods, modsB: lab.mods },
+    { trials: 800, seed: 1337 }
+  );
+  lab.lastDuel = duel;
+  const econ = duel.economy;
+  const pctA = Math.round(duel.winRateA * 100);
+  const pctB = 100 - pctA;
+
+  $("lab-results").innerHTML = `
     <div class="nerd-card">
-      <h3>All Attackers vs. ${tgt.shortName}</h3>
-      <table class="cmp-table font-mono-num">
-        <thead>
-          <tr>
-            <th data-lsort="name">Unit</th>
-            <th class="num" data-lsort="models">Models</th>
-            <th class="num" data-lsort="usd">USD</th>
-            <th class="num" data-lsort="paint">Paint</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map((r) => `
-            <tr data-pick="${r.id}" style="cursor:pointer; ${r.id === lab.atkId ? "color:var(--brass-bright); font-weight:700;" : ""}">
-              <td style="font-family:Inter, sans-serif;">${r.name}</td>
-              <td class="num">${fmtNum(r.models)}</td>
-              <td class="num">${fmtUSD(r.usd)}</td>
-              <td class="num">${fmtHours(r.paint)}</td>
-            </tr>`).join("")}
-        </tbody>
-      </table>
+      <div class="winprob-meta" style="margin-bottom:4px;">
+        <span class="winprob-side side-a font-mono-num">${uA.shortName}: ${pctA}%</span>
+        <span class="winprob-center font-mono-num">AVG ${duel.avgTurns.toFixed(1)} TURNS</span>
+        <span class="winprob-side side-b font-mono-num">${uB.shortName}: ${pctB}%</span>
+      </div>
+      <div class="winprob-track">
+        <div class="win-bar-a" style="width:${clamp(duel.winRateA * 100, 2, 98)}%;"></div>
+        <div class="win-bar-b" style="width:${clamp(duel.winRateB * 100, 2, 98)}%;"></div>
+      </div>
+      <div style="font-size:0.75rem; color:var(--muted); text-align:center;" class="font-mono-num">
+        ${fmtNum(econ.a.pts)} pts (${fmtUSD(econ.a.usd)}) vs ${fmtNum(econ.b.pts)} pts (${fmtUSD(econ.b.usd)})
+      </div>
+      <div style="font-size:0.74rem; color:var(--parchment-dark); font-style:italic; text-align:center;">"${econ.walletVerdict}"</div>
     </div>
-  `;
+    <div class="nerd-card">
+      <h3>Attrition Curve</h3>
+      <div class="nerd-canvas-wrap mini"><canvas id="lab-chart-canvas"></canvas></div>
+    </div>`;
 
-  $("lab-atk").addEventListener("change", (e) => { lab.atkId = e.target.value; renderSandboxTab(); });
-  $("lab-tgt").addEventListener("change", (e) => { lab.tgtId = e.target.value; renderSandboxTab(); });
-  $("lab-ranged").addEventListener("click", () => { lab.mode = "ranged"; renderSandboxTab(); });
-  $("lab-melee").addEventListener("click", () => { lab.mode = "melee"; lab.mods.rf = false; lab.mods.frfsrf = false; lab.mods.cover = false; renderSandboxTab(); });
-  panel.querySelectorAll("[data-lconf]").forEach((b) => b.addEventListener("click", () => { lab.conf = b.dataset.lconf; renderSandboxTab(); }));
-  panel.querySelectorAll("[data-lmod]").forEach((b) => b.addEventListener("click", () => {
-    const k = b.dataset.lmod;
-    if (k === "rr1") lab.mods.rerollHit = lab.mods.rerollHit === "ones" ? "none" : "ones";
-    else if (k === "rrAll") lab.mods.rerollHit = lab.mods.rerollHit === "all" ? "none" : "all";
-    else lab.mods[k] = !lab.mods[k];
-    renderSandboxTab();
-  }));
-  panel.querySelectorAll("[data-lsort]").forEach((th) => th.addEventListener("click", () => {
-    const c = th.dataset.lsort;
-    if (lab.sortCol === c) lab.sortAsc = !lab.sortAsc;
-    else { lab.sortCol = c; lab.sortAsc = true; }
-    renderSandboxTab();
-  }));
-  panel.querySelectorAll("[data-pick]").forEach((tr) => tr.addEventListener("click", () => {
-    lab.atkId = tr.dataset.pick;
-    renderSandboxTab();
-  }));
+  drawDuelChart($("lab-chart-canvas"), duel, "attrition");
 }
 
 init();
