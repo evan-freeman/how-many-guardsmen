@@ -486,10 +486,11 @@ function renderMain() {
     cardB.className = "fighter-card card-b selectable";
   }
 
-  // Bespoke Napkin / Flork Doodles
+  // Bespoke Napkin / Flork Doodles (stay standing if fight went to 5-round time!)
   const salt = `${state.mode}-${state.floorIdx}-${sideA.unit.id}-${sideB.unit.id}`;
-  const moodA = state.phase === "reveal" && duel.winner === "B" ? "ko" : "idle";
-  const moodB = state.phase === "reveal" && duel.winner === "A" ? "ko" : "idle";
+  const isTimeDecision = Boolean(duel.endedByTime);
+  const moodA = state.phase === "reveal" && !isTimeDecision && duel.winner === "B" ? "ko" : "idle";
+  const moodB = state.phase === "reveal" && !isTimeDecision && duel.winner === "A" ? "ko" : "idle";
   renderFighterPortrait($("portrait-a"), sideA, "A", salt, moodA);
   renderFighterPortrait($("portrait-b"), sideB, "B", salt, moodB);
 
@@ -551,10 +552,13 @@ function renderReveal(m, res) {
 
   const avgSurv = Math.max(1, Math.round(duel.avgSurvivorsWinner));
   const winUnit = duel.winner === "A" ? sideA.unit : sideB.unit;
-  const turnNote = duel.avgTurns >= 11.5
-    ? "12-TURN CAP · %HP TIEBREAK"
-    : `AVG ${duel.avgTurns.toFixed(1)} TURNS`;
-  $("winprob-summary").textContent = `${turnNote} · ~${fmtNum(avgSurv)} ${avgSurv === 1 ? winUnit.shortName : winUnit.plural} LEFT`;
+  if (duel.endedByTime) {
+    const pA = Math.round((duel.finalPctA ?? 0) * 100);
+    const pB = Math.round((duel.finalPctB ?? 0) * 100);
+    $("winprob-summary").textContent = `⏱ ${duel.maxTurns || 5}-RD LIMIT · ${Math.max(pA, pB)}% vs ${Math.min(pA, pB)}% HP LEFT`;
+  } else {
+    $("winprob-summary").textContent = `💀 TABLED AVG ${duel.avgTurns.toFixed(1)} RDS · ~${fmtNum(avgSurv)} ${avgSurv === 1 ? winUnit.shortName : winUnit.plural} LEFT`;
+  }
 
   $("pts-badge").textContent = state.mode === "daily"
     ? (res.correct ? `+${fmtNum(res.points)} PTS` : "+0 PTS")
@@ -571,14 +575,19 @@ function renderReveal(m, res) {
   verdictEl.textContent = `💸 ${fmtUSD(econ.a.usd)} vs ${fmtUSD(econ.b.usd)} · ${diffTxt}`;
   verdictEl.title = econ.walletVerdict;
 
-  // Dynamic next button (concise so it stays horizontal on 375px mobile)
+  // Dynamic prominent gold next button label + entrance pop
+  const nextLabel = $("btn-next-label");
   if (state.mode === "daily") {
-    if (state.floorIdx >= 4) $("btn-next").textContent = "SCORECARD →";
-    else if (state.floorIdx === 3) $("btn-next").textContent = "TITAN BOSS →";
-    else $("btn-next").textContent = `FLOOR ${state.floorIdx + 2} →`;
+    if (state.floorIdx >= 4) nextLabel.textContent = "VIEW SCORECARD";
+    else if (state.floorIdx === 3) nextLabel.textContent = "NEXT · TITAN BOSS";
+    else nextLabel.textContent = `NEXT · FLOOR ${state.floorIdx + 2}`;
   } else {
-    $("btn-next").textContent = "NEXT DUEL →";
+    nextLabel.textContent = "NEXT DUEL";
   }
+  const nextBtn = $("btn-next");
+  nextBtn.classList.remove("next-cta-pop");
+  void nextBtn.offsetWidth;
+  nextBtn.classList.add("next-cta-pop");
 }
 
 // =========================================================================
@@ -808,8 +817,8 @@ function triggerDuelClash() {
       }
     }
 
-    // Drain BOTH HP bars strictly downward along winnerTimeline
-    if (elapsed >= 0) {
+    // Drain BOTH HP bars strictly downward along winnerTimeline (freeze text after climax!)
+    if (!climaxDone && elapsed >= 0) {
       const prog = clamp(elapsed / clashDur, 0, 1);
       const segPos = prog * (tl.length - 1);
       const i0 = Math.min(tl.length - 1, Math.floor(segPos));
@@ -846,20 +855,35 @@ function triggerDuelClash() {
       $("card-a").classList.remove("atk-lunge-a", "hit-shake", "selectable", "selected");
       $("card-b").classList.remove("atk-lunge-b", "hit-shake", "selectable", "selected");
 
+      const endWA = Math.round(finalPctA * duel.totalWA);
+      const endWB = Math.round(finalPctB * duel.totalWB);
       $("hp-fill-a").style.width = `${finalPctA * 100}%`;
       $("hp-fill-b").style.width = `${finalPctB * 100}%`;
-      $("hp-text-a").textContent = `${fmtNum(Math.round(finalPctA * duel.totalWA))} / ${fmtNum(duel.totalWA)} W`;
-      $("hp-text-b").textContent = `${fmtNum(Math.round(finalPctB * duel.totalWB))} / ${fmtNum(duel.totalWB)} W`;
+      if (duel.endedByTime) {
+        $("hp-text-a").textContent = `${fmtNum(endWA)}/${fmtNum(duel.totalWA)} W (${Math.round(finalPctA * 100)}%)`;
+        $("hp-text-b").textContent = `${fmtNum(endWB)}/${fmtNum(duel.totalWB)} W (${Math.round(finalPctB * 100)}%)`;
+      } else {
+        $("hp-text-a").textContent = `${fmtNum(endWA)} / ${fmtNum(duel.totalWA)} W`;
+        $("hp-text-b").textContent = `${fmtNum(endWB)} / ${fmtNum(duel.totalWB)} W`;
+      }
 
       const salt = `${state.mode}-${state.floorIdx}-${sideA.unit.id}-${sideB.unit.id}`;
       if (duel.winner === "A") {
         $("card-a").classList.add("card-victor");
-        $("card-b").classList.add("card-defeated");
-        renderFighterPortrait($("portrait-b"), sideB, "B", salt, "ko");
+        if (duel.endedByTime) {
+          $("card-b").classList.add("card-outscored");
+        } else {
+          $("card-b").classList.add("card-defeated");
+          renderFighterPortrait($("portrait-b"), sideB, "B", salt, "ko");
+        }
       } else {
         $("card-b").classList.add("card-victor");
-        $("card-a").classList.add("card-defeated");
-        renderFighterPortrait($("portrait-a"), sideA, "A", salt, "ko");
+        if (duel.endedByTime) {
+          $("card-a").classList.add("card-outscored");
+        } else {
+          $("card-a").classList.add("card-defeated");
+          renderFighterPortrait($("portrait-a"), sideA, "A", salt, "ko");
+        }
       }
 
       frame.classList.add("shake-lg");
@@ -1130,6 +1154,7 @@ function renderRoundMathTab() {
           ${renderDossierSideHTML(m.sideA, "A", eng)}
           ${renderDossierSideHTML(m.sideB, "B", eng)}
         </div>
+        <div style="font-size:0.68rem; color:var(--muted);">Rules: <strong>5 Battle Rounds (10th Ed)</strong> — wipe the enemy or finish Round 5 with a higher % of starting wounds.</div>
         ${m.twist ? `<div style="font-size:0.7rem; color:var(--brass-bright); font-weight:600;">Active Twist: ${m.twist.label} — ${m.twist.desc}</div>` : ""}
       </div>
       <div class="sealed-card">
@@ -1149,6 +1174,9 @@ function renderRoundMathTab() {
 
   const { sideA, sideB, duel } = m;
   const econ = computeDuelEconomy(sideA, sideB, duel.winner, state.paintPace);
+  const maxRds = duel.maxTurns || 5;
+  const timePct = Math.round((duel.decisionRate || 0) * 100);
+  const tabledPct = Math.max(0, 100 - timePct);
 
   container.innerHTML = `
     <div class="receipt-strip">
@@ -1162,12 +1190,15 @@ function renderRoundMathTab() {
     </div>
 
     <div class="nerd-card">
-      <h3>${fmtNum(duel.trials)}-Trial Monte Carlo Verdict</h3>
+      <h3>${fmtNum(duel.trials)}-Trial Monte Carlo Verdict · ${maxRds} Battle Rounds (10th Ed)</h3>
       <div class="mc-grid font-mono-num">
         <div class="mc-cell"><div style="color:var(--muted);">${sideA.unit.shortName} Win</div><strong style="color:var(--brass-bright);">${fmtPct(duel.winRateA)}</strong></div>
         <div class="mc-cell"><div style="color:var(--muted);">${sideB.unit.shortName} Win</div><strong style="color:var(--crimson-bright);">${fmtPct(duel.winRateB)}</strong></div>
         <div class="mc-cell"><div style="color:var(--muted);">A First / Second</div><strong>${Math.round(duel.winRateAWhenFirst * 100)}% / ${Math.round(duel.winRateAWhenSecond * 100)}%</strong></div>
-        <div class="mc-cell"><div style="color:var(--muted);">Avg Turns</div><strong>${duel.avgTurns.toFixed(1)}${duel.avgTurns >= 11.5 ? " (cap)" : ""}</strong></div>
+        <div class="mc-cell"><div style="color:var(--muted);">Avg Rounds</div><strong>${duel.avgTurns.toFixed(1)} / ${maxRds}</strong></div>
+      </div>
+      <div style="font-size:0.7rem; color:var(--muted); text-align:center;" class="font-mono-num">
+        Outcome split: <strong style="color:var(--parchment);">${tabledPct}% Tabled (KO)</strong> · <strong style="color:${duel.endedByTime ? "var(--brass-bright)" : "var(--parchment)"};">${timePct}% ${maxRds}-Rd Time Decision (% HP)</strong>
       </div>
     </div>
 
@@ -1176,7 +1207,7 @@ function renderRoundMathTab() {
         <h3>Duel Dynamics Chart</h3>
         <div class="pace-btns">
           <button id="nc-attrition" type="button" class="pace-btn ${state.nerdChartTab === "attrition" ? "active" : ""}">Attrition Curve</button>
-          <button id="nc-hist" type="button" class="pace-btn ${state.nerdChartTab === "hist" ? "active" : ""}">Victory Turns</button>
+          <button id="nc-hist" type="button" class="pace-btn ${state.nerdChartTab === "hist" ? "active" : ""}">Victory Rounds</button>
         </div>
       </div>
       <div class="nerd-canvas-wrap"><canvas id="nerd-chart-canvas"></canvas></div>
@@ -1296,11 +1327,11 @@ function drawDuelChart(canvas, duel, mode = "attrition") {
     for (let i = 0; i < tl.length; i += step) {
       const x = pad.l + (i / maxT) * plotW;
       ctx.textAlign = i === 0 ? "left" : i === tl.length - 1 ? "right" : "center";
-      ctx.fillText(`T${i}`, x, pad.t + plotH + 6);
+      ctx.fillText(`R${i}`, x, pad.t + plotH + 6);
     }
     if ((tl.length - 1) % step !== 0) {
       ctx.textAlign = "right";
-      ctx.fillText(`T${tl.length - 1}`, pad.l + plotW, pad.t + plotH + 6);
+      ctx.fillText(`R${tl.length - 1}`, pad.l + plotW, pad.t + plotH + 6);
     }
   } else {
     const hA = duel.winTurnHistA;
@@ -1331,7 +1362,7 @@ function drawDuelChart(canvas, duel, mode = "attrition") {
       ctx.fillRect(cx + 1, pad.t + plotH - hb, bw, hb);
       if (len <= 8 || i % 2 === 0 || i === len - 1) {
         ctx.fillStyle = "#a6a094";
-        ctx.fillText(`T${i + 1}`, cx, pad.t + plotH + 6);
+        ctx.fillText(`R${i + 1}`, cx, pad.t + plotH + 6);
       }
     }
   }
@@ -1479,7 +1510,7 @@ function updateSandboxResults() {
     <div class="nerd-card">
       <div class="winprob-meta" style="margin-bottom:4px;">
         <span class="winprob-side side-a font-mono-num">${uA.shortName}: ${pctA}%</span>
-        <span class="winprob-center font-mono-num">AVG ${duel.avgTurns.toFixed(1)} TURNS</span>
+        <span class="winprob-center font-mono-num">AVG ${duel.avgTurns.toFixed(1)} RDS${duel.endedByTime ? ` (${duel.maxTurns || 5}-RD TIME)` : ""}</span>
         <span class="winprob-side side-b font-mono-num">${uB.shortName}: ${pctB}%</span>
       </div>
       <div class="winprob-track">

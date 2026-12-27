@@ -520,7 +520,7 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const modsA = { ...defaultMods(), ...(rules.modsA || {}) };
   const modsB = { ...defaultMods(), ...(rules.modsB || {}) };
   const trials = options.trials ?? 1500;
-  const maxTurns = options.maxTurns ?? 12;
+  const maxTurns = options.maxTurns ?? 5;
   const rng = options.rng || mulberry32(options.seed ?? hashString(`${unitA.id}:${countA}:${unitB.id}:${countB}:${engagement}:${JSON.stringify(modsA)}:${JSON.stringify(modsB)}`));
   spareGauss = null;
 
@@ -542,6 +542,10 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
 
   let winsA = 0;
   let winsB = 0;
+  let winsAKo = 0;
+  let winsATime = 0;
+  let winsBKo = 0;
+  let winsBTime = 0;
   let draws = 0;
   let winsAFirst = 0;
   let trialsAFirst = 0;
@@ -559,10 +563,14 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const hpSumByTurnB = new Float64Array(maxTurns + 1);
   const mdlSumByTurnA = new Float64Array(maxTurns + 1);
   const mdlSumByTurnB = new Float64Array(maxTurns + 1);
-  const winAHpSumA = new Float64Array(maxTurns + 1);
-  const winAHpSumB = new Float64Array(maxTurns + 1);
-  const winBHpSumA = new Float64Array(maxTurns + 1);
-  const winBHpSumB = new Float64Array(maxTurns + 1);
+  const winAKoHpSumA = new Float64Array(maxTurns + 1);
+  const winAKoHpSumB = new Float64Array(maxTurns + 1);
+  const winATimeHpSumA = new Float64Array(maxTurns + 1);
+  const winATimeHpSumB = new Float64Array(maxTurns + 1);
+  const winBKoHpSumA = new Float64Array(maxTurns + 1);
+  const winBKoHpSumB = new Float64Array(maxTurns + 1);
+  const winBTimeHpSumA = new Float64Array(maxTurns + 1);
+  const winBTimeHpSumB = new Float64Array(maxTurns + 1);
   const trialHpA = new Float64Array(maxTurns + 1);
   const trialHpB = new Float64Array(maxTurns + 1);
 
@@ -643,32 +651,41 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     else trialsASecond++;
 
     let trialWin = 0; // 1 = A, 2 = B
+    let trialEndedByTime = false;
     if (stA.aliveModels > 0 && stB.aliveModels <= 0) {
       trialWin = 1;
+      trialEndedByTime = false;
       winsA++;
+      winsAKo++;
       sumSurvWinnerA += stA.aliveModels;
       winTurnHistA[endedTurn]++;
       if (aFirst) winsAFirst++;
       else winsASecond++;
     } else if (stB.aliveModels > 0 && stA.aliveModels <= 0) {
       trialWin = 2;
+      trialEndedByTime = false;
       winsB++;
+      winsBKo++;
       sumSurvWinnerB += stB.aliveModels;
       winTurnHistB[endedTurn]++;
     } else {
-      // Max turn tiebreak by % remaining wounds
+      // Battle round limit tiebreak by % remaining wounds
       const fA = hpRemaining(stA, unitA) / totalWA;
       const fB = hpRemaining(stB, unitB) / totalWB;
       if (fA > fB + 1e-6) {
         trialWin = 1;
+        trialEndedByTime = true;
         winsA++;
+        winsATime++;
         sumSurvWinnerA += stA.aliveModels;
         winTurnHistA[endedTurn]++;
         if (aFirst) winsAFirst++;
         else winsASecond++;
       } else if (fB > fA + 1e-6) {
         trialWin = 2;
+        trialEndedByTime = true;
         winsB++;
+        winsBTime++;
         sumSurvWinnerB += stB.aliveModels;
         winTurnHistB[endedTurn]++;
       } else {
@@ -677,14 +694,18 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     }
 
     if (trialWin === 1) {
+      const sA = trialEndedByTime ? winATimeHpSumA : winAKoHpSumA;
+      const sB = trialEndedByTime ? winATimeHpSumB : winAKoHpSumB;
       for (let ft = 0; ft <= maxTurns; ft++) {
-        winAHpSumA[ft] += trialHpA[ft];
-        winAHpSumB[ft] += trialHpB[ft];
+        sA[ft] += trialHpA[ft];
+        sB[ft] += trialHpB[ft];
       }
     } else if (trialWin === 2) {
+      const sA = trialEndedByTime ? winBTimeHpSumA : winBKoHpSumA;
+      const sB = trialEndedByTime ? winBTimeHpSumB : winBKoHpSumB;
       for (let ft = 0; ft <= maxTurns; ft++) {
-        winBHpSumA[ft] += trialHpA[ft];
-        winBHpSumB[ft] += trialHpB[ft];
+        sA[ft] += trialHpA[ft];
+        sB[ft] += trialHpB[ft];
       }
     }
   }
@@ -701,7 +722,14 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     ? (winsA > 0 ? sumSurvWinnerA / winsA : 0)
     : (winsB > 0 ? sumSurvWinnerB / winsB : 0);
 
-  // Determine how many turns are visually relevant for the timeline chart
+  const winCount = winner === "A" ? winsA : winsB;
+  const winnerKoWins = winner === "A" ? winsAKo : winsBKo;
+  const winnerTimeWins = winner === "A" ? winsATime : winsBTime;
+  const endedByTime = winnerTimeWins > winnerKoWins;
+  const decisionRate = (winsATime + winsBTime + draws) / trials;
+  const winnerDecisionRate = winCount > 0 ? winnerTimeWins / winCount : 0;
+
+  // Determine how many battle rounds are visually relevant for the timeline chart
   let lastActiveTurn = 1;
   for (let turn = 1; turn <= maxTurns; turn++) {
     const endedSoFar = (winTurnHistA[turn] + winTurnHistB[turn]);
@@ -709,7 +737,7 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
       lastActiveTurn = turn;
     }
   }
-  const timelineLen = Math.min(maxTurns, Math.max(2, lastActiveTurn + 1));
+  const timelineLen = endedByTime ? maxTurns : Math.min(maxTurns, Math.max(2, lastActiveTurn + 1));
   const turnTimeline = [];
   for (let turn = 0; turn <= timelineLen; turn++) {
     turnTimeline.push({
@@ -721,21 +749,34 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     });
   }
 
-  // Conditional HP timeline averaged ONLY across trials won by the overall winner
-  // so animated combat bars drain monotonically and never heal upward at the climax.
-  const winCount = winner === "A" ? winsA : winsB;
-  const wSumA = winner === "A" ? winAHpSumA : winBHpSumA;
-  const wSumB = winner === "A" ? winAHpSumB : winBHpSumB;
+  // Conditional HP timeline averaged ONLY across the winner's dominant outcome mode
+  // (KO-only vs 5-round Time-only) so animated combat bars drain monotonically,
+  // KO losers hit exactly 0 W, and Time-decision losers honestly show surviving % HP.
+  const useKoSums = !endedByTime && winnerKoWins > 0;
+  const useTimeSums = endedByTime && winnerTimeWins > 0;
+  const condDenom = useKoSums ? winnerKoWins : (useTimeSums ? winnerTimeWins : 0);
+  const wSumA = useKoSums
+    ? (winner === "A" ? winAKoHpSumA : winBKoHpSumA)
+    : (winner === "A" ? winATimeHpSumA : winBTimeHpSumA);
+  const wSumB = useKoSums
+    ? (winner === "A" ? winAKoHpSumB : winBKoHpSumB)
+    : (winner === "A" ? winATimeHpSumB : winBTimeHpSumB);
+
   const winnerTimeline = [];
   let prevPctA = 1;
   let prevPctB = 1;
-  if (winCount > 0) {
+  if (condDenom > 0) {
     for (let turn = 0; turn <= timelineLen; turn++) {
-      const rawA = clamp(wSumA[turn] / (winCount * totalWA), 0, 1);
-      const rawB = clamp(wSumB[turn] / (winCount * totalWB), 0, 1);
+      const rawA = clamp(wSumA[turn] / (condDenom * totalWA), 0, 1);
+      const rawB = clamp(wSumB[turn] / (condDenom * totalWB), 0, 1);
       prevPctA = turn === 0 ? 1 : Math.min(prevPctA, rawA);
       prevPctB = turn === 0 ? 1 : Math.min(prevPctB, rawB);
       winnerTimeline.push({ turn, pctA: prevPctA, pctB: prevPctB });
+    }
+    if (useKoSums) {
+      const lastPt = winnerTimeline[winnerTimeline.length - 1];
+      if (winner === "A") lastPt.pctB = 0;
+      else lastPt.pctA = 0;
     }
   } else {
     for (const pt of turnTimeline) {
@@ -759,6 +800,10 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     modsA,
     modsB,
     trials,
+    maxTurns,
+    endedByTime,
+    decisionRate,
+    winnerDecisionRate,
     totalWA,
     totalWB,
     winRateA,
@@ -773,6 +818,8 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     avgSurvivorsB,
     avgSurvivorsWinner,
     avgWinnerHpPct,
+    finalPctA: lastW.pctA,
+    finalPctB: lastW.pctB,
     turnTimeline,
     winnerTimeline,
     winTurnHistA: Array.from(winTurnHistA.slice(1, timelineLen + 1)).map((c) => c / trials),
@@ -853,6 +900,12 @@ export function scoreDuelPick(pickedSide, duel, bounty = 1000) {
   const correct = pickedSide === duel.winner;
   const favPct = Math.round(duel.favoritePct * 100);
   const winUnit = duel.winner === "A" ? duel.sideA.unit : duel.sideB.unit;
+  const avgRd = Math.max(1, Math.min(duel.maxTurns || 5, Math.round(duel.avgTurns)));
+  const isTime = Boolean(duel.endedByTime);
+  const modeSub = isTime
+    ? `⏱ ${duel.maxTurns || 5}-RD TIME · ${winUnit.shortName.toUpperCase()} MORE % HP (${favPct}%)`
+    : `💀 TABLED RD ${avgRd} · ${winUnit.shortName.toUpperCase()} (${favPct}%)`;
+
   if (correct) {
     const isClose = duel.favoritePct <= 0.68;
     return {
@@ -862,7 +915,7 @@ export function scoreDuelPick(pickedSide, duel, bounty = 1000) {
       points: bounty,
       tier: isClose ? "close_call" : "victory",
       stamp: isClose ? "CLOSE CALL!" : "VICTORY!",
-      subtext: `${winUnit.shortName.toUpperCase()} · ${favPct}% FAVORITE`,
+      subtext: modeSub,
       emoji: isClose ? "🔥" : "✅",
     };
   }
@@ -872,9 +925,9 @@ export function scoreDuelPick(pickedSide, duel, bounty = 1000) {
     winner: duel.winner,
     points: 0,
     tier: "wiped",
-    stamp: "WIPED OUT!",
-    subtext: `${winUnit.shortName.toUpperCase()} WON ${favPct}%`,
-    emoji: "💀",
+    stamp: isTime ? "OUTSCORED!" : "WIPED OUT!",
+    subtext: modeSub,
+    emoji: isTime ? "❌" : "💀",
   };
 }
 

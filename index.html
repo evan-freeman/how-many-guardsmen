@@ -170,8 +170,12 @@
         <div id="wallet-verdict" class="wallet-verdict font-mono-num"></div>
 
         <div class="reveal-footer">
-          <button id="btn-show-math" type="button" class="details-pill font-display">⚙ DETAILS<span class="hide-sm"> &amp; RECEIPT</span></button>
-          <button id="btn-next" type="button" class="arcade-btn">FLOOR 2 &rarr;</button>
+          <button id="btn-show-math" type="button" class="details-pill font-display" aria-label="Open math details and plastic cost receipt">⚙ MATH<span class="hide-sm"> &amp; RECEIPT</span></button>
+          <button id="btn-next" type="button" class="arcade-btn next-cta">
+            <span id="btn-next-label">NEXT · FLOOR 2</span>
+            <span class="next-arrow" aria-hidden="true">→</span>
+            <kbd class="next-key hide-sm" aria-hidden="true">ENTER</kbd>
+          </button>
         </div>
       </section>
     </main>
