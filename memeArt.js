@@ -1,6 +1,6 @@
 // Literal "Who Would Win?" meme photography registry (zero AI, zero GW IP).
-// 6 images are bundled locally in ./assets/memes/; the other 13 load from verified
-// Wikimedia Commons Special:FilePath endpoints with graceful fallback to doodles.js.
+// All 19 images are bundled locally as 480×480 CC/PD JPEGs in ./assets/memes/
+// (sourced from Wikimedia Commons) with graceful fallback to doodles.js.
 
 export const MEME_ART = {
   cadian: {
@@ -12,7 +12,7 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/Category:Flashlights",
   },
   gretchin: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Green_Tree_Frog_-_Hyla_cinerea_(50064869521).jpg?width=500",
+    src: "./assets/memes/gretchin.jpg",
     label: "actual green frog",
     alt: "Green tree frog (Hyla cinerea)",
     author: "Christina Butler",
@@ -20,7 +20,7 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Green_Tree_Frog_-_Hyla_cinerea_(50064869521).jpg",
   },
   termagant: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Praying_mantis_closeup.jpg?width=500",
+    src: "./assets/memes/termagant.jpg",
     label: "actual hungry bug",
     alt: "Close-up of a praying mantis",
     author: "Vinayaraj",
@@ -36,7 +36,7 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/Category:Entrenching_tools",
   },
   fire_warrior: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Paracanthurus-hepatus-paletten-doktorfisch.jpg?width=500",
+    src: "./assets/memes/fire_warrior.jpg",
     label: "actual blue fish",
     alt: "Royal Blue Tang fish",
     author: "Holger Krisp",
@@ -44,7 +44,7 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Paracanthurus-hepatus-paletten-doktorfisch.jpg",
   },
   ork_boy: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Couperet_%C3%A0_d%C3%A9biter_les_lapins_04.jpg?width=500",
+    src: "./assets/memes/ork_boy.jpg",
     label: "actual choppa",
     alt: "Heavy steel meat cleaver",
     author: "Coyau",
@@ -52,7 +52,7 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Couperet_%C3%A0_d%C3%A9biter_les_lapins_04.jpg",
   },
   necron_warrior: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Skeleton_halloween.jpg?width=500",
+    src: "./assets/memes/necron_warrior.jpg",
     label: "actual spooky skeleton",
     alt: "Halloween skeleton decoration",
     author: "Sister72",
@@ -60,7 +60,7 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Skeleton_halloween.jpg",
   },
   intercessor: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Ultramarinepigment.jpg?width=500",
+    src: "./assets/memes/intercessor.jpg",
     label: "actual ultramarine",
     alt: "Pile of vivid ultramarine blue pigment",
     author: "Palladian",
@@ -68,7 +68,7 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Ultramarinepigment.jpg",
   },
   custodian: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Banana-Single.jpg?width=500",
+    src: "./assets/memes/custodian.jpg",
     label: "actual banana",
     alt: "A single ripe yellow banana",
     author: "Evan-Amos",
@@ -76,12 +76,12 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Banana-Single.jpg",
   },
   deathwing: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flanged_mace_Volga_Bulgaria_GIM.jpg?width=500",
-    label: "actual bonk mace",
-    alt: "Medieval bronze flanged mace",
-    author: "Лапоть",
-    license: "CC0 1.0",
-    sourceUrl: "https://commons.wikimedia.org/wiki/File:Flanged_mace_Volga_Bulgaria_GIM.jpg",
+    src: "./assets/memes/deathwing.jpg",
+    label: "actual bonk mallet",
+    alt: "Chunky wooden mallet",
+    author: "CEphoto, Uwe Aranas",
+    license: "CC BY-SA 3.0",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Wooden-hammer-01.jpg",
   },
   guo: {
     src: "./assets/memes/guo.jpg",
@@ -92,20 +92,20 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/Category:Pea_soup",
   },
   nightbringer: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/A_ghost_for_halloween_-_Flickr_-_Stiller_Beobachter.jpg?width=500",
-    label: "actual spooky ghost",
-    alt: "Spooky Halloween ghost",
-    author: "Stiller Beobachter",
-    license: "CC BY 2.0",
-    sourceUrl: "https://commons.wikimedia.org/wiki/File:A_ghost_for_halloween_-_Flickr_-_Stiller_Beobachter.jpg",
+    src: "./assets/memes/nightbringer.jpg",
+    label: "actual grim reaper",
+    alt: "18th-century carved wooden Grim Reaper statue holding a scythe",
+    author: "Daderot",
+    license: "Public domain",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Death_as_the_Grim_Reaper,_Southern_Germany,_1750-1800,_wood_-_Museum_Schn%C3%BCtgen_-_Cologne,_Germany_-_DSC09935.jpg",
   },
   guilliman: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/General_ledger_example.jpg?width=500",
-    label: "actual spreadsheet",
-    alt: "General ledger accounting spreadsheet",
-    author: "Bgibbs (WMF)",
+    src: "./assets/memes/guilliman.jpg",
+    label: "actual calculator",
+    alt: "Classic Citizen pocket desk calculator",
+    author: "LoMit",
     license: "CC BY-SA 4.0",
-    sourceUrl: "https://commons.wikimedia.org/wiki/File:General_ledger_example.jpg",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Citizen_SLD-100NR_calculator.jpg",
   },
   mortarion: {
     src: "./assets/memes/mortarion.jpg",
@@ -116,7 +116,7 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/Category:Acherontia_atropos",
   },
   angron: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Sally_Lightfoot_crab_(4202519454).jpg?width=500",
+    src: "./assets/memes/angron.jpg",
     label: "actual angry red crab",
     alt: "Bright red Sally Lightfoot crab",
     author: "Peter Wilton",
@@ -132,7 +132,7 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/Category:Mark_IV_tank",
   },
   castellan: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Tin_toy_robot_(25405001885).jpg?width=500",
+    src: "./assets/memes/castellan.jpg",
     label: "actual tall toy robot",
     alt: "Vintage tin toy robot",
     author: "Thomas Quine",
@@ -140,7 +140,7 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Tin_toy_robot_(25405001885).jpg",
   },
   stompa: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Vuilnisemmer.jpg?width=500",
+    src: "./assets/memes/stompa.jpg",
     label: "actual metal trash can",
     alt: "Galvanized iron trash can",
     author: "Rasbak",
@@ -148,11 +148,10 @@ export const MEME_ART = {
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Vuilnisemmer.jpg",
   },
   warlord: {
-    src: "https://commons.wikimedia.org/wiki/Special:FilePath/Cologne_Cathedral.jpg?width=500",
-    fallbackSrc: "./assets/memes/warlord.jpg",
+    src: "./assets/memes/warlord.jpg",
     label: "actual cathedral",
-    alt: "Towering Gothic cathedral facade",
-    author: "FJK71 / Tetraktys (fallback: Édouard Baldus)",
+    alt: "Cologne Cathedral twin-spire Gothic facade",
+    author: "FJK71 / Tetraktys",
     license: "CC BY-SA 3.0",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Cologne_Cathedral.jpg",
   },
@@ -174,9 +173,8 @@ export function getMemeMeta(unitId) {
 export function renderMemeHTML(unitId, side = "A") {
   const m = getMemeMeta(unitId);
   const flipCls = side === "B" ? " is-flipped" : "";
-  const fbAttr = m.fallbackSrc ? ` data-fallback-src="${escAttr(m.fallbackSrc)}"` : "";
   return `<div class="meme-photo-wrap${flipCls}">
-    <img class="portrait-img" src="${escAttr(m.src)}"${fbAttr} referrerpolicy="no-referrer" alt="${escAttr(m.alt)}" loading="eager" decoding="async" />
+    <img class="portrait-img" src="${escAttr(m.src)}" alt="${escAttr(m.alt)}" loading="eager" decoding="async" />
     <span class="meme-photo-tag font-mono-num">${escAttr(m.label)}</span>
   </div>`;
 }

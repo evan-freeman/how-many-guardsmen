@@ -13,7 +13,7 @@ A grimdark, zero-build Warhammer 40,000 **Head-to-Head Duel** game hosted on Git
   5. **Floor V — Titan Boss** (`3,500 pts`): 1× **Warlord Battle Titan** vs. 3,500 points of challengers
 - **Endless Arena:** Unlimited point-matched matchups across every weight class with streak tracking (`localStorage`).
 - **Dual-Sided MathHammer Engine (`engine.js`):** 19 dual-sided 10th-edition-inspired units with offensive & defensive stats, auto-selected optimal melee profiles (`Strike` vs. `Sweep`), *Big Guns Never Tire*, capped *Blast*, *Cover*, ranged-only invulnerable saves, *Feel No Pain*, damage modifiers (`-1D`, `½D`), and *Anti-Monster/Vehicle*. Every duel runs 1,500 Monte Carlo trials with exact discrete overkill tracking and conditional per-winner HP timelines (zero upward wound-healing artifacts).
-- **Zero-AI Comedy Art Switcher (`📷 MEMES` | `✏️ DOODLES`):** Defaults to literal *"Who Would Win?"* Wikimedia Commons meme photography (`memeArt.js`, 6 bundled locally in `assets/memes/` + 13 verified CC/PD photos with offline fallback), with a one-click toggle to 19 bespoke Flork-style napkin doodles on lined notebook paper (`doodles.js` — zero mirrored speech bubbles).
+- **Zero-AI Comedy Art Switcher (`📷 MEMES` | `✏️ DOODLES`):** Defaults to literal *"Who Would Win?"* Wikimedia Commons meme photography (`memeArt.js`, all 19 CC/PD photos bundled locally in `assets/memes/` — zero external hotlinks!), with a one-click toggle to 19 bespoke Flork-style napkin doodles on lined notebook paper (`doodles.js` — zero mirrored speech bubbles).
 - **Live 10th-Ed Tumbling Felt Dice Tray (`dicetray.js`):** Opens inside the arena whenever you **Roll for Wounds!**, animating real D6 physics across **Hit → Wound → Save** using `duel.funnels` math (including *Torrent*, *Lethal Hits*, *Sustained Hits*, *Twin-Linked*, *Devastating Wounds*, and armor/invuln saves). Re-rollable and side-flippable post-reveal!
 - **Hidden `⚙ NERD MODE` Drawer:** Sealed behind an Inquisitorial wax seal until you pick and **Roll for Wounds!** Post-reveal unlocks Monte Carlo split stats, Attrition Curve & Victory Turn Histogram charts, dual weapon survival funnels, plastic/hobby logistics, and an unrestricted **Duel Sandbox** lab.
 
@@ -32,7 +32,7 @@ Then open `http://localhost:8080`.
 - `data.js` — Unified 19-unit dual-sided catalog, meme captions, dungeon stages, twists, and ranks
 - `engine.js` — Dice parser, exact weapon evaluator, fast Monte Carlo duel simulator (with conditional `winnerTimeline`), economy receipt, and dungeon generator
 - `memeArt.js` — Verified Wikimedia Commons meme photo registry with CC/PD credits & graceful fallback
-- `assets/memes/` — 6 locally bundled 480×480 square-cropped CC/PD meme photographs
+- `assets/memes/` — 19 locally bundled 480×480 square-cropped CC/PD meme photographs
 - `doodles.js` — 19 bespoke Flork/napkin doodle SVGs on lined notebook paper
 - `dicetray.js` — Live physics-animated felt D6 dice tray synced to 10th-ed weapon math
 - `audio.js` — Zero-dependency Web Audio synth (dice rattle & wooden tray taps, weapon volleys, explosions, stamp thunk, fanfare)
