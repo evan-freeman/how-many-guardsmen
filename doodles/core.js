@@ -22,21 +22,28 @@ export function speechBubble(text, side = "A", state = "idle") {
   const bh = 30;
   const isB = side === "B";
   const isKO = state === "ko";
+  const isVictory = state === "victory";
   const bx = isB ? 12 : 228 - bw;
   const by = 14;
   const tailX = isB ? bx + bw - 22 : bx + 22;
   const tailTipX = isB ? tailX + 12 : tailX - 12;
   const cx = bx + bw / 2;
   const fontSize = len >= 12 ? 12.5 : len >= 10 ? 13 : 14;
-  const rot = isKO ? (isB ? -4.5 : 4.5) : (isB ? -2.5 : 2.5);
-  const fill = isKO ? "#FFF7F5" : "#FFFFFF";
-  const stroke = isKO ? "#7D1B16" : INK;
-  const textColor = isKO ? "#6E1813" : INK;
+  const rot = isKO ? (isB ? -4.5 : 4.5) : isVictory ? (isB ? -3.5 : 3.5) : (isB ? -2.5 : 2.5);
+  const fill = isKO ? "#FFF7F5" : isVictory ? "#FFFBEB" : "#FFFFFF";
+  const stroke = isKO ? "#7D1B16" : isVictory ? "#B7861B" : INK;
+  const textColor = isKO ? "#6E1813" : isVictory ? "#3A2804" : INK;
+  const safeText = String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
   return `
     <g transform="rotate(${rot} ${cx} ${by + bh / 2})">
       <path d="M${bx + 10},${by} H${bx + bw - 10} Q${bx + bw},${by} ${bx + bw},${by + 10} V${by + bh - 10} Q${bx + bw},${by + bh} ${bx + bw - 10},${by + bh} H${tailX + 8} L${tailTipX},${by + bh + 12} L${tailX - 6},${by + bh} H${bx + 10} Q${bx},${by + bh} ${bx},${by + bh - 10} V${by + 10} Q${bx},${by} ${bx + 10},${by} Z"
         fill="${fill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
-      <text x="${cx}" y="${by + 20}" text-anchor="middle" font-family="'Comic Sans MS', 'Chalkboard SE', 'Marker Felt', cursive" font-size="${fontSize}" font-weight="800" fill="${textColor}">${text}</text>
+      <text x="${cx}" y="${by + 20}" text-anchor="middle" font-family="'Comic Sans MS', 'Chalkboard SE', 'Marker Felt', cursive" font-size="${fontSize}" font-weight="800" fill="${textColor}">${safeText}</text>
     </g>
   `;
 }
@@ -90,3 +97,54 @@ export function bump(cx, cy, rx = 16, ry = 13) {
 export function sweatDrop(x, y, scale = 1) {
   return `<path transform="translate(${x} ${y}) scale(${scale})" d="M0,-9 Q6,0 5,5 A5,5 0 1,1 -5,5 Q-6,0 0,-9 Z" fill="#63B3ED" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`;
 }
+
+// Celebratory crown, starburst halo, sparkles, and confetti drawn inside the flipped scene <g>.
+export function victoryOverlay(side = "A") {
+  const s = side === "B" ? "B" : "A";
+  return `
+    <g class="victory-overlay" data-side="${s}" pointer-events="none">
+      <!-- subtle golden starburst halo behind the crown -->
+      <g stroke="#F0B429" stroke-width="2.1" stroke-linecap="round" opacity="0.72">
+        <line x1="54" y1="9" x2="54" y2="16"/>
+        <line x1="30" y1="14" x2="35" y2="19"/>
+        <line x1="76" y1="13" x2="72" y2="18"/>
+        <line x1="18" y1="32" x2="25" y2="33"/>
+        <line x1="79" y1="35" x2="84" y2="34"/>
+      </g>
+
+      <!-- jaunty tilted comic crown kept clear of top-right speech bubble -->
+      <g transform="translate(54 36) rotate(-14)">
+        <path d="M-19,10 L-21,-7 L-9,0 L0,-14 L9,0 L21,-7 L19,10 Z"
+          fill="#FFD84D" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M-18,4 H18 V10 H-18 Z" fill="#E6A81E" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M-16,-3 L-9,2 L-1,-9" fill="none" stroke="#FFF4B8" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/>
+        <circle cx="-21" cy="-8" r="2.6" fill="#FFE873" stroke="${INK}" stroke-width="1.5"/>
+        <circle cx="0" cy="-15" r="3" fill="#FFE873" stroke="${INK}" stroke-width="1.5"/>
+        <circle cx="21" cy="-8" r="2.6" fill="#FFE873" stroke="${INK}" stroke-width="1.5"/>
+        <circle cx="0" cy="7" r="2.2" fill="#C8322B" stroke="${INK}" stroke-width="1.2"/>
+        <circle cx="-10" cy="7" r="1.8" fill="#58C472" stroke="${INK}" stroke-width="1.1"/>
+        <circle cx="10" cy="7" r="1.8" fill="#58C472" stroke="${INK}" stroke-width="1.1"/>
+      </g>
+
+      <!-- four-point gold sparkles -->
+      ${star(20, 56, 6.2, "#FFE066")}
+      ${star(30, 92, 5.2, "#FFD24C")}
+      ${star(44, 118, 4.2, "#FFF2A6")}
+      ${star(204, 78, 6.8, "#FFE066")}
+      ${star(194, 128, 5.4, "#FFCA3A")}
+      ${star(216, 104, 4.1, "#FFF2A6")}
+
+      <!-- fluttering confetti bits -->
+      <rect x="16" y="76" width="8" height="3.6" rx="1" fill="#C8322B" stroke="${INK}" stroke-width="1.1" transform="rotate(-28 20 77.8)"/>
+      <rect x="52" y="72" width="7" height="3.4" rx="1" fill="#FFD24C" stroke="${INK}" stroke-width="1.1" transform="rotate(34 55.5 73.7)"/>
+      <rect x="20" y="109" width="7.5" height="3.4" rx="1" fill="#E8A838" stroke="${INK}" stroke-width="1.1" transform="rotate(20 23.7 110.7)"/>
+      <rect x="64" y="60" width="6.5" height="3" rx="1" fill="#58C472" stroke="${INK}" stroke-width="1.1" transform="rotate(-40 67.2 61.5)"/>
+      <rect x="180" y="72" width="7.5" height="3.4" rx="1" fill="#C8322B" stroke="${INK}" stroke-width="1.1" transform="rotate(24 183.7 73.7)"/>
+      <rect x="212" y="64" width="6.5" height="3.2" rx="1" fill="#FFD24C" stroke="${INK}" stroke-width="1.1" transform="rotate(-32 215.2 65.6)"/>
+      <rect x="182" y="104" width="8" height="3.4" rx="1" fill="#E8A838" stroke="${INK}" stroke-width="1.1" transform="rotate(-18 186 105.7)"/>
+      <rect x="208" y="140" width="7.5" height="3.5" rx="1" fill="#C8322B" stroke="${INK}" stroke-width="1.1" transform="rotate(38 211.7 141.7)"/>
+      <rect x="174" y="144" width="6.5" height="3" rx="1" fill="#FFD24C" stroke="${INK}" stroke-width="1.1" transform="rotate(-26 177.2 145.5)"/>
+    </g>
+  `;
+}
+

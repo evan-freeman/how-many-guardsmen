@@ -1,44 +1,49 @@
-# There Is Only War
+# There Is Only War — 40k MathHammer Dungeon
 
-A grimdark, zero-build Warhammer 40,000 **Head-to-Head MathHammer Dungeon** game hosted on GitHub Pages. Click your champion to instantly fight across a **5-floor escalating Daily Dungeon** — ending in a **3,500-point Warlord Titan Boss Battle** — sized to fit cleanly on a single desktop or mobile screen with zero scrolling.
+**Live app:** https://evan-freeman.github.io/there-is-only-war/  
+**Doodle contact sheet:** https://evan-freeman.github.io/there-is-only-war/?gallery=1
 
-**Live app:** https://evan-freeman.github.io/there-is-only-war/
+A fast, punchy, 100% static Warhammer 40,000 MathHammer **Cage Match** duel game with zero AI art, zero backend, and zero build step — built for instant single-click play on desktop and mobile.
 
-## How It Works
-- **Daily 5-Floor Dungeon** (deterministic daily seed via Mulberry32 PRNG — same run for everyone each day, zero duplicate units):
-  1. **Floor I — Skirmish** (`~120–160 pts`): Infantry vs. Infantry
-  2. **Floor II — Elite Trial** (`~240–320 pts`): Elites or Monsters vs. Horde / Peers
-  3. **Floor III — Warp Twist** (`~340–420 pts`): Primarch / Hero matchup with an active battlefield modifier (`MELEE PIT`, `RAPID FIRE AMBUSH`, `LETHAL HITS SURGE`, `FORTIFIED COVER`, `GUNLINE DUEL`, or `FISHING FOR 6s`)
-  4. **Floor IV — Super-Heavy** (`~480–800 pts`): Baneblade, Knight Castellan, or Ork Stompa showdown
-  5. **Floor V — Titan Boss** (`3,500 pts`): 1× **Warlord Battle Titan** vs. 3,500 points of challengers
-- **Endless Arena:** Unlimited point-matched matchups across every weight class with streak tracking (`localStorage`).
-- **One-Click Instant Fight:** No separate confirm button — click either champion card (or press `A`/`1`/`←` or `B`/`2`/`→`) to lock in your pick, fire dual projectile volleys, swap the loser into an expressive KO doodle, and slam the rubber verdict stamp in ~1.15s. Press `Enter`/`Space` to descend straight to the next floor.
-- **Zero-Scroll Single-Screen Arena:** Unified compact header, slim 5-floor stepper, height-clamped contender cards, compact tumbling felt dice tray, and a sleek reveal bar fit comfortably inside `1280×720`, `1280×800`, and `375×812` viewports.
-- **Dual-Sided MathHammer Engine (`engine.js`):** 19 dual-sided 10th-edition-inspired units with offensive & defensive stats, auto-selected optimal melee profiles (`Strike` vs. `Sweep`), *Big Guns Never Tire*, capped *Blast*, *Cover*, ranged-only invulnerable saves, *Feel No Pain*, damage modifiers (`-1D`, `½D`), and *Anti-Monster/Vehicle*. Every duel runs 1,500 Monte Carlo trials across authentic **5 Battle Rounds (10th Edition)** with exact discrete overkill tracking, clearly separating **Tabled (KO, `0 W`)** victories from **5-Round Time Decisions (`% HP remaining`)** via conditional `winnerTimeline` curves.
-- **Modular Napkin Doodles (`doodles.js` & `doodles/`):** 19 original Flork-style sock-puppet doodle SVGs split across faction modules (`core.js`, `imperium_troops.js`, `imperium_heavy.js`, `chaos.js`, `xenos.js`) on lined notebook paper with non-mirrored speech bubbles and bespoke **idle** and **KO** expressions (replacing the center `K.O.` pill) — zero AI art and zero external image requests. Visit `?gallery=1` for the built-in dev contact sheet showing `idle (A)`, `ko (A)`, and `ko (B)` side by side.
-- **Compact Live 10th-Ed Tumbling Felt Dice Tray (`dicetray.js`):** Pops open inside the arena the instant you click a champion, animating real D6 physics across **Hit → Wound → Save** in ~980ms using `duel.funnels` math (including *Torrent*, *Lethal Hits*, *Sustained Hits*, *Twin-Linked*, *Devastating Wounds*, and armor/invuln saves). Includes compact post-reveal re-roll (`🎲`) and side-flip (`⇄`) icon buttons.
-- **`⚙ DETAILS` / Nerd Mode Drawer:**
-  - **Pre-reveal:** Displays a non-spoiler **Contender Dossier** (exact 10th-ed `T`, `Sv/Invuln/FNP`, `W`, `DmgMod`, and weapon lines) above the Inquisitorial Wax Seal.
-  - **Post-reveal:** Unlocks the torn-parchment **Munitorum Plastic Cost Comparison Receipt**, Monte Carlo split stats, Attrition Curve & Victory Turn Histogram charts, dual weapon survival funnels, plastic/hobby logistics (with Paint Pace switcher), and an unrestricted **Duel Sandbox** tab.
+## What's Inside
 
-## Running Locally
-Zero build step — pure ES modules, HTML, CSS, and Web Audio synth SFX:
-
-```bash
-python3 -m http.server 8080
-```
-
-Then open `http://localhost:8080` (or `http://localhost:8080/?gallery=1` for the doodle art contact sheet).
+- **Cage Match Rules (Fight to the Death):** Every battle fights until one army hits **0 Wounds** (safety stalemate cap at Round 40), with real **KO doodles** on the defeated force and golden crown/sparkle **Victory doodles** on the winner.
+- **Lazy Live + ES Module Web Worker (`sim.worker.js` / `simClient.js`):** Simulations run off the main thread in a dedicated Web Worker with stage-by-stage lazy Daily generation (`Floor I` loads first in ~40ms), background pre-warming of the next floor/matchup, and transparent synchronous fallback when Workers are unavailable.
+- **40 Units Across ~24 Faction Strings:** Includes **Leagues of Votann** (`Hearthkyn Warriors`, `Einhyr Hearthguard`), **Aeldari**, **Drukhari**, **Adepta Sororitas**, **Adeptus Mechanicus**, **Grey Knights**, **Dark Angels**, **Thousand Sons**, **Chaos Space Marines**, **Astra Militarum**, **Space Marines**, **Custodes**, **Deathwing**, **Orks**, **Tyranids**, **T'au Empire**, **Necrons**, and **4 rotating Floor V Colossal Bosses** (`Warlord Titan`, `Chaos Reaver Titan`, `T'au Manta Dropship`, `Hierophant Bio-Titan`).
+- **40 Bespoke Flork / Napkin Doodles (`doodles/*.js`):** 8 modular faction files rendering `idle`, `victory`, and `ko` states with zero mirrored speech-bubble text and XML-escaped bubbles.
+- **4 Play Modes:**
+  - **Daily Dungeon:** 5 escalating seeded Cage Match floors culminating in a rotating Colossal Boss (auto-saves/resumes mid-run).
+  - **Endless Arena:** Infinite streak-chasing duels across all brackets and 12 tabletop twists.
+  - **`$150` Arena:** Real-world GW retail USD-matched forces.
+  - **Slider ("How Many?"):** Slide to estimate the exact 50/50 model breakpoint, then watch your guess clash live!
+- **Deep `⚙ DETAILS` Cogitator (4 Tabs):**
+  - **Math:** Pre-reveal 10th-ed dossier; post-reveal **"Why They Won"** telemetry (`FNP`, `Invuln`, `Armor`, `Overkill`, `Lethal/Dev/Sustained`, `Blast`, first-turn delta), Munitorum Plastic Cost Receipt, attrition/victory charts, weapon survival funnels, and live Web Worker badge.
+  - **🗺 Map:** Pre-baked top-down **Mini-RTS Battle Map** (`battlemap.js`) with scaled `baseMm` circular miniature bases, auto-clustered mega-hordes (`583` Termagants smooth at 60fps), terrain cover, tracers, smoke puffs, `1×/2×` speed, and round scrubber.
+  - **📊 Stats:** Daily Streak, Best Streak, lifetime accuracy, upset calls, boss clear rate, total plastic USD & Nuln Oil pots witnessed, plus a replayable **Past Days Archive** (doesn't touch your live streak).
+  - **Sandbox:** Custom 40-unit matchup builder running async in the Web Worker with **Match Pts**, **`🔗 Link`** friend challenges, and direct Battle Map replay.
+- **Static Social Sharing (`share.js`):**
+  - **`🔗` Challenge Links (`?duel=`):** Send any duel + your pick to a friend via compact base64url link.
+  - **`📸 SHARE CARD`:** Offscreen `<canvas>` Scorecard PNG generator featuring the Floor V Boss doodle, rank stamp, 5-floor summary, and grey plastic USD total.
 
 ## Files
-- `index.html` — Unified compact header, slim 5-floor stepper, doodle-first duel stage, compact felt dice tray, reveal deck, scorecard, and Details drawer
-- `styles.css` — Zero-scroll grimdark Imperial propaganda × arcade UI theme (responsive down to `375×812`) plus `?gallery=1` contact sheet styles
-- `data.js` — Unified 19-unit dual-sided catalog, captions, dungeon stages, twists, and ranks
-- `engine.js` — Dice parser, exact weapon evaluator, fast Monte Carlo duel simulator (with conditional `winnerTimeline`), economy receipt, and dungeon generator
-- `doodles.js` — Thin registry barrel over `doodles/*.js` exporting `DOODLE_IDS` and `renderDoodleSVG(unitId, side, state)` (`idle` / `ko`)
-- `doodles/` — Modular faction doodle art (`core.js`, `imperium_troops.js`, `imperium_heavy.js`, `chaos.js`, `xenos.js`)
-- `dicetray.js` — Compact physics-animated felt D6 dice tray synced to 10th-ed weapon math (~980ms)
-- `audio.js` — Zero-dependency Web Audio synth (pick pop, dice rattle & tray taps, weapon volleys, explosions, stamp thunk, fanfare)
-- `app.js` — Game controller, single-click combat loop, 2D canvas clash animation, expressive KO doodle swap climax, `?gallery=1` contact sheet, Contender Dossier, Plastic Cost Receipt, charts, scorecard, and sandbox lab
 
-*Unofficial fan-made satirical MathHammer toy. Approximate 10th-edition tabletop profiles and rounded US retail prices for comedy.*
+| File | Purpose |
+| --- | --- |
+| `index.html` / `styles.css` | Zero-scroll responsive UI (`375×667`, `375×812`, `1280×720`) |
+| `app.js` | Game controller, clash FX canvas, modes, drawer wiring |
+| `data.js` | 40-unit catalog, 4 rotating `BOSS_IDS`, 12 `TWISTS`, stages & ranks |
+| `engine.js` | 10th-ed weapon evaluator, Cage Match Monte Carlo engine, telemetry insights, lazy generator & transfer serializers |
+| `sim.worker.js` / `simClient.js` | Dedicated ES module Web Worker + lazy pre-warming RPC client |
+| `doodles.js` + `doodles/*.js` | 40 bespoke napkin doodles (`idle`, `victory`, `ko`) |
+| `dicetray.js` / `audio.js` | Compact tumbling felt D6 dice tray & Web Audio SFX |
+| `battlemap.js` | Pre-baked top-down mini-RTS miniature tabletop visualizer |
+| `storage.js` / `share.js` | `localStorage` persistence/archive + `?duel=` codec & PNG Scorecard export |
+
+## Local Development
+
+```bash
+python3 -m http.server 8767 --bind 127.0.0.1
+# Open http://127.0.0.1:8767/ or http://127.0.0.1:8767/?gallery=1
+```
+
+*Unofficial satirical MathHammer toy. Approximate 10th-edition profiles and rounded US retail prices.*

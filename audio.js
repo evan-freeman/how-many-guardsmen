@@ -160,19 +160,33 @@ class ArcadeSound {
     if (!ctx) return;
     const now = ctx.currentTime;
     const count = Math.min(10, Math.max(3, bursts));
+    const energySet = new Set(["lasbeam", "gauss", "plasma", "titan_beam", "ion", "volkanite", "melta", "psychic", "railgun", "galvanic"]);
     for (let i = 0; i < count; i++) {
       const t = now + i * 0.045 + Math.random() * 0.02;
-      if (projectile === "lasbeam" || projectile === "gauss" || projectile === "plasma" || projectile === "titan_beam") {
+      if (energySet.has(projectile)) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = projectile === "gauss" || projectile === "titan_beam" ? "sawtooth" : "square";
+        osc.type =
+          projectile === "gauss" || projectile === "titan_beam" || projectile === "railgun" ? "sawtooth" :
+          projectile === "psychic" ? "sine" :
+          projectile === "ion" || projectile === "volkanite" ? "triangle" : "square";
         const base =
           projectile === "lasbeam" ? 1150 :
           projectile === "titan_beam" ? 210 :
-          projectile === "gauss" ? 420 : 680;
+          projectile === "railgun" ? 920 :
+          projectile === "gauss" ? 420 :
+          projectile === "ion" ? 780 :
+          projectile === "volkanite" ? 540 :
+          projectile === "melta" ? 310 :
+          projectile === "psychic" ? 620 :
+          projectile === "galvanic" ? 1320 : 680;
+        const endF =
+          projectile === "titan_beam" ? 55 :
+          projectile === "railgun" ? 95 :
+          projectile === "psychic" ? 1240 : 160;
         osc.frequency.setValueAtTime(base + Math.random() * 220, t);
-        osc.frequency.exponentialRampToValueAtTime(projectile === "titan_beam" ? 55 : 160, t + 0.095);
-        gain.gain.setValueAtTime(projectile === "titan_beam" ? 0.065 : 0.04, t);
+        osc.frequency.exponentialRampToValueAtTime(endF, t + 0.095);
+        gain.gain.setValueAtTime(projectile === "titan_beam" || projectile === "railgun" ? 0.065 : 0.04, t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -190,6 +204,18 @@ class ArcadeSound {
         gain.connect(ctx.destination);
         osc.start(t);
         osc.stop(t + 0.13);
+      } else if (projectile === "shuriken" || projectile === "splinter") {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(projectile === "shuriken" ? 1680 + Math.random() * 300 : 1380 + Math.random() * 250, t);
+        osc.frequency.exponentialRampToValueAtTime(380, t + 0.05);
+        gain.gain.setValueAtTime(0.042, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.06);
       } else {
         const freq =
           projectile === "cannon" ? 240 :

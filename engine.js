@@ -1,6 +1,6 @@
 // Exact 40k weapon evaluator, Monte Carlo head-to-head duel simulator, economy calculator,
 // and seeded 5-stage escalating Daily Dungeon / Endless Arena generator.
-import { UNITS, DUNGEON_STAGES, ENGAGEMENTS, TWISTS, PAINT_PACES, RANKS, DAY_ONE_STR } from "./data.js";
+import { UNITS, BOSS_IDS, DUNGEON_STAGES, ENGAGEMENTS, TWISTS, PAINT_PACES, RANKS, DAY_ONE_STR } from "./data.js";
 
 const GRAMS_PER_DIE = 4.2;
 const ML_PER_DIE_LOOSE = 6.3;
@@ -27,6 +27,9 @@ export function defaultMods() {
     devWounds: false,
     cover: false,
     hitPenalty: 0, // e.g., 1 for Big Guns Never Tire
+    noInvuln: false,
+    grantInvuln: 0,
+    woundBonus: 0,
   };
 }
 
@@ -247,8 +250,8 @@ export function evaluateWeapon(weapon, targetUnit, phase = "ranged", rawMods = {
   }
   const pAnyHit = Math.min(1, pCritHit + pNormHit);
 
-  // Wound Roll (with Anti-Monster/Vehicle support)
-  let woundReq = clamp(baseWoundReq(weapon.s, targetUnit.t), 2, 6);
+  // Wound Roll (with Wound Bonus & Anti-Monster/Vehicle support)
+  let woundReq = clamp(baseWoundReq(weapon.s, targetUnit.t) - (mods.woundBonus || 0), 2, 6);
   let critWoundReq = 6;
   if (targetUnit.isBig && weapon.antiBig > 0) {
     woundReq = Math.min(woundReq, weapon.antiBig);
@@ -267,10 +270,16 @@ export function evaluateWeapon(weapon, targetUnit, phase = "ranged", rawMods = {
   // Save Roll (Cover cannot improve 3+ or better vs AP 0; ranged-only invulns off in melee)
   const coverApplies = phase === "ranged" && Boolean(mods.cover) && !(weapon.ap === 0 && targetUnit.sv <= 3);
   const modSv = targetUnit.sv + weapon.ap - (coverApplies ? 1 : 0);
-  const invActive = targetUnit.invuln > 0 && !(targetUnit.invulnRangedOnly && phase === "melee");
-  const effSv = invActive ? Math.min(modSv, targetUnit.invuln) : modSv;
-  const usedInvuln = invActive && targetUnit.invuln <= modSv;
+  const unitInv = (targetUnit.invuln > 0 && !(targetUnit.invulnRangedOnly && phase === "melee")) ? targetUnit.invuln : 0;
+  const bestInv = unitInv > 0 && mods.grantInvuln > 0
+    ? Math.min(unitInv, mods.grantInvuln)
+    : (unitInv || (mods.grantInvuln || 0));
+  const invActive = !mods.noInvuln && bestInv > 0;
+  const effSv = invActive ? Math.min(modSv, bestInv) : modSv;
+  const usedInvuln = invActive && bestInv <= modSv;
+  const invBlocked = Boolean(mods.noInvuln && bestInv > 0 && bestInv <= modSv);
   const pFailSave = effSv > 6 ? 1 : (Math.max(2, effSv) - 1) / 6;
+  const pPassArmorOrInvSave = effSv > 6 ? 0 : 1 - pFailSave;
 
   // Damage + dmgMod + FNP PMF
   const dmgParsed = parseDiceSpec(weapon.dmg);
@@ -279,8 +288,10 @@ export function evaluateWeapon(weapon, targetUnit, phase = "ranged", rawMods = {
 
   let maxPostDmg = 0;
   let minPostDmg = Infinity;
-  for (const [d] of dmgParsed.distPairs) {
+  let evPreFnpDmgPerUnsaved = 0;
+  for (const [d, prob] of dmgParsed.distPairs) {
     const md = modifyDamage(d, targetUnit.dmgMod);
+    evPreFnpDmgPerUnsaved += prob * md;
     if (md > maxPostDmg) maxPostDmg = md;
     if (md < minPostDmg) minPostDmg = md;
   }
@@ -337,7 +348,9 @@ export function evaluateWeapon(weapon, targetUnit, phase = "ranged", rawMods = {
     woundReq,
     critWoundReq,
     effSv,
+    bestInv,
     usedInvuln,
+    invBlocked,
     pCritHit,
     pNormHit,
     pAnyHit,
@@ -345,11 +358,13 @@ export function evaluateWeapon(weapon, targetUnit, phase = "ranged", rawMods = {
     pNormWound,
     pAnyWound,
     pFailSave,
+    pPassArmorOrInvSave,
     pPassFnp,
     pFailFnp,
     minPostDmg,
     maxPostDmg,
     woundDmgPMF,
+    evPreFnpDmgPerUnsaved,
     evDmgPerUnsaved,
     evEffDmgPerUnsaved,
     evWoundsTotal,
@@ -378,13 +393,42 @@ export function chooseBestMelee(attackerUnit, targetUnit, rawMods = {}) {
 // =========================================================================
 // HEAD-TO-HEAD DUEL SIMULATOR (MONTE CARLO)
 // =========================================================================
-function applyDamageBatch(unsavedCount, evalW, defState, defUnit, rng) {
+function makeTelemetry() {
+  return {
+    lethalWounds: 0,
+    devWounds: 0,
+    sustainedHits: 0,
+    blastAttacks: 0,
+    rawDmgDealt: 0,
+    effectiveDmgDealt: 0,
+    overkillWasted: 0,
+    invulnsBypassed: 0,
+    armorSoaked: 0,
+    invulnSoaked: 0,
+    fnpSoaked: 0,
+  };
+}
+
+function applyDamageBatch(unsavedCount, evalW, defState, defUnit, rng, atkTel, defTel) {
   if (unsavedCount <= 0 || defState.aliveModels <= 0) return;
+
+  const hpBefore = hpRemaining(defState, defUnit);
 
   // Fast O(1) path: guaranteed one-shot kill with no FNP
   if (evalW.minPostDmg >= defUnit.wounds && evalW.pPassFnp === 0) {
+    const hitsApplied = Math.min(unsavedCount, defState.aliveModels);
     defState.aliveModels = Math.max(0, defState.aliveModels - unsavedCount);
     defState.woundedHp = defState.aliveModels > 0 ? defUnit.wounds : 0;
+    if (atkTel) {
+      const hpAfter = hpRemaining(defState, defUnit);
+      const effective = hpBefore - hpAfter;
+      const rawPostFnp = hitsApplied * (evalW.dmgParsed.isFixed
+        ? modifyDamage(evalW.dmgParsed.bonus, defUnit.dmgMod)
+        : evalW.evPreFnpDmgPerUnsaved);
+      atkTel.rawDmgDealt += rawPostFnp;
+      atkTel.effectiveDmgDealt += effective;
+      atkTel.overkillWasted += Math.max(0, rawPostFnp - effective);
+    }
     return;
   }
 
@@ -399,17 +443,41 @@ function applyDamageBatch(unsavedCount, evalW, defState, defUnit, rng) {
       const mod = remHp % defUnit.wounds;
       defState.woundedHp = mod === 0 ? defUnit.wounds : mod;
     }
+    if (atkTel) {
+      const hpAfter = hpRemaining(defState, defUnit);
+      const effective = hpBefore - hpAfter;
+      atkTel.rawDmgDealt += effective;
+      atkTel.effectiveDmgDealt += effective;
+    }
     return;
   }
 
-  // Fast O(1) path: 1-wound model with FNP
+  // Fast O(1) path: 1-wound model with fixed damage & FNP
   if (defUnit.wounds === 1) {
     if (evalW.dmgParsed.isFixed) {
       const md = modifyDamage(evalW.dmgParsed.bonus, defUnit.dmgMod);
       const pZero = Math.pow(evalW.pPassFnp, md);
-      const kills = sampleBinomial(unsavedCount, 1 - pZero, rng);
+      const pAnyFail = 1 - pZero;
+      const kills = sampleBinomial(unsavedCount, pAnyFail, rng);
+      const appliedKills = Math.min(defState.aliveModels, kills);
       defState.aliveModels = Math.max(0, defState.aliveModels - kills);
       defState.woundedHp = defState.aliveModels > 0 ? 1 : 0;
+      if (atkTel || defTel) {
+        const estAllocated = kills > appliedKills
+          ? Math.min(unsavedCount, Math.max(appliedKills, Math.round(unsavedCount * (appliedKills / Math.max(1, kills)))))
+          : unsavedCount;
+        const rawPreFnp = estAllocated * md;
+        const rawPostFnp = appliedKills * (md * evalW.pFailFnp / Math.max(1e-12, pAnyFail));
+        const effective = appliedKills;
+        if (atkTel) {
+          atkTel.rawDmgDealt += rawPostFnp;
+          atkTel.effectiveDmgDealt += effective;
+          atkTel.overkillWasted += Math.max(0, rawPostFnp - effective);
+        }
+        if (defTel) {
+          defTel.fnpSoaked += Math.max(0, rawPreFnp - rawPostFnp);
+        }
+      }
       return;
     }
   }
@@ -421,17 +489,22 @@ function applyDamageBatch(unsavedCount, evalW, defState, defUnit, rng) {
   const hasFnp = evalW.pPassFnp > 0;
   const fixedDmg = dmgParsed.isFixed ? modifyDamage(dmgParsed.bonus, dmgMod) : 0;
   const maxW = defUnit.wounds;
+  let rawPostFnp = 0;
+  let fnpSoaked = 0;
 
   for (let i = 0; i < unsavedCount; i++) {
     if (defState.aliveModels <= 0) break;
-    let d = dmgParsed.isFixed ? fixedDmg : modifyDamage(dmgParsed.sample(rng), dmgMod);
+    const preFnp = dmgParsed.isFixed ? fixedDmg : modifyDamage(dmgParsed.sample(rng), dmgMod);
+    let d = preFnp;
     if (hasFnp) {
       let post = 0;
-      for (let j = 0; j < d; j++) {
+      for (let j = 0; j < preFnp; j++) {
         if (rng() < pFailFnp) post++;
       }
       d = post;
+      fnpSoaked += preFnp - post;
     }
+    rawPostFnp += d;
     if (d <= 0) continue;
     defState.woundedHp -= d;
     if (defState.woundedHp <= 0) {
@@ -439,15 +512,26 @@ function applyDamageBatch(unsavedCount, evalW, defState, defUnit, rng) {
       defState.woundedHp = defState.aliveModels > 0 ? maxW : 0;
     }
   }
+  if (atkTel || defTel) {
+    const hpAfter = hpRemaining(defState, defUnit);
+    const effective = hpBefore - hpAfter;
+    if (atkTel) {
+      atkTel.rawDmgDealt += rawPostFnp;
+      atkTel.effectiveDmgDealt += effective;
+      atkTel.overkillWasted += Math.max(0, rawPostFnp - effective);
+    }
+    if (defTel && fnpSoaked > 0) {
+      defTel.fnpSoaked += fnpSoaked;
+    }
+  }
 }
 
 function sampleWeaponAttacks(evalW, firingModels, defState, defUnit, rng) {
-  if (firingModels <= 0) return 0;
-  const bonusPerModel = (evalW.rfActive ? evalW.weapon.rf : 0) + (
-    evalW.phase === "ranged" && evalW.weapon.blast
-      ? Math.floor(Math.min(defState.aliveModels, defUnit.maxSquadSize || 1) / 5)
-      : 0
-  );
+  if (firingModels <= 0) return { total: 0, blastTotal: 0 };
+  const blastPerModel = evalW.phase === "ranged" && evalW.weapon.blast
+    ? Math.floor(Math.min(defState.aliveModels, defUnit.maxSquadSize || 1) / 5)
+    : 0;
+  const bonusPerModel = (evalW.rfActive ? evalW.weapon.rf : 0) + blastPerModel;
   const ap = evalW.atkParsed;
   let total = firingModels * bonusPerModel;
   if (ap.isFixed) {
@@ -459,13 +543,14 @@ function sampleWeaponAttacks(evalW, firingModels, defState, defUnit, rng) {
     const std = Math.sqrt(firingModels * ap.variance);
     total += Math.max(firingModels * (ap.count + ap.bonus), Math.round(mean + std * sampleNormal(rng)));
   }
-  return Math.max(0, total);
+  return { total: Math.max(0, total), blastTotal: firingModels * blastPerModel };
 }
 
-function fireWeaponEval(evalW, firingModels, defState, defUnit, rng) {
+function fireWeaponEval(evalW, firingModels, defState, defUnit, rng, atkTel, defTel) {
   if (firingModels <= 0 || defState.aliveModels <= 0) return;
-  const totalAttacks = sampleWeaponAttacks(evalW, firingModels, defState, defUnit, rng);
+  const { total: totalAttacks, blastTotal } = sampleWeaponAttacks(evalW, firingModels, defState, defUnit, rng);
   if (totalAttacks <= 0) return;
+  if (atkTel && blastTotal > 0) atkTel.blastAttacks += blastTotal;
 
   let nCritHit = 0;
   let nNormHit = 0;
@@ -500,14 +585,150 @@ function fireWeaponEval(evalW, firingModels, defState, defUnit, rng) {
   const nUnsavedNormal = nSaveable > 0 ? sampleBinomial(nSaveable, evalW.pFailSave, rng) : 0;
   const totalUnsaved = nDev + nUnsavedNormal;
 
+  if (atkTel) {
+    atkTel.lethalWounds += nAutoWounds;
+    atkTel.devWounds += nDev;
+    atkTel.sustainedHits += nExtraHits;
+    if (evalW.invBlocked) atkTel.invulnsBypassed += nSaveable;
+  }
+  if (defTel) {
+    const savedCount = nSaveable - nUnsavedNormal;
+    if (savedCount > 0) {
+      const savedWounds = savedCount * evalW.evPreFnpDmgPerUnsaved;
+      if (evalW.usedInvuln) defTel.invulnSoaked += savedWounds;
+      else defTel.armorSoaked += savedWounds;
+    }
+  }
+
   if (totalUnsaved > 0) {
-    applyDamageBatch(totalUnsaved, evalW, defState, defUnit, rng);
+    applyDamageBatch(totalUnsaved, evalW, defState, defUnit, rng, atkTel, defTel);
   }
 }
 
 function hpRemaining(state, unit) {
   if (state.aliveModels <= 0) return 0;
   return (state.aliveModels - 1) * unit.wounds + state.woundedHp;
+}
+
+function fmtStat(v) {
+  if (v >= 100) return String(Math.round(v));
+  if (v >= 10) return v.toFixed(1).replace(/\.0$/, "");
+  return v.toFixed(1).replace(/\.0$/, "");
+}
+
+function clipHeadline(str, maxLen = 78) {
+  const s = String(str || "").trim();
+  if (s.length <= maxLen) return s;
+  return s.slice(0, maxLen - 1).trimEnd() + "…";
+}
+
+function buildInsights({
+  winner,
+  loser,
+  winUnit,
+  loseUnit,
+  winStats,
+  loseStats,
+  totalWWin,
+  totalWLose,
+  firstTurnDelta,
+  avgTurns,
+  endedByTime,
+  maxTurns,
+}) {
+  const avgRd = Math.max(1, Math.min(maxTurns, Math.round(avgTurns)));
+  const factors = [];
+
+  if (winStats.fnpSoaked >= 1.5 && winStats.fnpSoaked / Math.max(1, totalWWin) >= 0.14) {
+    factors.push({
+      score: winStats.fnpSoaked / Math.max(1, totalWWin) + 0.35,
+      headline: `${winUnit.shortName} shrugged ${fmtStat(winStats.fnpSoaked)} wounds via ${winUnit.fnp}+ FNP`,
+      bullet: `Feel No Pain (${winUnit.fnp}+) negated ${fmtStat(winStats.fnpSoaked)} wounds on ${winUnit.shortName}.`,
+    });
+  }
+  if (winStats.invulnSoaked >= 2 && (winStats.invulnSoaked / Math.max(1, totalWWin) >= 0.25 || winStats.invulnSoaked > winStats.armorSoaked)) {
+    factors.push({
+      score: winStats.invulnSoaked / Math.max(1, totalWWin) + 0.22,
+      headline: `${winUnit.shortName} blocked ${fmtStat(winStats.invulnSoaked)} wounds on invuln saves`,
+      bullet: `Invulnerable saves soaked ${fmtStat(winStats.invulnSoaked)} wounds for ${winUnit.shortName}.`,
+    });
+  }
+  if (loseStats.overkillWasted >= Math.max(2, loseStats.effectiveDmgDealt * 0.28)) {
+    factors.push({
+      score: (loseStats.overkillWasted / Math.max(1, loseStats.rawDmgDealt)) + 0.18,
+      headline: `${loseUnit.shortName} wasted ${fmtStat(loseStats.overkillWasted)} dmg to overkill`,
+      bullet: `Inefficient multi-damage: ${loseUnit.shortName} lost ${fmtStat(loseStats.overkillWasted)} dmg to overkill.`,
+    });
+  }
+  if (winStats.invulnsBypassed >= 1.5) {
+    factors.push({
+      score: (winStats.invulnsBypassed / Math.max(1, totalWLose)) + 0.32,
+      headline: `No invulns! ${winUnit.shortName} cracked ${fmtStat(winStats.invulnsBypassed)} shielded hits`,
+      bullet: `Invulnerable saves disabled: ${winUnit.shortName} bypassed shields on ${fmtStat(winStats.invulnsBypassed)} hits.`,
+    });
+  }
+  if (winStats.devWounds >= 1.0 && winStats.devWounds / Math.max(1, totalWLose) >= 0.08) {
+    factors.push({
+      score: (winStats.devWounds / Math.max(1, totalWLose)) + 0.25,
+      headline: `${winUnit.shortName} bypassed saves with ${fmtStat(winStats.devWounds)} Dev Wounds`,
+      bullet: `Devastating Wounds pushed ${fmtStat(winStats.devWounds)} save-ignoring wounds through.`,
+    });
+  }
+  if (winStats.lethalWounds >= 1.5 && winStats.lethalWounds / Math.max(1, totalWLose) >= 0.12) {
+    factors.push({
+      score: (winStats.lethalWounds / Math.max(1, totalWLose)) + 0.16,
+      headline: `${winUnit.shortName} auto-wounded ${fmtStat(winStats.lethalWounds)}× via Lethal Hits`,
+      bullet: `Lethal Hits skipped Toughness ${loseUnit.t} with ${fmtStat(winStats.lethalWounds)} auto-wounds.`,
+    });
+  }
+  if (winStats.sustainedHits >= 2.0 && winStats.sustainedHits / Math.max(1, totalWLose) >= 0.12) {
+    factors.push({
+      score: (winStats.sustainedHits / Math.max(1, totalWLose)) + 0.12,
+      headline: `${winUnit.shortName} spiked ${fmtStat(winStats.sustainedHits)} bonus Sustained Hits`,
+      bullet: `Sustained Hits generated ${fmtStat(winStats.sustainedHits)} extra hits per duel.`,
+    });
+  }
+  if (winStats.blastAttacks >= 2.0) {
+    factors.push({
+      score: Math.min(0.65, winStats.blastAttacks / Math.max(4, totalWLose) + 0.1),
+      headline: `${winUnit.shortName} farmed +${fmtStat(winStats.blastAttacks)} bonus Blast shots`,
+      bullet: `Blast weapons added +${fmtStat(winStats.blastAttacks)} extra shots against the horde.`,
+    });
+  }
+  if (winStats.armorSoaked >= 2.0 && winStats.armorSoaked / Math.max(1, totalWWin) >= 0.3) {
+    factors.push({
+      score: winStats.armorSoaked / Math.max(1, totalWWin) + 0.08,
+      headline: `${winUnit.shortName}'s armor tanked ${fmtStat(winStats.armorSoaked)} wounds`,
+      bullet: `Standard armor saves absorbed ${fmtStat(winStats.armorSoaked)} incoming wounds.`,
+    });
+  }
+  const absFirst = Math.abs(firstTurnDelta);
+  if (absFirst >= 0.14) {
+    factors.push({
+      score: absFirst + 0.2,
+      headline: `Going first swung win odds by +${Math.round(absFirst * 100)}%!`,
+      bullet: `Turn-1 alpha-strike swing: going first moved win odds by ${Math.round(absFirst * 100)} pts.`,
+    });
+  }
+
+  factors.sort((x, y) => y.score - x.score);
+
+  const fallbackHeadline = endedByTime
+    ? `Stalemate past Rd ${maxTurns} — ${winUnit.shortName} led % HP`
+    : avgTurns <= 1.6
+      ? `${winUnit.shortName} alpha-struck out a Rd ${avgRd} wipeout`
+      : `${winUnit.shortName} won the attrition grind by Rd ${avgRd}`;
+
+  const headline = clipHeadline(factors.length > 0 ? factors[0].headline : fallbackHeadline, 78);
+  const bullets = factors.slice(0, 3).map((f) => f.bullet);
+  if (bullets.length < 3) {
+    bullets.push(`${winUnit.shortName} dealt ${fmtStat(winStats.effectiveDmgDealt)} effective dmg (${fmtStat(winStats.overkillWasted)} overkill).`);
+  }
+  if (bullets.length < 3 && loseStats.effectiveDmgDealt > 0) {
+    bullets.push(`${loseUnit.shortName} dealt ${fmtStat(loseStats.effectiveDmgDealt)} effective dmg (${fmtStat(loseStats.overkillWasted)} overkill).`);
+  }
+
+  return { winner, loser, headline, bullets };
 }
 
 export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
@@ -520,7 +741,7 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const modsA = { ...defaultMods(), ...(rules.modsA || {}) };
   const modsB = { ...defaultMods(), ...(rules.modsB || {}) };
   const trials = options.trials ?? 1500;
-  const maxTurns = options.maxTurns ?? 5;
+  const maxTurns = options.maxTurns ?? 40;
   const rng = options.rng || mulberry32(options.seed ?? hashString(`${unitA.id}:${countA}:${unitB.id}:${countB}:${engagement}:${JSON.stringify(modsA)}:${JSON.stringify(modsB)}`));
   spareGauss = null;
 
@@ -557,6 +778,9 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   let sumSurvWinnerA = 0;
   let sumSurvWinnerB = 0;
 
+  const telA = makeTelemetry();
+  const telB = makeTelemetry();
+
   const winTurnHistA = new Int32Array(maxTurns + 1);
   const winTurnHistB = new Int32Array(maxTurns + 1);
   const hpSumByTurnA = new Float64Array(maxTurns + 1);
@@ -571,29 +795,40 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const winBKoHpSumB = new Float64Array(maxTurns + 1);
   const winBTimeHpSumA = new Float64Array(maxTurns + 1);
   const winBTimeHpSumB = new Float64Array(maxTurns + 1);
+  const winAKoMdlSumA = new Float64Array(maxTurns + 1);
+  const winAKoMdlSumB = new Float64Array(maxTurns + 1);
+  const winATimeMdlSumA = new Float64Array(maxTurns + 1);
+  const winATimeMdlSumB = new Float64Array(maxTurns + 1);
+  const winBKoMdlSumA = new Float64Array(maxTurns + 1);
+  const winBKoMdlSumB = new Float64Array(maxTurns + 1);
+  const winBTimeMdlSumA = new Float64Array(maxTurns + 1);
+  const winBTimeMdlSumB = new Float64Array(maxTurns + 1);
   const trialHpA = new Float64Array(maxTurns + 1);
   const trialHpB = new Float64Array(maxTurns + 1);
+  const trialMdlA = new Float64Array(maxTurns + 1);
+  const trialMdlB = new Float64Array(maxTurns + 1);
 
   const actSide = (isA, turn, atkState, defState) => {
-    const atkUnit = isA ? unitA : unitB;
     const defUnit = isA ? unitB : unitA;
     const rangedList = isA ? aRanged : bRanged;
     const bgntList = isA ? aBgnt : bBgnt;
     const meleeEval = isA ? aMelee : bMelee;
+    const atkTel = isA ? telA : telB;
+    const defTel = isA ? telB : telA;
     const firing = atkState.aliveModels;
     if (firing <= 0 || defState.aliveModels <= 0) return;
 
     if (engagement === "shootout") {
-      for (const ew of rangedList) fireWeaponEval(ew, firing, defState, defUnit, rng);
+      for (const ew of rangedList) fireWeaponEval(ew, firing, defState, defUnit, rng, atkTel, defTel);
     } else if (engagement === "melee") {
-      fireWeaponEval(meleeEval, firing, defState, defUnit, rng);
+      fireWeaponEval(meleeEval, firing, defState, defUnit, rng, atkTel, defTel);
     } else {
       // Full battle ("clash"): Turn 1 ranged volley, Turn 2+ melee (+ BGNT for monsters/vehicles)
       if (turn === 1) {
-        for (const ew of rangedList) fireWeaponEval(ew, firing, defState, defUnit, rng);
+        for (const ew of rangedList) fireWeaponEval(ew, firing, defState, defUnit, rng, atkTel, defTel);
       } else {
-        for (const ew of bgntList) fireWeaponEval(ew, firing, defState, defUnit, rng);
-        fireWeaponEval(meleeEval, firing, defState, defUnit, rng);
+        for (const ew of bgntList) fireWeaponEval(ew, firing, defState, defUnit, rng, atkTel, defTel);
+        fireWeaponEval(meleeEval, firing, defState, defUnit, rng, atkTel, defTel);
       }
     }
   };
@@ -609,6 +844,8 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     mdlSumByTurnB[0] += countB;
     trialHpA[0] = totalWA;
     trialHpB[0] = totalWB;
+    trialMdlA[0] = countA;
+    trialMdlB[0] = countB;
 
     let endedTurn = maxTurns;
     for (let turn = 1; turn <= maxTurns; turn++) {
@@ -628,6 +865,8 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
       mdlSumByTurnB[turn] += stB.aliveModels;
       trialHpA[turn] = remA;
       trialHpB[turn] = remB;
+      trialMdlA[turn] = stA.aliveModels;
+      trialMdlB[turn] = stB.aliveModels;
 
       if (stA.aliveModels <= 0 || stB.aliveModels <= 0) {
         endedTurn = turn;
@@ -638,6 +877,8 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
           mdlSumByTurnB[ft] += stB.aliveModels;
           trialHpA[ft] = remA;
           trialHpB[ft] = remB;
+          trialMdlA[ft] = stA.aliveModels;
+          trialMdlB[ft] = stB.aliveModels;
         }
         break;
       }
@@ -669,7 +910,7 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
       sumSurvWinnerB += stB.aliveModels;
       winTurnHistB[endedTurn]++;
     } else {
-      // Battle round limit tiebreak by % remaining wounds
+      // Emergency Cage Match stalemate tiebreak by % remaining wounds
       const fA = hpRemaining(stA, unitA) / totalWA;
       const fB = hpRemaining(stB, unitB) / totalWB;
       if (fA > fB + 1e-6) {
@@ -696,16 +937,24 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     if (trialWin === 1) {
       const sA = trialEndedByTime ? winATimeHpSumA : winAKoHpSumA;
       const sB = trialEndedByTime ? winATimeHpSumB : winAKoHpSumB;
+      const mA = trialEndedByTime ? winATimeMdlSumA : winAKoMdlSumA;
+      const mB = trialEndedByTime ? winATimeMdlSumB : winAKoMdlSumB;
       for (let ft = 0; ft <= maxTurns; ft++) {
         sA[ft] += trialHpA[ft];
         sB[ft] += trialHpB[ft];
+        mA[ft] += trialMdlA[ft];
+        mB[ft] += trialMdlB[ft];
       }
     } else if (trialWin === 2) {
       const sA = trialEndedByTime ? winBTimeHpSumA : winBKoHpSumA;
       const sB = trialEndedByTime ? winBTimeHpSumB : winBKoHpSumB;
+      const mA = trialEndedByTime ? winBTimeMdlSumA : winBKoMdlSumA;
+      const mB = trialEndedByTime ? winBTimeMdlSumB : winBKoMdlSumB;
       for (let ft = 0; ft <= maxTurns; ft++) {
         sA[ft] += trialHpA[ft];
         sB[ft] += trialHpB[ft];
+        mA[ft] += trialMdlA[ft];
+        mB[ft] += trialMdlB[ft];
       }
     }
   }
@@ -714,6 +963,7 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const winRateB = winsB / trials;
   const drawRate = draws / trials;
   const winner = winRateA >= winRateB ? "A" : "B";
+  const loser = winner === "A" ? "B" : "A";
   const favoritePct = Math.max(winRateA, winRateB);
   const avgTurns = sumTurns / trials;
   const avgSurvivorsA = sumSurvA / trials;
@@ -729,15 +979,24 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const decisionRate = (winsATime + winsBTime + draws) / trials;
   const winnerDecisionRate = winCount > 0 ? winnerTimeWins / winCount : 0;
 
-  // Determine how many battle rounds are visually relevant for the timeline chart
+  // Tighten timelineLen so we don't emit empty trailing flat turns in Cage Match.
+  // Use endedShare or un-ended trials (> 4% still fighting) rather than carried-forward
+  // overall HP averages (which stay > 2% for both sides forever in close matchups).
   let lastActiveTurn = 1;
+  let cumEnded = 0;
   for (let turn = 1; turn <= maxTurns; turn++) {
-    const endedSoFar = (winTurnHistA[turn] + winTurnHistB[turn]);
-    if (endedSoFar > 0 || (hpSumByTurnA[turn] / (trials * totalWA) > 0.01 && hpSumByTurnB[turn] / (trials * totalWB) > 0.01)) {
+    const endedNow = winTurnHistA[turn] + winTurnHistB[turn];
+    const endedShare = endedNow / trials;
+    const stillActiveBefore = (trials - cumEnded) / trials;
+    cumEnded += endedNow;
+    if (endedShare >= 0.015 || stillActiveBefore > 0.04) {
       lastActiveTurn = turn;
     }
   }
-  const timelineLen = endedByTime ? maxTurns : Math.min(maxTurns, Math.max(2, lastActiveTurn + 1));
+  const timelineLen = endedByTime
+    ? maxTurns
+    : Math.min(maxTurns, Math.max(2, lastActiveTurn + 1, Math.ceil(avgTurns)));
+
   const turnTimeline = [];
   for (let turn = 0; turn <= timelineLen; turn++) {
     turnTimeline.push({
@@ -749,9 +1008,9 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     });
   }
 
-  // Conditional HP timeline averaged ONLY across the winner's dominant outcome mode
-  // (KO-only vs 5-round Time-only) so animated combat bars drain monotonically,
-  // KO losers hit exactly 0 W, and Time-decision losers honestly show surviving % HP.
+  // Conditional HP & model timeline averaged ONLY across the winner's dominant outcome mode
+  // (KO-only vs maxTurns stalemate) so animated combat bars & sprites drain monotonically,
+  // KO losers hit exactly 0 W & 0 models, and stalemate losers show surviving % HP.
   const useKoSums = !endedByTime && winnerKoWins > 0;
   const useTimeSums = endedByTime && winnerTimeWins > 0;
   const condDenom = useKoSums ? winnerKoWins : (useTimeSums ? winnerTimeWins : 0);
@@ -761,28 +1020,47 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const wSumB = useKoSums
     ? (winner === "A" ? winAKoHpSumB : winBKoHpSumB)
     : (winner === "A" ? winATimeHpSumB : winBTimeHpSumB);
+  const wMdlSumA = useKoSums
+    ? (winner === "A" ? winAKoMdlSumA : winBKoMdlSumA)
+    : (winner === "A" ? winATimeMdlSumA : winBTimeMdlSumA);
+  const wMdlSumB = useKoSums
+    ? (winner === "A" ? winAKoMdlSumB : winBKoMdlSumB)
+    : (winner === "A" ? winATimeMdlSumB : winBTimeMdlSumB);
 
   const winnerTimeline = [];
   let prevPctA = 1;
   let prevPctB = 1;
+  let prevMdlA = countA;
+  let prevMdlB = countB;
   if (condDenom > 0) {
     for (let turn = 0; turn <= timelineLen; turn++) {
       const rawA = clamp(wSumA[turn] / (condDenom * totalWA), 0, 1);
       const rawB = clamp(wSumB[turn] / (condDenom * totalWB), 0, 1);
+      const rawMA = clamp(wMdlSumA[turn] / condDenom, 0, countA);
+      const rawMB = clamp(wMdlSumB[turn] / condDenom, 0, countB);
       prevPctA = turn === 0 ? 1 : Math.min(prevPctA, rawA);
       prevPctB = turn === 0 ? 1 : Math.min(prevPctB, rawB);
-      winnerTimeline.push({ turn, pctA: prevPctA, pctB: prevPctB });
+      prevMdlA = turn === 0 ? countA : Math.min(prevMdlA, rawMA);
+      prevMdlB = turn === 0 ? countB : Math.min(prevMdlB, rawMB);
+      winnerTimeline.push({ turn, pctA: prevPctA, pctB: prevPctB, modelsA: prevMdlA, modelsB: prevMdlB });
     }
     if (useKoSums) {
       const lastPt = winnerTimeline[winnerTimeline.length - 1];
-      if (winner === "A") lastPt.pctB = 0;
-      else lastPt.pctA = 0;
+      if (winner === "A") {
+        lastPt.pctB = 0;
+        lastPt.modelsB = 0;
+      } else {
+        lastPt.pctA = 0;
+        lastPt.modelsA = 0;
+      }
     }
   } else {
     for (const pt of turnTimeline) {
       prevPctA = pt.turn === 0 ? 1 : Math.min(prevPctA, clamp(pt.pctA, 0, 1));
       prevPctB = pt.turn === 0 ? 1 : Math.min(prevPctB, clamp(pt.pctB, 0, 1));
-      winnerTimeline.push({ turn: pt.turn, pctA: prevPctA, pctB: prevPctB });
+      prevMdlA = pt.turn === 0 ? countA : Math.min(prevMdlA, clamp(pt.modelsA, 0, countA));
+      prevMdlB = pt.turn === 0 ? countB : Math.min(prevMdlB, clamp(pt.modelsB, 0, countB));
+      winnerTimeline.push({ turn: pt.turn, pctA: prevPctA, pctB: prevPctB, modelsA: prevMdlA, modelsB: prevMdlB });
     }
   }
   const lastW = winnerTimeline[winnerTimeline.length - 1];
@@ -790,6 +1068,40 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
 
   const primaryA = engagement === "melee" ? aMelee : (aRanged[0] || aMelee);
   const primaryB = engagement === "melee" ? bMelee : (bRanged[0] || bMelee);
+
+  const avgTel = (tel) => {
+    const out = {};
+    for (const k of Object.keys(tel)) out[k] = tel[k] / trials;
+    return out;
+  };
+  const statsA = avgTel(telA);
+  const statsB = avgTel(telB);
+  const winRateAWhenFirst = trialsAFirst > 0 ? winsAFirst / trialsAFirst : 0;
+  const winRateAWhenSecond = trialsASecond > 0 ? winsASecond / trialsASecond : 0;
+  const firstTurnDelta = winRateAWhenFirst - winRateAWhenSecond;
+  const insightMeta = buildInsights({
+    winner,
+    loser,
+    winUnit: winner === "A" ? unitA : unitB,
+    loseUnit: winner === "A" ? unitB : unitA,
+    winStats: winner === "A" ? statsA : statsB,
+    loseStats: winner === "A" ? statsB : statsA,
+    totalWWin: winner === "A" ? totalWA : totalWB,
+    totalWLose: winner === "A" ? totalWB : totalWA,
+    firstTurnDelta,
+    avgTurns,
+    endedByTime,
+    maxTurns,
+  });
+  const insights = {
+    winner: insightMeta.winner,
+    loser: insightMeta.loser,
+    statsA,
+    statsB,
+    firstTurnDelta,
+    headline: insightMeta.headline,
+    bullets: insightMeta.bullets,
+  };
 
   const economy = computeDuelEconomy(sideA, sideB, winner, "tabletop");
 
@@ -809,8 +1121,8 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     winRateA,
     winRateB,
     drawRate,
-    winRateAWhenFirst: trialsAFirst > 0 ? winsAFirst / trialsAFirst : 0,
-    winRateAWhenSecond: trialsASecond > 0 ? winsASecond / trialsASecond : 0,
+    winRateAWhenFirst,
+    winRateAWhenSecond,
     winner,
     favoritePct,
     avgTurns,
@@ -831,6 +1143,7 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
       aMelee,
       bMelee,
     },
+    insights,
     economy,
   };
 }
@@ -900,11 +1213,12 @@ export function scoreDuelPick(pickedSide, duel, bounty = 1000) {
   const correct = pickedSide === duel.winner;
   const favPct = Math.round(duel.favoritePct * 100);
   const winUnit = duel.winner === "A" ? duel.sideA.unit : duel.sideB.unit;
-  const avgRd = Math.max(1, Math.min(duel.maxTurns || 5, Math.round(duel.avgTurns)));
+  const maxT = duel.maxTurns || 40;
+  const avgRd = Math.max(1, Math.min(maxT, Math.round(duel.avgTurns)));
   const isTime = Boolean(duel.endedByTime);
   const modeSub = isTime
-    ? `⏱ ${duel.maxTurns || 5}-RD TIME · ${winUnit.shortName.toUpperCase()} MORE % HP (${favPct}%)`
-    : `💀 TABLED RD ${avgRd} · ${winUnit.shortName.toUpperCase()} (${favPct}%)`;
+    ? `⏱ RD ${maxT} STALEMATE · ${winUnit.shortName.toUpperCase()} (${favPct}%)`
+    : `💀 KO RD ${avgRd} · ${winUnit.shortName.toUpperCase()} (${favPct}%)`;
 
   if (correct) {
     const isClose = duel.favoritePct <= 0.68;
@@ -955,7 +1269,7 @@ export function assignMemeCaptions(sideA, sideB, rng = Math.random) {
 }
 
 // =========================================================================
-// 5-STAGE ESCALATING DAILY DUNGEON & ENDLESS ARENA
+// 5-STAGE ESCALATING DAILY DUNGEON, ENDLESS, DOLLAR & SLIDER ARENAS
 // =========================================================================
 function pickFrom(pool, rng) {
   return pool[Math.floor(rng() * pool.length)];
@@ -964,6 +1278,10 @@ function pickFrom(pool, rng) {
 function matchCount(targetPts, unit) {
   if (unit.unique) return 1;
   return Math.max(1, Math.round(targetPts / unit.pts));
+}
+
+function filterValidTwists(twistPool, uA, uB) {
+  return twistPool.filter((tw) => !(tw.engagement === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0)));
 }
 
 function buildFinalDuel(stageMeta, unitA, countA, unitB, countB, rules, twist, rng) {
@@ -975,7 +1293,7 @@ function buildFinalDuel(stageMeta, unitA, countA, unitB, countB, rules, twist, r
     : { engagement: rules.engagement, modsA: rules.modsA || rules.mods || {}, modsB: rules.modsB || rules.mods || {} };
 
   const duel = simulateDuel(sA, sB, finalRules, {
-    trials: 1500,
+    trials: 1200,
     seed: hashString(`duel::${stageMeta.id}::${sA.unit.id}:${sA.count}::${sB.unit.id}:${sB.count}::${finalRules.engagement}::${twist?.id || "none"}`),
   });
   const captions = assignMemeCaptions(sA, sB, rng);
@@ -1000,7 +1318,7 @@ function pickBalancedMatchup(candidates, rng, seedTag, stageId) {
   let bestFallback = null;
   let bestDist = Infinity;
 
-  const limit = Math.min(shuffled.length, 28);
+  const limit = Math.min(shuffled.length, 14);
   for (let i = 0; i < limit; i++) {
     const c = shuffled[i];
     // Skip pure melee in shootout
@@ -1011,7 +1329,7 @@ function pickBalancedMatchup(candidates, rng, seedTag, stageId) {
       { unit: c.uA, count: c.cA },
       { unit: c.uB, count: c.cB },
       c.rules,
-      { trials: 300, seed: hashString(`${seedTag}::s${stageId}::${c.uA.id}:${c.cA}:${c.uB.id}:${c.cB}:${c.rules.engagement}:${c.twist?.id || ""}`) }
+      { trials: 140, seed: hashString(`${seedTag}::s${stageId}::${c.uA.id}:${c.cA}:${c.uB.id}:${c.cB}:${c.rules.engagement}:${c.twist?.id || ""}`) }
     );
     const fav = quick.favoritePct;
     if (fav >= 0.58 && fav <= 0.94) return c;
@@ -1029,141 +1347,195 @@ function pickBalancedMatchup(candidates, rng, seedTag, stageId) {
   return bestFallback || shuffled[0];
 }
 
-export function generateDailyDungeon(dateStr = getTodayDateStr()) {
-  const seedTag = "www-40k-dungeon::" + dateStr;
+function stripDiceSpec(spec) {
+  if (!spec || typeof spec !== "object") return spec;
+  const { sample, ...plain } = spec;
+  return plain;
+}
+
+function stripWeaponEval(ev) {
+  if (!ev || typeof ev !== "object") return ev;
+  return {
+    ...ev,
+    atkParsed: stripDiceSpec(ev.atkParsed),
+    dmgParsed: stripDiceSpec(ev.dmgParsed),
+  };
+}
+
+export function serializeDuelForTransfer(duel) {
+  if (!duel || typeof duel !== "object") return duel;
+  return {
+    ...duel,
+    funnels: duel.funnels
+      ? {
+          a: stripWeaponEval(duel.funnels.a),
+          b: stripWeaponEval(duel.funnels.b),
+        }
+      : duel.funnels,
+    activeWeapons: duel.activeWeapons
+      ? {
+          aRanged: (duel.activeWeapons.aRanged || []).map(stripWeaponEval),
+          bRanged: (duel.activeWeapons.bRanged || []).map(stripWeaponEval),
+          aMelee: stripWeaponEval(duel.activeWeapons.aMelee),
+          bMelee: stripWeaponEval(duel.activeWeapons.bMelee),
+        }
+      : duel.activeWeapons,
+  };
+}
+
+export function serializeMatchupForTransfer(matchup) {
+  if (!matchup || typeof matchup !== "object") return matchup;
+  return {
+    ...matchup,
+    duel: matchup.duel ? serializeDuelForTransfer(matchup.duel) : matchup.duel,
+  };
+}
+
+export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
+  const seedTag = "tiow-dungeon-v2::" + dateStr;
   const rng = mulberry32(hashString(seedTag));
   const used = new Set();
-  const avail = (ids) => ids.filter((id) => !used.has(id));
+  const availIds = (pred) => UNITS.filter((u) => pred(u) && !used.has(u.id)).map((u) => u.id);
+  const twistPool = Object.values(TWISTS);
+
+  // Pick Floor V Colossal Boss first so it's reserved from earlier floors
+  const bossId = pickFrom(BOSS_IDS, rng);
+  const boss = getUnitById(bossId);
+  used.add(bossId);
 
   const stagesOut = [];
 
-  // Stage 1: SKIRMISH (~120–160 pts) — infantry vs infantry
-  {
-    const sMeta = DUNGEON_STAGES[0];
-    const pool = avail(["cadian", "gretchin", "termagant", "krieg", "fire_warrior", "ork_boy", "necron_warrior", "intercessor"]);
-    const cands = [];
-    for (let i = 0; i < pool.length; i++) {
-      for (let j = i + 1; j < pool.length; j++) {
-        const uA = getUnitById(pool[i]);
-        const uB = getUnitById(pool[j]);
-        const targetPts = 120 + Math.floor(rng() * 5) * 10;
+  const builders = [
+    // Stage 1: SKIRMISH (~120–160 pts) — horde/troop infantry vs infantry
+    () => {
+      const sMeta = DUNGEON_STAGES[0];
+      const pool = availIds((u) => u.tier === "horde" || u.tier === "troop");
+      const cands = [];
+      for (let i = 0; i < pool.length; i++) {
+        for (let j = i + 1; j < pool.length; j++) {
+          const uA = getUnitById(pool[i]);
+          const uB = getUnitById(pool[j]);
+          const targetPts = 120 + Math.floor(rng() * 5) * 10;
+          const cA = matchCount(targetPts, uA);
+          const cB = matchCount(targetPts, uB);
+          const eng = rng() < 0.4 ? "shootout" : "clash";
+          cands.push({ uA, cA, uB, cB, rules: { engagement: eng, modsA: {}, modsB: {} }, twist: null });
+        }
+      }
+      const chosen = pickBalancedMatchup(cands, rng, seedTag, 1);
+      used.add(chosen.uA.id);
+      used.add(chosen.uB.id);
+      return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+    },
+
+    // Stage 2: ELITE TRIAL (~240–320 pts) — elite/monster/hero anchor vs horde, troop, or peer elite
+    () => {
+      const sMeta = DUNGEON_STAGES[1];
+      const anchors = availIds((u) => u.tier === "elite" || u.tier === "monster" || (u.tier === "hero" && u.pts <= 320));
+      const challengers = availIds((u) => u.tier === "horde" || u.tier === "troop" || u.tier === "elite");
+      const cands = [];
+      for (const aId of anchors) {
+        const uA = getUnitById(aId);
+        const targetPts = uA.unique ? uA.pts : (240 + Math.floor(rng() * 4) * 25);
         const cA = matchCount(targetPts, uA);
-        const cB = matchCount(targetPts, uB);
-        const eng = rng() < 0.4 ? "shootout" : "clash";
-        cands.push({ uA, cA, uB, cB, rules: { engagement: eng, modsA: {}, modsB: {} }, twist: null });
+        const actualPts = cA * uA.pts;
+        for (const bId of challengers) {
+          if (bId === aId) continue;
+          const uB = getUnitById(bId);
+          const cB = matchCount(actualPts, uB);
+          const eng = (uA.ranged.length === 0 || uB.ranged.length === 0) ? (rng() < 0.5 ? "melee" : "clash") : "clash";
+          cands.push({ uA, cA, uB, cB, rules: { engagement: eng, modsA: {}, modsB: {} }, twist: null });
+        }
       }
-    }
-    const chosen = pickBalancedMatchup(cands, rng, seedTag, 1);
-    used.add(chosen.uA.id);
-    used.add(chosen.uB.id);
-    stagesOut.push(buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng));
-  }
+      const chosen = pickBalancedMatchup(cands, rng, seedTag, 2);
+      used.add(chosen.uA.id);
+      used.add(chosen.uB.id);
+      return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+    },
 
-  // Stage 2: ELITE TRIAL (~240–320 pts) — elite/monster anchor vs horde or peer elite
-  {
-    const sMeta = DUNGEON_STAGES[1];
-    const anchors = avail(["deathwing", "custodian", "guo", "nightbringer"]);
-    const challengers = avail(["cadian", "gretchin", "termagant", "krieg", "fire_warrior", "ork_boy", "necron_warrior", "intercessor", "custodian", "deathwing"]);
-    const cands = [];
-    for (const aId of anchors) {
-      const uA = getUnitById(aId);
-      const targetPts = uA.unique ? uA.pts : (250 + Math.floor(rng() * 3) * 25);
-      const cA = matchCount(targetPts, uA);
-      const actualPts = cA * uA.pts;
+    // Stage 3: WARP TWIST (~340–440 pts) — hero/primarch/monster anchor + active twist from all 12
+    () => {
+      const sMeta = DUNGEON_STAGES[2];
+      const anchors = availIds((u) => u.tier === "hero" || u.tier === "primarch" || u.tier === "monster");
+      const challengers = availIds((u) => u.tier === "horde" || u.tier === "troop" || u.tier === "elite");
+      const cands = [];
+      for (const aId of anchors) {
+        const uA = getUnitById(aId);
+        const actualPts = uA.pts;
+        for (const bId of challengers) {
+          if (bId === aId) continue;
+          const uB = getUnitById(bId);
+          const cB = matchCount(actualPts, uB);
+          const twist = pickFrom(filterValidTwists(twistPool, uA, uB), rng);
+          cands.push({
+            uA,
+            cA: 1,
+            uB,
+            cB,
+            rules: { engagement: twist.engagement, modsA: twist.mods, modsB: twist.mods },
+            twist,
+          });
+        }
+      }
+      const chosen = pickBalancedMatchup(cands, rng, seedTag, 3);
+      used.add(chosen.uA.id);
+      used.add(chosen.uB.id);
+      return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+    },
+
+    // Stage 4: SUPER-HEAVY (~480–800 pts) — superheavy or big elites, optional twist (~50%)
+    () => {
+      const sMeta = DUNGEON_STAGES[3];
+      const anchors = availIds((u) => u.tier === "superheavy" || (u.tier === "elite" && u.isBig));
+      const challengers = availIds((u) => u.tier === "horde" || u.tier === "troop" || u.tier === "elite" || u.tier === "superheavy");
+      const cands = [];
+      for (const aId of anchors) {
+        const uA = getUnitById(aId);
+        const targetPts = uA.tier === "superheavy" ? uA.pts : (480 + Math.floor(rng() * 4) * 60);
+        const cA = uA.tier === "superheavy" ? 1 : matchCount(targetPts, uA);
+        const actualPts = cA * uA.pts;
+        for (const bId of challengers) {
+          if (bId === aId) continue;
+          const uB = getUnitById(bId);
+          const cB = matchCount(actualPts, uB);
+          const twist = rng() < 0.5 ? pickFrom(filterValidTwists(twistPool, uA, uB), rng) : null;
+          const eng = twist
+            ? twist.engagement
+            : (uA.ranged.length === 0 || uB.ranged.length === 0 ? (rng() < 0.5 ? "melee" : "clash") : "clash");
+          cands.push({
+            uA,
+            cA,
+            uB,
+            cB,
+            rules: { engagement: eng, modsA: twist?.mods || {}, modsB: twist?.mods || {} },
+            twist,
+          });
+        }
+      }
+      const chosen = pickBalancedMatchup(cands, rng, seedTag, 4);
+      used.add(chosen.uA.id);
+      used.add(chosen.uB.id);
+      return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+    },
+
+    // Stage 5: COLOSSAL BOSS — rotating BOSS_IDS vs non-unique forces, optional twist (~35%)
+    () => {
+      const sMeta = {
+        ...DUNGEON_STAGES[4],
+        name: boss.shortName.toUpperCase(),
+        ptsLabel: `${fmtNum(boss.pts)} PTS`,
+      };
+      const challengers = availIds((u) => !u.unique && u.id !== bossId && !BOSS_IDS.includes(u.id));
+      const cands = [];
       for (const bId of challengers) {
-        if (bId === aId) continue;
         const uB = getUnitById(bId);
-        const cB = matchCount(actualPts, uB);
-        const eng = (uA.ranged.length === 0 || uB.ranged.length === 0) ? (rng() < 0.5 ? "melee" : "clash") : "clash";
-        cands.push({ uA, cA, uB, cB, rules: { engagement: eng, modsA: {}, modsB: {} }, twist: null });
-      }
-    }
-    const chosen = pickBalancedMatchup(cands, rng, seedTag, 2);
-    used.add(chosen.uA.id);
-    used.add(chosen.uB.id);
-    stagesOut.push(buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng));
-  }
-
-  // Stage 3: WARP TWIST (~340–420 pts) — Primarch/Hero anchor + active dungeon twist
-  {
-    const sMeta = DUNGEON_STAGES[2];
-    const anchors = avail(["mortarion", "angron", "guilliman", "nightbringer", "guo"]);
-    const challengers = avail(["cadian", "gretchin", "termagant", "krieg", "fire_warrior", "ork_boy", "necron_warrior", "intercessor", "custodian", "deathwing"]);
-    const twistPool = Object.values(TWISTS);
-    const cands = [];
-    for (const aId of anchors) {
-      const uA = getUnitById(aId);
-      const actualPts = uA.pts;
-      for (const bId of challengers) {
-        if (bId === aId) continue;
-        const uB = getUnitById(bId);
-        const cB = matchCount(actualPts, uB);
-        const twist = pickFrom(
-          twistPool.filter((tw) => !(tw.engagement === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0))),
-          rng
-        );
+        const cB = matchCount(boss.pts, uB);
+        const twist = rng() < 0.35 ? pickFrom(filterValidTwists(twistPool, boss, uB), rng) : null;
+        const eng = twist
+          ? twist.engagement
+          : pickFrom(uB.ranged.length === 0 ? ["melee", "clash"] : ["clash", "shootout", "melee"], rng);
         cands.push({
-          uA,
-          cA: 1,
-          uB,
-          cB,
-          rules: { engagement: twist.engagement, modsA: twist.mods, modsB: twist.mods },
-          twist,
-        });
-      }
-    }
-    const chosen = pickBalancedMatchup(cands, rng, seedTag, 3);
-    used.add(chosen.uA.id);
-    used.add(chosen.uB.id);
-    stagesOut.push(buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng));
-  }
-
-  // Stage 4: SUPER-HEAVY (~480–800 pts) — Baneblade / Castellan / Stompa vs challenger
-  {
-    const sMeta = DUNGEON_STAGES[3];
-    const anchors = avail(["baneblade", "castellan", "stompa"]);
-    const challengers = avail(["cadian", "gretchin", "termagant", "krieg", "fire_warrior", "ork_boy", "necron_warrior", "intercessor", "custodian", "deathwing", "baneblade", "castellan"]);
-    const cands = [];
-    for (const aId of anchors) {
-      const uA = getUnitById(aId);
-      const actualPts = uA.pts;
-      for (const bId of challengers) {
-        if (bId === aId) continue;
-        const uB = getUnitById(bId);
-        const cB = matchCount(actualPts, uB);
-        const engPool = uB.ranged.length === 0 ? ["melee", "clash"] : ["clash", "shootout", "melee"];
-        const eng = pickFrom(engPool, rng);
-        const twist = eng === "melee" ? TWISTS.melee_pit : eng === "shootout" ? TWISTS.shootout_24 : null;
-        cands.push({
-          uA,
-          cA: 1,
-          uB,
-          cB,
-          rules: { engagement: eng, modsA: twist?.mods || {}, modsB: twist?.mods || {} },
-          twist,
-        });
-      }
-    }
-    const chosen = pickBalancedMatchup(cands, rng, seedTag, 4);
-    used.add(chosen.uA.id);
-    used.add(chosen.uB.id);
-    stagesOut.push(buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng));
-  }
-
-  // Stage 5: TITAN BOSS (3,500 pts) — Always 1x Warlord Titan vs 3,500 pts of non-unique forces
-  {
-    const sMeta = DUNGEON_STAGES[4];
-    const titan = getUnitById("warlord");
-    const challengers = avail(["baneblade", "castellan", "stompa", "custodian", "deathwing", "intercessor", "ork_boy", "necron_warrior", "cadian", "krieg", "fire_warrior", "termagant", "gretchin"]);
-    const cands = [];
-    for (const bId of challengers) {
-      const uB = getUnitById(bId);
-      const cB = matchCount(titan.pts, uB);
-      const modes = uB.ranged.length === 0 ? ["melee", "clash"] : ["clash", "shootout", "melee"];
-      for (const eng of modes) {
-        const twist = eng === "melee" ? TWISTS.melee_pit : eng === "shootout" ? TWISTS.shootout_24 : null;
-        cands.push({
-          uA: titan,
+          uA: boss,
           cA: 1,
           uB,
           cB,
@@ -1171,32 +1543,60 @@ export function generateDailyDungeon(dateStr = getTodayDateStr()) {
           twist,
         });
       }
+      const chosen = pickBalancedMatchup(cands, rng, seedTag, 5);
+      return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+    },
+  ];
+
+  const computeStage = (idx) => {
+    const target = clamp(Math.floor(idx), 0, builders.length - 1);
+    while (stagesOut.length <= target) {
+      stagesOut.push(builders[stagesOut.length]());
     }
-    const chosen = pickBalancedMatchup(cands, rng, seedTag, 5);
-    stagesOut.push(buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng));
-  }
+    return stagesOut[target];
+  };
 
   return {
     dateStr,
     dayNumber: dayNumberFromDate(dateStr),
+    bossId,
     stages: stagesOut,
+    computeStage,
+  };
+}
+
+export function generateDailyDungeon(dateStr = getTodayDateStr()) {
+  const gen = createDailyDungeonGenerator(dateStr);
+  gen.computeStage(4);
+  return {
+    dateStr: gen.dateStr,
+    dayNumber: gen.dayNumber,
+    bossId: gen.bossId,
+    stages: gen.stages,
   };
 }
 
 export function generateEndlessDuel(rng = Math.random, prevKey = "") {
+  const hordeTroop = UNITS.filter((u) => u.tier === "horde" || u.tier === "troop").map((u) => u.id);
+  const heroBrawlPool = UNITS.filter((u) => ["horde", "troop", "elite", "monster", "primarch", "hero"].includes(u.tier)).map((u) => u.id);
+  const superHeavyPool = UNITS.filter((u) => ["horde", "troop", "elite", "superheavy"].includes(u.tier)).map((u) => u.id);
+  const bossChallengers = UNITS.filter((u) => !u.unique && !BOSS_IDS.includes(u.id)).map((u) => u.id);
+
   const weights = [
-    { label: "SKIRMISH", pts: 150, pool: ["cadian", "gretchin", "termagant", "krieg", "fire_warrior", "ork_boy", "necron_warrior", "intercessor"], isBoss: false },
-    { label: "HERO BRAWL", pts: 380, pool: ["guo", "nightbringer", "guilliman", "mortarion", "angron", "custodian", "deathwing", "cadian", "ork_boy", "intercessor", "necron_warrior"], isBoss: false },
-    { label: "SUPER-HEAVY", pts: 510, pool: ["baneblade", "castellan", "stompa", "custodian", "deathwing", "intercessor", "ork_boy", "necron_warrior", "krieg", "fire_warrior", "termagant"], isBoss: false },
-    { label: "TITAN ARENA", pts: 3500, pool: ["warlord", "baneblade", "castellan", "stompa", "custodian", "deathwing", "intercessor", "ork_boy", "necron_warrior", "cadian", "gretchin"], isBoss: true },
+    { label: "SKIRMISH", pts: 150, pool: hordeTroop, isBoss: false },
+    { label: "HERO BRAWL", pts: 380, pool: heroBrawlPool, isBoss: false },
+    { label: "SUPER-HEAVY", pts: 550, pool: superHeavyPool, isBoss: false },
+    { label: "COLOSSAL BOSS", pts: 0, pool: bossChallengers, isBoss: true },
   ];
   const bracket = pickFrom(weights, rng);
+  const twistPool = Object.values(TWISTS);
   const cands = [];
+
   for (let tries = 0; tries < 24; tries++) {
     let uA, uB;
     if (bracket.isBoss) {
-      uA = getUnitById("warlord");
-      uB = getUnitById(pickFrom(bracket.pool.filter((id) => id !== "warlord"), rng));
+      uA = getUnitById(pickFrom(BOSS_IDS, rng));
+      uB = getUnitById(pickFrom(bracket.pool, rng));
     } else {
       const pA = pickFrom(bracket.pool, rng);
       const others = bracket.pool.filter((id) => id !== pA);
@@ -1206,10 +1606,11 @@ export function generateEndlessDuel(rng = Math.random, prevKey = "") {
     const pairKey = [uA.id, uB.id].sort().join(":");
     if (pairKey === prevKey && tries < 10) continue;
 
-    const basePts = uA.unique ? uA.pts : uB.unique ? uB.pts : bracket.pts;
+    const basePts = bracket.isBoss ? uA.pts : (uA.unique ? uA.pts : uB.unique ? uB.pts : bracket.pts);
     const cA = matchCount(basePts, uA);
     const cB = matchCount(basePts, uB);
-    const maybeTwist = rng() < 0.45 ? pickFrom(Object.values(TWISTS), rng) : null;
+    const validTwists = filterValidTwists(twistPool, uA, uB);
+    const maybeTwist = rng() < 0.45 && validTwists.length ? pickFrom(validTwists, rng) : null;
     const eng = maybeTwist ? maybeTwist.engagement : (rng() < 0.35 ? "melee" : "clash");
     if (eng === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0)) continue;
     cands.push({
@@ -1221,17 +1622,198 @@ export function generateEndlessDuel(rng = Math.random, prevKey = "") {
       twist: maybeTwist,
     });
   }
-  const chosen = pickBalancedMatchup(cands.length ? cands : [{ uA: getUnitById("cadian"), cA: 25, uB: getUnitById("ork_boy"), cB: 19, rules: { engagement: "clash", modsA: {}, modsB: {} }, twist: null }], rng, `endless::${Math.floor(rng() * 1e9)}`, 99);
+  const chosen = pickBalancedMatchup(
+    cands.length ? cands : [{ uA: getUnitById("cadian"), cA: 25, uB: getUnitById("ork_boy"), cB: 19, rules: { engagement: "clash", modsA: {}, modsB: {} }, twist: null }],
+    rng,
+    `endless::${Math.floor(rng() * 1e9)}`,
+    99
+  );
   const sMeta = {
     id: 0,
     roman: "∞",
-    name: bracket.label,
+    name: bracket.isBoss ? chosen.uA.shortName.toUpperCase() : bracket.label,
     ptsLabel: `${fmtNum(chosen.cA * chosen.uA.pts)} PTS`,
     bounty: 1,
     icon: bracket.isBoss ? "👑" : "⚔️",
     isBoss: bracket.isBoss,
   };
   return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+}
+
+export function generateDollarDuel(budgetUsd = 150, rng = Math.random, prevKey = "") {
+  const budget = Math.max(25, Math.round(budgetUsd));
+  let pool = UNITS.filter((u) => u.boxPrice <= budget + 30);
+  if (pool.length < 2) {
+    pool = [...UNITS].sort((a, b) => a.boxPrice - b.boxPrice).slice(0, 2);
+  }
+  const boxCount = (u) => Math.max(1, Math.round(budget / u.boxPrice)) * u.boxSize;
+  const twistPool = Object.values(TWISTS);
+  const cands = [];
+
+  for (let tries = 0; tries < 28; tries++) {
+    const uA = pickFrom(pool, rng);
+    const others = pool.filter((u) => u.id !== uA.id);
+    const uB = pickFrom(others, rng);
+    const pairKey = [uA.id, uB.id].sort().join(":");
+    if (pairKey === prevKey && tries < 10) continue;
+
+    const cA = boxCount(uA);
+    const cB = boxCount(uB);
+    const validTwists = filterValidTwists(twistPool, uA, uB);
+    const maybeTwist = rng() < 0.35 && validTwists.length ? pickFrom(validTwists, rng) : null;
+    const eng = maybeTwist ? maybeTwist.engagement : (rng() < 0.25 ? "melee" : "clash");
+    if (eng === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0)) continue;
+    cands.push({
+      uA,
+      cA,
+      uB,
+      cB,
+      rules: { engagement: eng, modsA: maybeTwist?.mods || {}, modsB: maybeTwist?.mods || {} },
+      twist: maybeTwist,
+    });
+  }
+
+  const chosen = pickBalancedMatchup(
+    cands.length
+      ? cands
+      : [{ uA: pool[0], cA: boxCount(pool[0]), uB: pool[1], cB: boxCount(pool[1]), rules: { engagement: "clash", modsA: {}, modsB: {} }, twist: null }],
+    rng,
+    `dollar::${budget}::${Math.floor(rng() * 1e9)}`,
+    88
+  );
+  const sMeta = {
+    id: 0,
+    roman: "$",
+    name: `$${budget} ARENA`,
+    ptsLabel: `$${budget} USD`,
+    bounty: 1,
+    icon: "💵",
+    isBoss: false,
+    isDollar: true,
+  };
+  return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+}
+
+export function generateSliderChallenge(rng = Math.random, prevKey = "") {
+  const bigPool = UNITS.filter((u) => u.isBig || u.pts >= 120);
+  let chosen = null;
+
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const uB = pickFrom(bigPool, rng);
+    const swarmPool = UNITS.filter((u) => !u.unique && !u.isBig && u.id !== uB.id && u.pts <= uB.pts / 3);
+    if (!swarmPool.length) continue;
+    const uA = pickFrom(swarmPool, rng);
+    const pairKey = `${uA.id}:${uB.id}`;
+    if (pairKey === prevKey && attempt < 6) continue;
+
+    const engRoll = rng();
+    const canShoot = uA.ranged.length > 0 && uB.ranged.length > 0;
+    const engagement = canShoot
+      ? (engRoll < 0.7 ? "clash" : engRoll < 0.85 ? "shootout" : "melee")
+      : (engRoll < 0.5 ? "melee" : "clash");
+    const rules = { engagement, modsA: {}, modsB: {} };
+
+    const winRateAt = (n) =>
+      simulateDuel(
+        { unit: uA, count: n },
+        { unit: uB, count: 1 },
+        rules,
+        { trials: 160, maxTurns: 40, seed: hashString(`slider::${uA.id}:${n}:${uB.id}:1:${engagement}`) }
+      ).winRateA;
+
+    const wr1 = winRateAt(1);
+    if (wr1 >= 0.55) continue;
+
+    let lo = 1;
+    let hi = Math.max(8, Math.round((uB.pts / uA.pts) * 1.4));
+    while (hi < 4096 && winRateAt(hi) < 0.55) {
+      lo = hi;
+      hi *= 2;
+    }
+    if (hi >= 4096 && winRateAt(hi) < 0.45) continue;
+
+    let bestN = hi;
+    let bestDiff = Math.abs(winRateAt(hi) - 0.5);
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      const wr = winRateAt(mid);
+      const diff = Math.abs(wr - 0.5);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestN = mid;
+      }
+      if (wr < 0.5) lo = mid + 1;
+      else hi = mid;
+    }
+    for (const edge of [lo, hi]) {
+      const wr = winRateAt(edge);
+      const diff = Math.abs(wr - 0.5);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestN = edge;
+      }
+    }
+
+    if ((bestN < 4 || bestN > 2500) && attempt < 8) continue;
+    chosen = { uA, uB, engagement, rules, exactCount: Math.max(1, bestN) };
+    break;
+  }
+
+  if (!chosen) {
+    const uA = getUnitById("cadian");
+    const uB = getUnitById("leman_russ");
+    chosen = { uA, uB, engagement: "clash", rules: { engagement: "clash", modsA: {}, modsB: {} }, exactCount: 30 };
+  }
+
+  const exactCount = chosen.exactCount;
+  const lowMult = 0.2 + rng() * 0.22;
+  const highMult = 1.65 + rng() * 1.15;
+  const minCount = Math.max(1, Math.floor(exactCount * lowMult));
+  const maxCount = Math.max(minCount + 10, Math.ceil(exactCount * highMult));
+  let startCount = Math.round((minCount + maxCount) / 2);
+  if (Math.abs(startCount - exactCount) <= 1 && maxCount - minCount > 4) {
+    startCount = Math.max(minCount, exactCount - Math.max(2, Math.round((maxCount - minCount) * 0.2)));
+  }
+
+  return {
+    unitA: chosen.uA,
+    unitB: chosen.uB,
+    countB: 1,
+    engagement: chosen.engagement,
+    twist: null,
+    exactCount,
+    minCount,
+    maxCount,
+    startCount,
+    rules: chosen.rules,
+  };
+}
+
+export function scoreSliderGuess(guessCount, exactCount, duel) {
+  const guess = Math.max(1, Math.round(guessCount));
+  const exact = Math.max(1, Math.round(exactCount));
+  const pctError = Math.abs(guess - exact) / exact;
+  const errPct = Math.round(pctError * 100);
+  const unitLabel = duel?.sideA?.unit ? duel.sideA.unit.plural.toUpperCase() : "UNITS";
+  const dirText = guess === exact ? "EXACT MATCH" : guess > exact ? `${errPct}% HIGH` : `${errPct}% LOW`;
+  const subtext = `50/50 LINE: ${fmtNum(exact)} ${unitLabel} (${dirText})`;
+
+  if (pctError <= 0.05) {
+    return { pctError, points: 1000, tier: "bullseye", stamp: "BULLSEYE!", subtext, emoji: "🎯" };
+  }
+  if (pctError <= 0.12) {
+    return { pctError, points: 850, tier: "sharp", stamp: "SHARP READ!", subtext, emoji: "🔥" };
+  }
+  if (pctError <= 0.22) {
+    return { pctError, points: 650, tier: "solid", stamp: "SOLID MATH!", subtext, emoji: "✅" };
+  }
+  if (pctError <= 0.35) {
+    return { pctError, points: 400, tier: "close", stamp: "ROUGHLY RIGHT", subtext, emoji: "🤔" };
+  }
+  if (pctError <= 0.55) {
+    return { pctError, points: 200, tier: "off", stamp: "WAY OFF!", subtext, emoji: "😬" };
+  }
+  return { pctError, points: 0, tier: "disastrous", stamp: "ORKEY MATH!", subtext, emoji: "💀" };
 }
 
 // =========================================================================

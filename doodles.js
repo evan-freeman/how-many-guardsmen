@@ -1,33 +1,81 @@
-// Modular Napkin / Flork doodle registry.
+// Thin registry combining all 8 modular faction doodle sets (40 unique units).
 // Zero AI, zero external assets, zero mirrored speech-bubble text.
-
-import { INK, notebookBg, speechBubble } from "./doodles/core.js";
+import { notebookBg, speechBubble, victoryOverlay } from "./doodles/core.js";
 import { IMPERIUM_TROOPS_DOODLES } from "./doodles/imperium_troops.js";
 import { IMPERIUM_HEAVY_DOODLES } from "./doodles/imperium_heavy.js";
 import { CHAOS_DOODLES } from "./doodles/chaos.js";
 import { XENOS_DOODLES } from "./doodles/xenos.js";
+import { VOTANN_AELDARI_DOODLES } from "./doodles/votann_aeldari.js";
+import { IMPERIUM_NEW_DOODLES } from "./doodles/imperium_new.js";
+import { CHAOS_NEW_DOODLES } from "./doodles/chaos_new.js";
+import { XENOS_NEW_DOODLES } from "./doodles/xenos_new.js";
+
+const VICTORY_FALLBACKS = {
+  cadian: "CADIA STANDS!",
+  krieg: "SHOVEL DIFF!",
+  intercessor: "CODEX APPROVED",
+  custodian: "TOO GOLDEN",
+  deathwing: "UNBROKEN!",
+  guilliman: "AS CALCULATED",
+  baneblade: "11 BARRELS!",
+  castellan: "HONK OF DOOM",
+  warlord: "ZIP CODE GONE",
+  guo: "BIG HUG!",
+  mortarion: "TOO STINKY",
+  angron: "SKULLS TAKEN",
+  gretchin: "GROT REVOLT!",
+  ork_boy: "PROPA WAAAGH!",
+  stompa: "ENUFF DAKKA!",
+  termagant: "NOM NOM NOM!",
+  necron_warrior: "STILL STANDING",
+  nightbringer: "SOUL REAPED",
+  fire_warrior: "FOR THE T'AU!",
+};
 
 const DOODLES = {
   ...IMPERIUM_TROOPS_DOODLES,
   ...IMPERIUM_HEAVY_DOODLES,
   ...CHAOS_DOODLES,
   ...XENOS_DOODLES,
+  ...VOTANN_AELDARI_DOODLES,
+  ...IMPERIUM_NEW_DOODLES,
+  ...CHAOS_NEW_DOODLES,
+  ...XENOS_NEW_DOODLES,
 };
 
 export const DOODLE_IDS = Object.keys(DOODLES);
 
 export function renderDoodleSVG(unitId, side = "A", state = "idle") {
   const key = unitId === "marine" ? "intercessor" : unitId;
-  const entry = DOODLES[key] || DOODLES.cadian;
-  const mood = state === "ko" ? "ko" : "idle";
-  const flipAttr = side === "B" ? ' transform="translate(240 0) scale(-1 1)"' : "";
-  const art = mood === "ko" ? entry.koDraw() : entry.idleDraw();
-  const bubble = mood === "ko" ? entry.koBubble : entry.idleBubble;
+  const doodle = DOODLES[key] || DOODLES.cadian;
+  const isB = side === "B";
+  const isKO = state === "ko";
+  const isVictory = state === "victory";
+  const normalizedState = isKO ? "ko" : isVictory ? "victory" : "idle";
 
-  return `<svg class="portrait-svg doodle-svg" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${bubble} doodle">
+  const body = isKO
+    ? doodle.koDraw()
+    : isVictory
+      ? `${doodle.idleDraw()}${victoryOverlay(side)}`
+      : doodle.idleDraw();
+
+  const scene = isB ? `<g transform="translate(240 0) scale(-1 1)">${body}</g>` : body;
+  const bubbleText = isKO
+    ? doodle.koBubble
+    : isVictory
+      ? (doodle.victoryBubble || VICTORY_FALLBACKS[key] || "VICTORY!")
+      : doodle.idleBubble;
+
+  const safeAria = String(bubbleText)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" class="doodle-svg" role="img" aria-label="${safeAria} doodle">
     ${notebookBg()}
-    <g${flipAttr}>${art}</g>
-    ${speechBubble(bubble, side, mood)}
-    <rect x="2" y="2" width="236" height="236" fill="none" stroke="${INK}" stroke-width="4" rx="4"/>
+    ${scene}
+    ${speechBubble(bubbleText, side, normalizedState)}
   </svg>`;
 }

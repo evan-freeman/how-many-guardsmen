@@ -20,7 +20,9 @@
         <h1 class="app-title font-display">THERE IS ONLY WAR</h1>
         <div class="mode-switch" role="tablist" aria-label="Game mode">
           <button id="btn-mode-daily" class="mode-pill active" type="button" role="tab" aria-selected="true">DAILY</button>
-          <button id="btn-mode-endless" class="mode-pill" type="button" role="tab" aria-selected="false">ENDLESS</button>
+          <button id="btn-mode-endless" class="mode-pill" type="button" role="tab" aria-selected="false"><span class="hide-sm">ENDLESS</span><span class="show-sm" aria-label="Endless">∞</span></button>
+          <button id="btn-mode-dollar" class="mode-pill" type="button" role="tab" aria-selected="false">$150</button>
+          <button id="btn-mode-slider" class="mode-pill" type="button" role="tab" aria-selected="false"><span class="hide-sm">SLIDER</span><span class="show-sm" aria-label="Slider">HOW?</span></button>
         </div>
       </div>
 
@@ -40,10 +42,16 @@
     <!-- Slim 5-Floor Dungeon Stepper (Daily Mode) -->
     <nav id="dungeon-track" class="dungeon-track" aria-label="Dungeon floor progress"></nav>
 
-    <!-- Slim Endless Strip (Endless Mode) -->
+    <!-- Slim Endless / Dollar / Slider / Challenge Strip -->
     <div id="endless-strip" class="endless-strip hidden">
       <span id="endless-weight" class="twist-chip font-display">SKIRMISH</span>
       <span id="endless-streak-text" class="font-mono-num">STREAK: 0 &bull; BEST: 0</span>
+    </div>
+
+    <!-- Slim Archive / Friend Challenge Banner -->
+    <div id="special-strip" class="special-strip hidden">
+      <span id="special-strip-text" class="font-mono-num"></span>
+      <button id="btn-return-today" type="button" class="special-strip-btn font-display">TODAY &rarr;</button>
     </div>
 
     <!-- Main Game Container (hidden on Final Scorecard) -->
@@ -152,6 +160,18 @@
         <span id="pick-prompt-keys" class="prompt-keys" aria-hidden="true"><kbd>A</kbd> / <kbd>B</kbd></span>
       </div>
 
+      <!-- Compact Slider Mode Controls (hidden outside Slider pick phase) -->
+      <div id="slider-deck" class="slider-deck hidden" aria-label="How Many estimation controls">
+        <div class="slider-deck-meta">
+          <span class="slider-deck-lbl font-display">HOW MANY FOR 50/50?</span>
+          <strong id="slider-readout" class="slider-readout font-mono-num">20×</strong>
+        </div>
+        <div class="slider-deck-row">
+          <input id="slider-input" type="range" min="1" max="100" value="20" class="slider-input" aria-label="Guess model count" />
+          <button id="btn-slider-lock" type="button" class="arcade-btn next-cta slider-lock-btn">FIGHT ⚔</button>
+        </div>
+      </div>
+
       <!-- Ultra-Compact Bottom Deck: Reveal State -->
       <section id="reveal-deck" class="deck-panel reveal-panel hidden">
         <div class="winprob-header">
@@ -167,10 +187,12 @@
           <div id="win-bar-b" class="win-bar-b" style="width:50%;"></div>
         </div>
 
+        <div id="why-verdict" class="why-verdict font-mono-num"></div>
         <div id="wallet-verdict" class="wallet-verdict font-mono-num"></div>
 
         <div class="reveal-footer">
           <button id="btn-show-math" type="button" class="details-pill font-display" aria-label="Open math details and plastic cost receipt">⚙ MATH<span class="hide-sm"> &amp; RECEIPT</span></button>
+          <button id="btn-challenge-link" type="button" class="details-pill challenge-pill font-display" title="Copy challenge link for a friend" aria-label="Copy challenge link for a friend">🔗</button>
           <button id="btn-next" type="button" class="arcade-btn next-cta">
             <span id="btn-next-label">NEXT · FLOOR 2</span>
             <span class="next-arrow" aria-hidden="true">→</span>
@@ -191,6 +213,7 @@
       <div class="scorecard-list" id="sc-list"></div>
       <div class="scorecard-actions">
         <button id="btn-copy-score" type="button" class="arcade-btn brass-btn">COPY SCORECARD</button>
+        <button id="btn-share-png" type="button" class="arcade-btn">📸 SHARE CARD</button>
         <button id="btn-sc-endless" type="button" class="arcade-btn">PLAY ENDLESS &rarr;</button>
       </div>
       <button id="btn-replay-daily" type="button" class="nerd-link">Replay Today's Dungeon</button>
@@ -209,11 +232,15 @@
       <button id="btn-nerd-close" class="icon-btn" type="button" aria-label="Close Details">CLOSE ✕</button>
     </div>
     <div class="drawer-tabs" role="tablist">
-      <button id="tab-round-math" class="drawer-tab active" type="button" role="tab" aria-selected="true">Duel Math</button>
-      <button id="tab-sandbox" class="drawer-tab" type="button" role="tab" aria-selected="false">Duel Sandbox</button>
+      <button id="tab-round-math" class="drawer-tab active" type="button" role="tab" aria-selected="true">Math</button>
+      <button id="tab-battle-map" class="drawer-tab" type="button" role="tab" aria-selected="false">🗺 Map</button>
+      <button id="tab-stats" class="drawer-tab" type="button" role="tab" aria-selected="false">📊 Stats</button>
+      <button id="tab-sandbox" class="drawer-tab" type="button" role="tab" aria-selected="false">Sandbox</button>
     </div>
     <div class="drawer-body">
       <div id="panel-round-math" style="display:flex; flex-direction:column; gap:12px;"></div>
+      <div id="panel-battle-map" class="hidden" style="display:flex; flex-direction:column; gap:12px;"></div>
+      <div id="panel-stats" class="hidden" style="display:flex; flex-direction:column; gap:12px;"></div>
       <div id="panel-sandbox" class="hidden" style="display:flex; flex-direction:column; gap:12px;"></div>
     </div>
   </aside>
