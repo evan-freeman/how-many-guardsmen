@@ -41,8 +41,14 @@
 
     <!-- Compact Title Strip -->
     <div class="stage-header">
-      <h1 class="app-title font-display">WHO WOULD WIN?</h1>
-      <span id="day-subtitle" class="app-sub font-mono-num"></span>
+      <div class="stage-title-group">
+        <h1 class="app-title font-display">WHO WOULD WIN?</h1>
+        <span id="day-subtitle" class="app-sub font-mono-num"></span>
+      </div>
+      <div class="art-switch" role="tablist" aria-label="Portrait art style">
+        <button id="btn-art-memes" class="art-pill active" type="button" role="tab" aria-selected="true">📷 MEMES</button>
+        <button id="btn-art-doodles" class="art-pill" type="button" role="tab" aria-selected="false">✏️ DOODLES</button>
+      </div>
     </div>
 
     <!-- 5-Stage Dungeon Progression Track (Daily Mode) -->
@@ -65,66 +71,91 @@
           <span id="encounter-desc" class="encounter-desc">Shoot T1 &rarr; Melee T2+</span>
         </div>
 
-        <div class="vs-grid">
-          <!-- Contender A Card -->
-          <article id="card-a" class="fighter-card card-a" role="button" tabindex="0" aria-pressed="false" aria-label="Select contender A">
-            <span class="rivet tl"></span><span class="rivet tr"></span>
-            <span class="rivet bl"></span><span class="rivet br"></span>
-            <div id="pick-ribbon-a" class="pick-ribbon hidden font-display">MY PICK ✓</div>
-            <div class="portrait-wrap">
-              <div id="count-pill-a" class="count-pill font-mono-num">22× &bull; 132 PTS</div>
-              <div id="portrait-a" class="portrait-slot"></div>
-            </div>
-            <div class="fighter-meta">
-              <h2 id="name-a" class="fighter-name font-display">CONTENDER A</h2>
-              <p id="caption-a" class="meme-caption"></p>
-              <div id="stats-a" class="fighter-stats font-mono-num"></div>
-              <div class="hp-wrap">
-                <div class="hp-track">
-                  <div id="hp-fill-a" class="hp-fill hp-fill-a"></div>
-                </div>
-                <div id="hp-text-a" class="hp-text font-mono-num"></div>
+        <div id="vs-stage-wrap" class="vs-stage-wrap">
+          <div class="vs-grid">
+            <!-- Contender A Card -->
+            <article id="card-a" class="fighter-card card-a" role="button" tabindex="0" aria-pressed="false" aria-label="Select contender A">
+              <span class="rivet tl"></span><span class="rivet tr"></span>
+              <span class="rivet bl"></span><span class="rivet br"></span>
+              <div id="pick-ribbon-a" class="pick-ribbon hidden font-display">MY PICK ✓</div>
+              <div class="portrait-wrap">
+                <div id="count-pill-a" class="count-pill font-mono-num">22× &bull; 132 PTS</div>
+                <div id="portrait-a" class="portrait-slot"></div>
               </div>
-            </div>
-          </article>
+              <div class="fighter-meta">
+                <h2 id="name-a" class="fighter-name font-display">CONTENDER A</h2>
+                <p id="caption-a" class="meme-caption"></p>
+                <div id="stats-a" class="fighter-stats font-mono-num"></div>
+                <div class="hp-wrap">
+                  <div class="hp-track">
+                    <div id="hp-fill-a" class="hp-fill hp-fill-a"></div>
+                  </div>
+                  <div id="hp-text-a" class="hp-text font-mono-num"></div>
+                </div>
+              </div>
+            </article>
 
-          <!-- Center VS Emblem -->
-          <div class="vs-emblem-wrap" aria-hidden="true">
-            <div class="vs-emblem">VS</div>
-            <div id="vs-bounty" class="vs-bounty font-mono-num">+600</div>
+            <!-- Center VS Emblem -->
+            <div class="vs-emblem-wrap" aria-hidden="true">
+              <div class="vs-emblem">VS</div>
+              <div id="vs-bounty" class="vs-bounty font-mono-num">+600</div>
+            </div>
+
+            <!-- Contender B Card -->
+            <article id="card-b" class="fighter-card card-b" role="button" tabindex="0" aria-pressed="false" aria-label="Select contender B">
+              <span class="rivet tl"></span><span class="rivet tr"></span>
+              <span class="rivet bl"></span><span class="rivet br"></span>
+              <div id="pick-ribbon-b" class="pick-ribbon hidden font-display">MY PICK ✓</div>
+              <div class="portrait-wrap">
+                <div id="count-pill-b" class="count-pill font-mono-num">1× &bull; 380 PTS</div>
+                <div id="portrait-b" class="portrait-slot"></div>
+              </div>
+              <div class="fighter-meta">
+                <h2 id="name-b" class="fighter-name font-display">CONTENDER B</h2>
+                <p id="caption-b" class="meme-caption"></p>
+                <div id="stats-b" class="fighter-stats font-mono-num"></div>
+                <div class="hp-wrap">
+                  <div class="hp-track">
+                    <div id="hp-fill-b" class="hp-fill hp-fill-b"></div>
+                  </div>
+                  <div id="hp-text-b" class="hp-text font-mono-num"></div>
+                </div>
+              </div>
+            </article>
           </div>
 
-          <!-- Contender B Card -->
-          <article id="card-b" class="fighter-card card-b" role="button" tabindex="0" aria-pressed="false" aria-label="Select contender B">
-            <span class="rivet tl"></span><span class="rivet tr"></span>
-            <span class="rivet bl"></span><span class="rivet br"></span>
-            <div id="pick-ribbon-b" class="pick-ribbon hidden font-display">MY PICK ✓</div>
-            <div class="portrait-wrap">
-              <div id="count-pill-b" class="count-pill font-mono-num">1× &bull; 380 PTS</div>
-              <div id="portrait-b" class="portrait-slot"></div>
+          <!-- 2D Dual-Sided Clash Canvas -->
+          <canvas id="clash-canvas"></canvas>
+
+          <!-- Slammed Rubber Stamp Verdict -->
+          <div id="stamp-overlay" class="stamp-overlay hidden" aria-live="polite">
+            <div id="rubber-stamp" class="rubber-stamp">
+              <div id="stamp-main" class="stamp-main"></div>
+              <div id="stamp-sub" class="stamp-sub"></div>
             </div>
-            <div class="fighter-meta">
-              <h2 id="name-b" class="fighter-name font-display">CONTENDER B</h2>
-              <p id="caption-b" class="meme-caption"></p>
-              <div id="stats-b" class="fighter-stats font-mono-num"></div>
-              <div class="hp-wrap">
-                <div class="hp-track">
-                  <div id="hp-fill-b" class="hp-fill hp-fill-b"></div>
-                </div>
-                <div id="hp-text-b" class="hp-text font-mono-num"></div>
-              </div>
-            </div>
-          </article>
+          </div>
         </div>
 
-        <!-- 2D Dual-Sided Clash Canvas -->
-        <canvas id="clash-canvas"></canvas>
-
-        <!-- Slammed Rubber Stamp Verdict -->
-        <div id="stamp-overlay" class="stamp-overlay hidden" aria-live="polite">
-          <div id="rubber-stamp" class="rubber-stamp">
-            <div id="stamp-main" class="stamp-main"></div>
-            <div id="stamp-sub" class="stamp-sub"></div>
+        <!-- Live 10th-Ed Tumbling Felt Dice Tray -->
+        <div id="dice-tray-panel" class="dice-tray-panel hidden" aria-live="polite">
+          <div class="dice-tray-head">
+            <div class="dice-tray-meta">
+              <span id="tray-title" class="dice-tray-title font-mono-num">DICE TRAY</span>
+              <span id="tray-phase" class="dice-tray-phase font-display">READY</span>
+            </div>
+            <div class="dice-tray-actions">
+              <button id="btn-tray-reroll" type="button" class="tray-btn font-display" disabled>🎲 RE-ROLL</button>
+              <button id="btn-tray-flip" type="button" class="tray-btn font-display" disabled>⇄ ROLL OTHER</button>
+            </div>
+          </div>
+          <div class="dice-canvas-wrap">
+            <canvas id="dice-tray-canvas"></canvas>
+          </div>
+          <div class="dice-telemetry font-mono-num">
+            <div class="dice-stat"><span class="dice-stat-lbl">HITS</span><strong id="tray-hits">—</strong></div>
+            <div class="dice-stat"><span class="dice-stat-lbl">WOUNDS</span><strong id="tray-wounds" class="is-wound">—</strong></div>
+            <div class="dice-stat"><span class="dice-stat-lbl">SAVES</span><strong id="tray-saves" class="is-save">—</strong></div>
+            <div class="dice-stat"><span class="dice-stat-lbl">EST DMG</span><strong id="tray-dmg" class="is-dmg">—</strong></div>
           </div>
         </div>
       </section>
@@ -200,7 +231,11 @@
     </section>
 
     <footer class="site-footer">
-      Unofficial fan-made satirical MathHammer game &bull; Approximate 10th-ed profiles &amp; US retail prices &bull; Zero AI portraits (hand-coded SVG propaganda art)
+      <div>Unofficial fan-made satirical MathHammer game &bull; Approximate 10th-ed profiles &amp; US retail prices &bull; Zero AI art (CC/PD meme photos + inline napkin doodles)</div>
+      <details id="photo-credits-box" class="credits-box">
+        <summary>Photo Credits &amp; Licenses (Wikimedia Commons)</summary>
+        <div id="photo-credits-list" class="credits-grid"></div>
+      </details>
     </footer>
   </div>
 
