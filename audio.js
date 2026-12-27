@@ -56,29 +56,59 @@ class ArcadeSound {
     osc.stop(now + 0.055);
   }
 
+  playPickPop() {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Super-crisp ~65ms tactile lock-in punch
+    const thump = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thump.type = "sine";
+    thump.frequency.setValueAtTime(240, now);
+    thump.frequency.exponentialRampToValueAtTime(95, now + 0.06);
+    thumpGain.gain.setValueAtTime(0.14, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    thump.connect(thumpGain);
+    thumpGain.connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.068);
+
+    const click = ctx.createOscillator();
+    const clickGain = ctx.createGain();
+    click.type = "triangle";
+    click.frequency.setValueAtTime(680, now);
+    click.frequency.exponentialRampToValueAtTime(320, now + 0.045);
+    clickGain.gain.setValueAtTime(0.09, now);
+    clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    click.connect(clickGain);
+    clickGain.connect(ctx.destination);
+    click.start(now);
+    click.stop(now + 0.052);
+  }
+
   playDiceRoll() {
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
-    // Tactile ~280ms bucket-of-plastic-D6 rattle
-    const hits = [0, 0.036, 0.068, 0.105, 0.145, 0.188, 0.232, 0.27];
+    // Tactile ~190ms bucket-of-plastic-D6 rattle
+    const hits = [0, 0.032, 0.064, 0.098, 0.136, 0.176];
     hits.forEach((off, idx) => {
-      const t = now + off + Math.random() * 0.012;
+      const t = now + off + Math.random() * 0.008;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = idx % 2 === 0 ? "triangle" : "square";
       const startFreq = 1350 + Math.random() * 900;
       osc.frequency.setValueAtTime(startFreq, t);
-      osc.frequency.exponentialRampToValueAtTime(340 + Math.random() * 140, t + 0.022);
-      const vol = 0.075 * (1 - idx * 0.07);
+      osc.frequency.exponentialRampToValueAtTime(340 + Math.random() * 140, t + 0.02);
+      const vol = 0.075 * (1 - idx * 0.08);
       gain.gain.setValueAtTime(vol, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.026);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.024);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t);
-      osc.stop(t + 0.028);
+      osc.stop(t + 0.026);
     });
-    this.playNoiseBurst(0.06, 2200, 0.045);
+    this.playNoiseBurst(0.045, 2200, 0.045);
   }
 
   playDiceTap() {
@@ -131,7 +161,7 @@ class ArcadeSound {
     const now = ctx.currentTime;
     const count = Math.min(10, Math.max(3, bursts));
     for (let i = 0; i < count; i++) {
-      const t = now + i * 0.07 + Math.random() * 0.02;
+      const t = now + i * 0.045 + Math.random() * 0.02;
       if (projectile === "lasbeam" || projectile === "gauss" || projectile === "plasma" || projectile === "titan_beam") {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -197,14 +227,14 @@ class ArcadeSound {
     const gain = ctx.createGain();
     osc.type = "sine";
     osc.frequency.setValueAtTime(130, now);
-    osc.frequency.exponentialRampToValueAtTime(28, now + 0.48);
+    osc.frequency.exponentialRampToValueAtTime(28, now + 0.3);
     gain.gain.setValueAtTime(0.22, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.52);
-    this.playNoiseBurst(0.42, 220, 0.15);
+    osc.stop(now + 0.32);
+    this.playNoiseBurst(0.26, 220, 0.15);
   }
 
   playStamp(verdict = "wiped") {
@@ -226,7 +256,7 @@ class ArcadeSound {
     this.playNoiseBurst(0.09, verdict === "wiped" ? 320 : 500, 0.1);
 
     if (verdict === "victory") {
-      setTimeout(() => this.playBullseyeFanfare(), 110);
+      setTimeout(() => this.playBullseyeFanfare(), 70);
     } else if (verdict === "close_call") {
       setTimeout(() => {
         const c = this.ensureCtx();
@@ -244,7 +274,7 @@ class ArcadeSound {
           o.start(t + idx * 0.08);
           o.stop(t + idx * 0.08 + 0.27);
         });
-      }, 100);
+      }, 70);
     } else if (verdict === "wiped") {
       setTimeout(() => {
         const c = this.ensureCtx();
@@ -262,7 +292,7 @@ class ArcadeSound {
           o.start(t + idx * 0.12);
           o.stop(t + idx * 0.12 + 0.24);
         });
-      }, 100);
+      }, 70);
     }
   }
 
@@ -272,17 +302,17 @@ class ArcadeSound {
     const now = ctx.currentTime;
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, i) => {
-      const t = now + i * 0.085;
+      const t = now + i * 0.065;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = "triangle";
       o.frequency.setValueAtTime(freq, t);
       g.gain.setValueAtTime(0.11, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
       o.connect(g);
       g.connect(ctx.destination);
       o.start(t);
-      o.stop(t + 0.38);
+      o.stop(t + 0.3);
     });
   }
 }

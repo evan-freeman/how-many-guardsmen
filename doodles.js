@@ -485,6 +485,8 @@ const DOODLES = {
   },
 };
 
+export const DOODLE_IDS = Object.keys(DOODLES);
+
 export function renderDoodleSVG(unitId, side = "A", _uidSalt = "") {
   const key = unitId === "marine" ? "intercessor" : unitId;
   const entry = DOODLES[key] || DOODLES.cadian;

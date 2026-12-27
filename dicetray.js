@@ -42,7 +42,7 @@ export function createDiceTray(els) {
 
   const ctx = canvas.getContext("2d");
   let W = 680;
-  let H = 185;
+  let H = 74;
   let dice = [];
   let animId = null;
   let rollToken = 0;
@@ -54,13 +54,42 @@ export function createDiceTray(els) {
   let phaseWatermark = "";
   let buttonsLocked = false;
 
+  function getInset(w = W) {
+    return w < 460 ? 5 : 6;
+  }
+
+  function gridMetrics(count, w = W, h = H) {
+    const safeCount = Math.max(1, count);
+    const inset = getInset(w);
+    const padX = inset + 8;
+    const padY = inset + 4;
+    const gap = w < 460 ? 4 : 6;
+    const usableW = Math.max(22, w - padX * 2);
+    const usableH = Math.max(22, h - padY * 2);
+    const oneRowSize = Math.floor((usableW - (safeCount - 1) * gap) / safeCount);
+    if (oneRowSize >= 22) {
+      const s = Math.min(w < 460 ? 28 : 34, usableH, oneRowSize);
+      return { inset, padX, padY, gap, s, cols: safeCount, rows: 1 };
+    }
+    const cols = Math.ceil(safeCount / 2);
+    const s = Math.max(
+      18,
+      Math.min(
+        24,
+        Math.floor((usableH - gap) / 2),
+        Math.floor((usableW - (cols - 1) * gap) / cols)
+      )
+    );
+    return { inset, padX, padY, gap, s, cols, rows: Math.ceil(safeCount / cols) };
+  }
+
   function sizeCanvas() {
     if (!panel || panel.classList.contains("hidden")) return;
     const parent = canvas.parentElement;
     if (!parent) return;
     const rect = parent.getBoundingClientRect();
     W = Math.max(260, Math.floor(rect.width));
-    H = W < 460 ? 210 : 185;
+    H = W < 460 ? 62 : 74;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
@@ -80,32 +109,25 @@ export function createDiceTray(els) {
   }
 
   function dieSize(count) {
-    if (W < 420) return count > 24 ? 26 : count > 16 ? 30 : 34;
-    if (W < 620) return count > 24 ? 30 : 34;
-    return count > 24 ? 32 : count > 14 ? 36 : 40;
+    return gridMetrics(count, W, H).s;
   }
 
   function layoutGrid(count) {
-    const s = dieSize(count);
-    const gap = W < 420 ? 5 : 7;
-    const padX = 18;
-    const padY = 18;
-    const usableW = Math.max(s, W - padX * 2);
-    const maxCols = Math.max(3, Math.floor((usableW + gap) / (s + gap)));
-    const cols = Math.min(count, maxCols);
-    const rows = Math.ceil(count / cols);
+    const { padX, padY, gap, s, cols, rows } = gridMetrics(count, W, H);
     const gridW = cols * s + (cols - 1) * gap;
     const gridH = rows * s + (rows - 1) * gap;
     const startX = (W - gridW) / 2 + s / 2;
-    const startY = Math.max(padY + s / 2, (H - gridH) / 2 + s / 2);
+    const startY = (H - gridH) / 2 + s / 2;
+    const maxJitX = Math.max(0, Math.min(1, (W - padX * 2 - gridW) / 2));
+    const maxJitY = Math.max(0, Math.min(1, (H - padY * 2 - gridH) / 2));
 
     const out = [];
     for (let i = 0; i < count; i++) {
       const r = Math.floor(i / cols);
       const c = i % cols;
       out.push({
-        tx: startX + c * (s + gap) + (Math.random() - 0.5) * 2.5,
-        ty: startY + r * (s + gap) + (Math.random() - 0.5) * 2.5,
+        tx: startX + c * (s + gap) + (Math.random() - 0.5) * 2 * maxJitX,
+        ty: startY + r * (s + gap) + (Math.random() - 0.5) * 2 * maxJitY,
       });
     }
     return out;
@@ -140,26 +162,26 @@ export function createDiceTray(els) {
   }
 
   function draw() {
-    const s = dieSize(dice.length || 1);
+    const { inset, s } = gridMetrics(dice.length || 1, W, H);
     // Wooden rail outer border
     ctx.fillStyle = "#3a2a1b";
     ctx.fillRect(0, 0, W, H);
     // Inner felt bed
-    const g = ctx.createRadialGradient(W / 2, H / 2, 16, W / 2, H / 2, W * 0.62);
+    const g = ctx.createRadialGradient(W / 2, H / 2, 12, W / 2, H / 2, W * 0.62);
     g.addColorStop(0, "#1d382c");
     g.addColorStop(1, "#11221a");
     ctx.fillStyle = g;
-    roundRect(ctx, 8, 8, W - 16, H - 16, 10);
+    roundRect(ctx, inset, inset, W - inset * 2, H - inset * 2, 8);
     ctx.fill();
     ctx.strokeStyle = "rgba(212,168,67,0.28)";
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Subtle felt phase watermark
-    if (phaseWatermark) {
+    // Subtle felt phase watermark while rolling/resolving (clear once settled for max pip contrast)
+    if (phaseWatermark && phase !== "done") {
       ctx.save();
       ctx.fillStyle = "rgba(242,234,215,0.08)";
-      ctx.font = `800 ${Math.max(16, Math.min(28, Math.floor(W / 24)))}px 'Oswald', Impact, sans-serif`;
+      ctx.font = `800 ${Math.max(13, Math.min(20, Math.floor(H * 0.28)))}px 'Oswald', Impact, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(phaseWatermark, W / 2, H / 2);
@@ -224,17 +246,17 @@ export function createDiceTray(els) {
       ctx.shadowBlur = glow ? 12 : 5;
       ctx.shadowOffsetY = glow ? 0 : 2.5;
 
-      roundRect(ctx, -s / 2, -s / 2, s, s, Math.max(4, s * 0.18));
+      roundRect(ctx, -s / 2, -s / 2, s, s, Math.max(3, s * 0.18));
       ctx.fillStyle = face;
       ctx.fill();
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
-      ctx.lineWidth = d.state === "miss" || d.state === "rolling" ? 1.2 : 2.2;
+      ctx.lineWidth = d.state === "miss" || d.state === "rolling" ? 1.2 : 1.8;
       ctx.strokeStyle = border;
       ctx.stroke();
 
       ctx.fillStyle = pip;
-      const pr = Math.max(2, s * 0.088);
+      const pr = Math.max(1.5, s * 0.092);
       const coords = PIPS[d.face] || PIPS[1];
       for (const [px, py] of coords) {
         ctx.beginPath();
@@ -253,16 +275,15 @@ export function createDiceTray(els) {
     currentMatch = matchup;
     currentSideKey = sideKey === "B" ? "B" : "A";
     const side = currentSideKey === "A" ? matchup.sideA : matchup.sideB;
-    const defSide = currentSideKey === "A" ? matchup.sideB : matchup.sideA;
     const evalW = currentSideKey === "A" ? matchup.duel.funnels.a : matchup.duel.funnels.b;
     currentEval = evalW;
 
     panel.classList.remove("hidden");
     rawDiceTotal = Math.max(1, Math.round(side.count * evalW.attacksPerModel));
-    const visibleCount = Math.min(30, rawDiceTotal);
-    const sampleNote = rawDiceTotal > 30 ? ` · SAMPLE 30 OF ${rawDiceTotal} D6` : ` · ${visibleCount} D6`;
+    const visibleCount = Math.min(20, rawDiceTotal);
+    const sampleNote = rawDiceTotal > 20 ? ` · 20/${rawDiceTotal} D6` : ` · ${visibleCount} D6`;
 
-    titleEl.textContent = `${side.unit.shortName.toUpperCase()} → ${defSide.unit.shortName.toUpperCase()} · ${evalW.weapon.name.toUpperCase()}${sampleNote}`;
+    titleEl.textContent = `${side.unit.shortName.toUpperCase()} · ${evalW.weapon.name.toUpperCase()}${sampleNote}`;
     phaseEl.textContent = evalW.hitReq === 0 ? "AUTO-HIT!" : `HITS ON ${evalW.hitReq}+`;
     hitsEl.textContent = "…";
     woundsEl.textContent = "…";
@@ -271,6 +292,9 @@ export function createDiceTray(els) {
 
     sizeCanvas();
     const targets = layoutGrid(visibleCount);
+    const inset = getInset(W);
+    const minSpawnY = inset + 12;
+    const maxSpawnY = H - inset - 12;
 
     dice = targets.map((t, idx) => {
       const fromLeft = idx % 2 === 0;
@@ -279,14 +303,14 @@ export function createDiceTray(els) {
       if (evalW.twinLinked && wRoll < evalW.woundReq) wRoll = d6();
       const svRoll = d6();
       return {
-        x: fromLeft ? -26 - Math.random() * 64 : W + 26 + Math.random() * 64,
-        y: 24 + Math.random() * Math.max(20, H - 48),
-        vx: (fromLeft ? 1 : -1) * (380 + Math.random() * 200),
-        vy: (Math.random() - 0.5) * 140,
+        x: fromLeft ? -22 - Math.random() * 44 : W + 22 + Math.random() * 44,
+        y: minSpawnY + Math.random() * Math.max(4, maxSpawnY - minSpawnY),
+        vx: (fromLeft ? 1 : -1) * (560 + Math.random() * 260),
+        vy: (Math.random() - 0.5) * 90,
         tx: t.tx,
         ty: t.ty,
         angle: Math.random() * Math.PI * 2,
-        vAngle: (Math.random() - 0.5) * 18,
+        vAngle: (Math.random() - 0.5) * 24,
         face: d6(),
         hitRoll,
         woundRoll: wRoll,
@@ -306,10 +330,11 @@ export function createDiceTray(els) {
     let saveDone = false;
     let sustainedExtra = 0;
 
-    // Timings synced to 1980ms total 3-beat clash animation
-    const T_HIT = 660;
-    const T_WOUND = 1320;
-    const T_SAVE = 1920;
+    // Timings synced to 1000ms total 3-beat clash animation
+    const T_SETTLE = 220;
+    const T_HIT = 340;
+    const T_WOUND = 660;
+    const T_SAVE = 980;
 
     let lastNow = tStart;
     const step = (now) => {
@@ -323,23 +348,23 @@ export function createDiceTray(els) {
         for (const d of dice) {
           const dx = d.tx - d.x;
           const dy = d.ty - d.y;
-          d.vx = d.vx * 0.82 + dx * 12 * dt * 8.5;
-          d.vy = d.vy * 0.82 + dy * 12 * dt * 8.5;
+          d.vx = d.vx * 0.72 + dx * 22 * dt * 10;
+          d.vy = d.vy * 0.72 + dy * 22 * dt * 10;
           d.x += d.vx * dt;
           d.y += d.vy * dt;
-          d.vAngle *= 0.86;
+          d.vAngle *= 0.8;
           d.angle += d.vAngle * dt;
-          if (elapsed < 480 && Math.random() < 0.38) {
+          if (elapsed < T_SETTLE && Math.random() < 0.45) {
             d.face = d6();
-          } else if (elapsed >= 480) {
+          } else if (elapsed >= T_SETTLE) {
             d.face = evalW.hitReq === 0 ? 6 : d.hitRoll;
-            d.angle *= 0.78;
+            d.angle *= 0.72;
           }
         }
       } else {
         for (const d of dice) {
-          d.pop = Math.max(0, d.pop - dt * 2.8);
-          d.angle *= 0.85;
+          d.pop = Math.max(0, d.pop - dt * 3.8);
+          d.angle *= 0.82;
         }
       }
 
@@ -374,10 +399,9 @@ export function createDiceTray(els) {
             d.state = "miss";
           }
         }
-        const extraNote = sustainedExtra > 0 ? ` +${sustainedExtra}S` : lethals > 0 ? ` (${lethals} LTH)` : "";
-        hitsEl.textContent = `${hits}/${visibleCount}${extraNote}`;
+        hitsEl.textContent = `${hits}/${visibleCount}${sustainedExtra > 0 ? `+${sustainedExtra}S` : lethals > 0 ? ` (${lethals}L)` : ""}`;
         phaseEl.textContent = `WOUNDS ON ${evalW.woundReq}+${evalW.twinLinked ? " (TL)" : ""}`;
-        phaseWatermark = `WOUNDING ON ${evalW.woundReq}+`;
+        phaseWatermark = `WOUNDING ${evalW.woundReq}+`;
       }
 
       // Beat 2: Resolve Wounds
@@ -423,12 +447,11 @@ export function createDiceTray(els) {
             if (wr >= evalW.woundReq) wounds++;
           }
         }
-        const critNote = devs > 0 ? ` (${devs} DEV)` : crits > 0 ? ` (${crits}× ${evalW.critWoundReq}+!)` : "";
-        woundsEl.textContent = `${wounds}${critNote}`;
+        woundsEl.textContent = `${wounds}${devs > 0 ? ` (${devs}D)` : crits > 0 ? ` (${crits}×6)` : ""}`;
         phaseEl.textContent = evalW.effSv > 6
           ? "NO SAVE!"
           : `SAVES ON ${evalW.effSv}+${evalW.usedInvuln ? " INV" : ""}`;
-        phaseWatermark = evalW.effSv > 6 ? "NO ARMOR SAVE" : `SAVING ON ${evalW.effSv}+`;
+        phaseWatermark = evalW.effSv > 6 ? "NO SAVE" : `SAVING ${evalW.effSv}+`;
       }
 
       // Beat 3: Resolve Armor / Invuln Saves
@@ -464,10 +487,10 @@ export function createDiceTray(els) {
         const scaled = rawDiceTotal > visibleCount
           ? Math.round((dmgVal / visibleCount) * rawDiceTotal)
           : dmgVal;
-        savesEl.textContent = evalW.effSv > 6 ? "NONE" : `${saved} saved`;
-        dmgEl.textContent = rawDiceTotal > visibleCount ? `${dmgVal} (~${scaled} tot)` : `${dmgVal} dmg`;
+        savesEl.textContent = evalW.effSv > 6 ? "NONE" : `${saved} sv`;
+        dmgEl.textContent = `${dmgVal}${rawDiceTotal > visibleCount ? ` (~${scaled})` : ""}`;
         phaseEl.textContent = `DONE · ${failed} UNSAVED`;
-        phaseWatermark = failed > 0 ? `${dmgVal} DMG THROUGH` : "ZERO WOUNDS!";
+        phaseWatermark = failed > 0 ? `${dmgVal} DMG` : "0 DMG";
         draw();
         animId = null;
         if (typeof onDone === "function") onDone();

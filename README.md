@@ -1,6 +1,6 @@
 # Who Would Win? — 40k MathHammer Dungeon
 
-A grimdark, zero-build Warhammer 40,000 **Head-to-Head Duel** game hosted on GitHub Pages. Pick which side wins each point-matched MathHammer matchup across a **5-floor escalating Daily Dungeon** — ending in a **3,500-point Warlord Titan Boss Battle** — then see the real-world plastic cost comparison receipt.
+A grimdark, zero-build Warhammer 40,000 **Head-to-Head Duel** game hosted on GitHub Pages. Click your champion to instantly fight across a **5-floor escalating Daily Dungeon** — ending in a **3,500-point Warlord Titan Boss Battle** — sized to fit cleanly on a single desktop or mobile screen with zero scrolling.
 
 **Live app:** https://evan-freeman.github.io/how-many-guardsmen/
 
@@ -12,10 +12,14 @@ A grimdark, zero-build Warhammer 40,000 **Head-to-Head Duel** game hosted on Git
   4. **Floor IV — Super-Heavy** (`~480–800 pts`): Baneblade, Knight Castellan, or Ork Stompa showdown
   5. **Floor V — Titan Boss** (`3,500 pts`): 1× **Warlord Battle Titan** vs. 3,500 points of challengers
 - **Endless Arena:** Unlimited point-matched matchups across every weight class with streak tracking (`localStorage`).
+- **One-Click Instant Fight:** No separate confirm button — click either champion card (or press `A`/`1`/`←` or `B`/`2`/`→`) to lock in your pick, fire dual projectile volleys, drop a tilted `K.O.` stamp on the loser, and slam the rubber verdict stamp in ~1.15s. Press `Enter`/`Space` to descend straight to the next floor.
+- **Zero-Scroll Single-Screen Arena:** Unified compact header, slim 5-floor stepper, height-clamped contender cards, compact tumbling felt dice tray, and a sleek reveal bar fit comfortably inside `1280×720`, `1280×800`, and `375×812` viewports.
 - **Dual-Sided MathHammer Engine (`engine.js`):** 19 dual-sided 10th-edition-inspired units with offensive & defensive stats, auto-selected optimal melee profiles (`Strike` vs. `Sweep`), *Big Guns Never Tire*, capped *Blast*, *Cover*, ranged-only invulnerable saves, *Feel No Pain*, damage modifiers (`-1D`, `½D`), and *Anti-Monster/Vehicle*. Every duel runs 1,500 Monte Carlo trials with exact discrete overkill tracking and conditional per-winner HP timelines (zero upward wound-healing artifacts).
-- **Zero-AI Comedy Art Switcher (`📷 MEMES` | `✏️ DOODLES`):** Defaults to literal *"Who Would Win?"* Wikimedia Commons meme photography (`memeArt.js`, all 19 CC/PD photos bundled locally in `assets/memes/` — zero external hotlinks!), with a one-click toggle to 19 bespoke Flork-style napkin doodles on lined notebook paper (`doodles.js` — zero mirrored speech bubbles).
-- **Live 10th-Ed Tumbling Felt Dice Tray (`dicetray.js`):** Opens inside the arena whenever you **Roll for Wounds!**, animating real D6 physics across **Hit → Wound → Save** using `duel.funnels` math (including *Torrent*, *Lethal Hits*, *Sustained Hits*, *Twin-Linked*, *Devastating Wounds*, and armor/invuln saves). Re-rollable and side-flippable post-reveal!
-- **Hidden `⚙ NERD MODE` Drawer:** Sealed behind an Inquisitorial wax seal until you pick and **Roll for Wounds!** Post-reveal unlocks Monte Carlo split stats, Attrition Curve & Victory Turn Histogram charts, dual weapon survival funnels, plastic/hobby logistics, and an unrestricted **Duel Sandbox** lab.
+- **Bespoke Napkin Doodles (`doodles.js`):** 19 original Flork-style sock-puppet doodle SVGs drawn on lined notebook paper with non-mirrored speech bubbles and crisp `#fbf8ee` cards — zero AI art and zero external image requests.
+- **Compact Live 10th-Ed Tumbling Felt Dice Tray (`dicetray.js`):** Pops open inside the arena the instant you click a champion, animating real D6 physics across **Hit → Wound → Save** in ~980ms using `duel.funnels` math (including *Torrent*, *Lethal Hits*, *Sustained Hits*, *Twin-Linked*, *Devastating Wounds*, and armor/invuln saves). Includes compact post-reveal re-roll (`🎲`) and side-flip (`⇄`) icon buttons.
+- **`⚙ DETAILS` / Nerd Mode Drawer:**
+  - **Pre-reveal:** Displays a non-spoiler **Contender Dossier** (exact 10th-ed `T`, `Sv/Invuln/FNP`, `W`, `DmgMod`, and weapon lines) above the Inquisitorial Wax Seal.
+  - **Post-reveal:** Unlocks the torn-parchment **Munitorum Plastic Cost Comparison Receipt**, Monte Carlo split stats, Attrition Curve & Victory Turn Histogram charts, dual weapon survival funnels, plastic/hobby logistics (with Paint Pace switcher), and an unrestricted **Duel Sandbox** tab.
 
 ## Running Locally
 Zero build step — pure ES modules, HTML, CSS, and Web Audio synth SFX:
@@ -27,15 +31,13 @@ python3 -m http.server 8080
 Then open `http://localhost:8080`.
 
 ## Files
-- `index.html` — Dungeon arena, art switcher, dual contender cards, live felt dice tray, Roll for Wounds deck, reveal receipt, scorecard, credits, and Nerd Mode drawer
-- `styles.css` — Grimdark Imperial propaganda × arcade UI theme (responsive down to 375px mobile)
-- `data.js` — Unified 19-unit dual-sided catalog, meme captions, dungeon stages, twists, and ranks
+- `index.html` — Unified compact header, slim 5-floor stepper, doodle-first duel stage, compact felt dice tray, reveal deck, scorecard, and Details drawer
+- `styles.css` — Zero-scroll grimdark Imperial propaganda × arcade UI theme (responsive down to `375×812`)
+- `data.js` — Unified 19-unit dual-sided catalog, captions, dungeon stages, twists, and ranks
 - `engine.js` — Dice parser, exact weapon evaluator, fast Monte Carlo duel simulator (with conditional `winnerTimeline`), economy receipt, and dungeon generator
-- `memeArt.js` — Verified Wikimedia Commons meme photo registry with CC/PD credits & graceful fallback
-- `assets/memes/` — 19 locally bundled 480×480 square-cropped CC/PD meme photographs
-- `doodles.js` — 19 bespoke Flork/napkin doodle SVGs on lined notebook paper
-- `dicetray.js` — Live physics-animated felt D6 dice tray synced to 10th-ed weapon math
-- `audio.js` — Zero-dependency Web Audio synth (dice rattle & wooden tray taps, weapon volleys, explosions, stamp thunk, fanfare)
-- `app.js` — Game controller, dual-sided 2D canvas clash animation, art switcher, charts, scorecard, and sandbox lab
+- `doodles.js` — 19 bespoke Flork/napkin doodle SVGs on lined notebook paper (exports `DOODLE_IDS`, `renderDoodleSVG`)
+- `dicetray.js` — Compact physics-animated felt D6 dice tray synced to 10th-ed weapon math (~980ms)
+- `audio.js` — Zero-dependency Web Audio synth (pick pop, dice rattle & tray taps, weapon volleys, explosions, stamp thunk, fanfare)
+- `app.js` — Game controller, single-click combat loop, 2D canvas clash animation, K.O. climax, Contender Dossier, Plastic Cost Receipt, charts, scorecard, and sandbox lab
 
 *Unofficial fan-made satirical MathHammer toy. Approximate 10th-edition tabletop profiles and rounded US retail prices for comedy.*
