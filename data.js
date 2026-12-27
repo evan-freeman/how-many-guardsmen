@@ -40,7 +40,7 @@ export const UNITS = [
     paintFactor: 1.0,
     projectile: "lasbeam",
     accent: "#C8322B",
-    epicTitle: "A disciplined line of Astra Militarum veterans holding back the night since Cadia fell",
+    epicTitle: "Disciplined Guard holding the line since Cadia fell",
     boiSingular: "flashlight boi",
     boiPlural: "flashlight bois",
     ranged: [
@@ -69,7 +69,7 @@ export const UNITS = [
     paintFactor: 0.7,
     projectile: "slug",
     accent: "#58C472",
-    epicTitle: "A cunning tide of fungal underlings fueled by spite, scrap metal, and terrible aim",
+    epicTitle: "Cunning fungal underlings fueled by spite & bad aim",
     boiSingular: "squeaky green boi",
     boiPlural: "squeaky green bois",
     ranged: [
@@ -98,7 +98,7 @@ export const UNITS = [
     paintFactor: 0.85,
     projectile: "bio",
     accent: "#B85C9E",
-    epicTitle: "Bio-engineered shock organisms of the Hive Mind armed with beetle-chewing symbiotes",
+    epicTitle: "Hive Mind shock bugs firing beetle-chewing guns",
     boiSingular: "hungry bug boi",
     boiPlural: "hungry bug bois",
     ranged: [
@@ -127,7 +127,7 @@ export const UNITS = [
     paintFactor: 1.15,
     projectile: "shovel",
     accent: "#D4A843",
-    epicTitle: "Relentless siege infantry forged in atomic ash who treat artillery barrages as ambience",
+    epicTitle: "Atomic-ash siege infantry who love artillery noise",
     boiSingular: "shovely boi",
     boiPlural: "shovely bois",
     ranged: [
@@ -156,7 +156,7 @@ export const UNITS = [
     paintFactor: 1.0,
     projectile: "plasma",
     accent: "#60A5FA",
-    epicTitle: "Long-range Fire Caste marksmen bringing civilized plasma doctrine to the Greater Good",
+    epicTitle: "Long-range Fire Caste plasma for the Greater Good",
     boiSingular: "blue shooty fish boi",
     boiPlural: "blue shooty fish bois",
     ranged: [
@@ -185,7 +185,7 @@ export const UNITS = [
     paintFactor: 1.1,
     projectile: "slug",
     accent: "#58C472",
-    epicTitle: "A screaming green avalanche of muscle, spores, and weapons powered by pure enthusiasm",
+    epicTitle: "Screaming green tide of muscle, spores & enthusiasm",
     boiSingular: "choppy green boi",
     boiPlural: "choppy green bois",
     ranged: [
@@ -214,7 +214,7 @@ export const UNITS = [
     paintFactor: 0.6,
     projectile: "gauss",
     accent: "#58C472",
-    epicTitle: "An unfeeling phalanx of sixty-million-year-old living metal wielding atom-flaying beams",
+    epicTitle: "60-million-year-old metal marching with gauss beams",
     boiSingular: "spooky robot boi",
     boiPlural: "spooky robot bois",
     ranged: [
@@ -243,7 +243,7 @@ export const UNITS = [
     paintFactor: 1.4,
     projectile: "bolt",
     accent: "#4E79A7",
-    epicTitle: "Gene-forged Angels of Death encased in ceramite plate and carrying mass-reactive bolt rifles",
+    epicTitle: "Gene-forged Angels of Death with mass-reactive bolts",
     boiSingular: "poster-boy blue boi",
     boiPlural: "poster-boy blue bois",
     ranged: [
@@ -272,7 +272,7 @@ export const UNITS = [
     paintFactor: 2.0,
     projectile: "spear",
     accent: "#D4A843",
-    epicTitle: "Ten-foot golden demigods crafted as the Emperor's personal bodyguard in auramite armor",
+    epicTitle: "Ten-foot golden demigods in priceless auramite plate",
     boiSingular: "shiny banana boi",
     boiPlural: "shiny banana bois",
     ranged: [
@@ -301,7 +301,7 @@ export const UNITS = [
     paintFactor: 1.9,
     projectile: "cleave",
     accent: "#D8C9A9",
-    epicTitle: "Secretive Inner Circle Terminators sworn to shatter the largest horrors in silence",
+    epicTitle: "Inner Circle Terminators shattering horrors silently",
     boiSingular: "hooded bonk boi",
     boiPlural: "hooded bonk bois",
     ranged: [],
@@ -328,7 +328,7 @@ export const UNITS = [
     paintFactor: 6.5,
     projectile: "rot",
     accent: "#72A85A",
-    epicTitle: "A mountain of joyful Nurgle pestilence shrugging half of reality's bullets with a giggle",
+    epicTitle: "Joyful plague mountain giggling off half your shots",
     boiSingular: "giggling soup boi",
     boiPlural: "giggling soup bois",
     ranged: [
@@ -358,7 +358,7 @@ export const UNITS = [
     paintFactor: 3.0,
     projectile: "void_slash",
     accent: "#58C472",
-    epicTitle: "A shackled star-god shard whose shadow permanently imprinted the fear of Death on every mind",
+    epicTitle: "Shackled star-god shard that invented fear of Death",
     boiSingular: "spooky bedsheet boi",
     boiPlural: "spooky bedsheet bois",
     ranged: [
@@ -388,7 +388,7 @@ export const UNITS = [
     paintFactor: 4.5,
     projectile: "cleave",
     accent: "#3B6294",
-    epicTitle: "Lord Commander of the Imperium wielding the Emperor's flaming sword and an immaculate tax ledger",
+    epicTitle: "Lord Commander with flaming sword & a tax ledger",
     boiSingular: "spreadsheet demigod boi",
     boiPlural: "spreadsheet demigod bois",
     ranged: [
@@ -418,7 +418,7 @@ export const UNITS = [
     paintFactor: 8.0,
     projectile: "rot",
     accent: "#88A85A",
-    epicTitle: "An immortal 10,000-year-old Daemon Primarch blessed by the Plague God and armed with Silence",
+    epicTitle: "Immortal Plague Primarch swinging his scythe Silence",
     boiSingular: "stinky moth boi",
     boiPlural: "stinky moth bois",
     ranged: [
@@ -449,7 +449,7 @@ export const UNITS = [
     paintFactor: 7.5,
     projectile: "cleave",
     accent: "#C8322B",
-    epicTitle: "The Red Angel of Khorne, winged avatar of ceaseless slaughter who occasionally refuses to stay dead",
+    epicTitle: "Winged Red Angel of Khorne who refuses to stay dead",
     boiSingular: "very angry red boi",
     boiPlural: "very angry red bois",
     ranged: [],
@@ -477,7 +477,7 @@ export const UNITS = [
     paintFactor: 7.0,
     projectile: "cannon",
     accent: "#9C947C",
-    epicTitle: "Three hundred tons of adamantium fortress rolling on eleven barrels of Imperial hell",
+    epicTitle: "300 tons of fortress rolling on 11 barrels of hell",
     boiSingular: "chunky tank boi",
     boiPlural: "chunky tank bois",
     ranged: [
@@ -509,7 +509,7 @@ export const UNITS = [
     paintFactor: 8.5,
     projectile: "cannon",
     accent: "#4E79A7",
-    epicTitle: "A towering noble walker bristling with Volcano Lance, Plasma Decimator, and Ion Shields",
+    epicTitle: "Towering noble walker bristling with Volcano Lances",
     boiSingular: "tall pew-pew robot boi",
     boiPlural: "tall pew-pew robot bois",
     ranged: [
@@ -541,7 +541,7 @@ export const UNITS = [
     paintFactor: 9.0,
     projectile: "slug",
     accent: "#D4A843",
-    epicTitle: "A rickety scrap-metal effigy to Gork and Mork bolted around a hundred wildly inaccurate gunz",
+    epicTitle: "Scrap-metal idol bolted to a hundred wild gunz",
     boiSingular: "trash-can dakka boi",
     boiPlural: "trash-can dakka bois",
     ranged: [
@@ -573,7 +573,7 @@ export const UNITS = [
     paintFactor: 45.0,
     projectile: "titan_beam",
     accent: "#D4A843",
-    epicTitle: "A 33-meter walking cathedral of void shields and Belicosa Volcano Cannons that deletes zip codes",
+    epicTitle: "33m walking cathedral deleting entire zip codes",
     boiSingular: "walking church boi",
     boiPlural: "walking church bois",
     ranged: [
@@ -609,7 +609,7 @@ export const UNITS = [
     paintFactor: 1.05,
     projectile: "ion",
     accent: "#E07A38",
-    epicTitle: "Stout clone-kin void miners carrying ancestral grudges in an ironclad PDF ledger",
+    epicTitle: "Stout void-miners keeping grudges in an ironclad PDF",
     boiSingular: "short space dwarf boi",
     boiPlural: "short space dwarf bois",
     ranged: [
@@ -638,7 +638,7 @@ export const UNITS = [
     paintFactor: 1.6,
     projectile: "volkanite",
     accent: "#D97706",
-    epicTitle: "Walking bunker-plated ancestors lobbing grenade storms while casually punching tanks in half",
+    epicTitle: "Walking bunkers lobbing grenades & punching tanks",
     boiSingular: "chunky grudge-box boi",
     boiPlural: "chunky grudge-box bois",
     ranged: [
@@ -668,7 +668,7 @@ export const UNITS = [
     paintFactor: 1.15,
     projectile: "shuriken",
     accent: "#F3E5AB",
-    epicTitle: "Acrobatic Aeldari shriek-duelists whose psychic war-masks politely pause your reflexes",
+    epicTitle: "Shriek-duelists whose war-masks pause your reflexes",
     boiSingular: "screaming elf boi",
     boiPlural: "screaming elf bois",
     ranged: [
@@ -697,7 +697,7 @@ export const UNITS = [
     paintFactor: 4.2,
     projectile: "melta",
     accent: "#EF4444",
-    epicTitle: "The molten shard of the Aeldari god of war who halves incoming damage out of sheer drama",
+    epicTitle: "Molten war-god shard halving damage out of drama",
     boiSingular: "angry lava statue boi",
     boiPlural: "angry lava statue bois",
     ranged: [
@@ -727,7 +727,7 @@ export const UNITS = [
     paintFactor: 1.05,
     projectile: "splinter",
     accent: "#8B5CF6",
-    epicTitle: "Commorragh's finest splinter-gun pirates powered by poison crystals and questionable life choices",
+    epicTitle: "Splinter-gun space pirates fueled by toxic choices",
     boiSingular: "spiky space pirate boi",
     boiPlural: "spiky space pirate bois",
     ranged: [
@@ -756,7 +756,7 @@ export const UNITS = [
     paintFactor: 1.2,
     projectile: "melta",
     accent: "#DC2626",
-    epicTitle: "Power-armored zealots marching under stained-glass banners fueled by hymns and miracle dice",
+    epicTitle: "Power-armored zealots fueled by hymns & miracle dice",
     boiSingular: "spicy choir nun boi",
     boiPlural: "spicy choir nun bois",
     ranged: [
@@ -785,7 +785,7 @@ export const UNITS = [
     paintFactor: 1.25,
     projectile: "galvanic",
     accent: "#B91C1C",
-    epicTitle: "Hooded Mars cyborgs who replaced their knees with brass and pray to the toaster before shooting",
+    epicTitle: "Mars cyborgs praying to the toaster before shooting",
     boiSingular: "robe-and-toaster boi",
     boiPlural: "robe-and-toaster bois",
     ranged: [
@@ -814,7 +814,7 @@ export const UNITS = [
     paintFactor: 1.9,
     projectile: "psychic",
     accent: "#93C5FD",
-    epicTitle: "Silver daemon-hunting Terminators who memorize forbidden truename manuals during coffee breaks",
+    epicTitle: "Silver Terminators studying daemon truenames daily",
     boiSingular: "shiny wizard tin boi",
     boiPlural: "shiny wizard tin bois",
     ranged: [
@@ -843,7 +843,7 @@ export const UNITS = [
     paintFactor: 3.6,
     projectile: "cannon",
     accent: "#84A98C",
-    epicTitle: "An Industrial Revolution box-tank welded together in ten minutes with a cannon bigger than a shed",
+    epicTitle: "WWI box-tank welded fast with a shed-sized cannon",
     boiSingular: "rumble box tank boi",
     boiPlural: "rumble box tank bois",
     ranged: [
@@ -874,7 +874,7 @@ export const UNITS = [
     paintFactor: 3.4,
     projectile: "plasma",
     accent: "#3B82F6",
-    epicTitle: "A twelve-foot walking sarcophagus that solves every diplomatic dispute with macro-plasma",
+    epicTitle: "12-ft coffin solving debates with macro-plasma",
     boiSingular: "coffin-bot stomp boi",
     boiPlural: "coffin-bot stomp bois",
     ranged: [
@@ -904,7 +904,7 @@ export const UNITS = [
     paintFactor: 3.5,
     projectile: "plasma",
     accent: "#15803D",
-    epicTitle: "The nap-refreshed Primarch of the First Legion teleporting out of mist with a giant shield and Fealty",
+    epicTitle: "Nap-refreshed Primarch with a giant shield & Fealty",
     boiSingular: "sleepy forest knight boi",
     boiPlural: "sleepy forest knight bois",
     ranged: [
@@ -934,7 +934,7 @@ export const UNITS = [
     paintFactor: 3.4,
     projectile: "bolt",
     accent: "#C8322B",
-    epicTitle: "Warmaster of Chaos leading his fourteenth Black Crusade with a daemon sword and magnificent topknot",
+    epicTitle: "Chaos Warmaster with a daemon sword & huge topknot",
     boiSingular: "topknot doom boi",
     boiPlural: "topknot doom bois",
     ranged: [
@@ -964,7 +964,7 @@ export const UNITS = [
     paintFactor: 1.5,
     projectile: "psychic",
     accent: "#2563EB",
-    epicTitle: "Hollow Egyptian-trimmed suits of ceramite filled with ancient dust and aggressive warp flames",
+    epicTitle: "Egyptian ceramite suits full of ancient angry dust",
     boiSingular: "roomba dust-bin boi",
     boiPlural: "roomba dust-bin bois",
     ranged: [
@@ -993,7 +993,7 @@ export const UNITS = [
     paintFactor: 5.5,
     projectile: "psychic",
     accent: "#9333EA",
-    epicTitle: "The Crimson King of Sorcery — giant winged nerd with horn-armor insisting he did nothing wrong",
+    epicTitle: "Winged crimson nerd insisting he did nothing wrong",
     boiSingular: "big red nerd boi",
     boiPlural: "big red nerd bois",
     ranged: [
@@ -1024,7 +1024,7 @@ export const UNITS = [
     paintFactor: 3.6,
     projectile: "slug",
     accent: "#22C55E",
-    epicTitle: "Prophet of the Great Waaagh! who literally got stapled back together bigger because dying is boring",
+    epicTitle: "Prophet of the Waaagh! stapled back together bigger",
     boiSingular: "mega boss mushroom boi",
     boiPlural: "mega boss mushroom bois",
     ranged: [
@@ -1054,7 +1054,7 @@ export const UNITS = [
     paintFactor: 2.8,
     projectile: "bio",
     accent: "#A855F7",
-    epicTitle: "A living battering ram engineered purely to headbutt Land Raiders into expensive recycling",
+    epicTitle: "Living battering ram headbutting tanks into scrap",
     boiSingular: "angry space lobster boi",
     boiPlural: "angry space lobster bois",
     ranged: [
@@ -1084,7 +1084,7 @@ export const UNITS = [
     paintFactor: 14.0,
     projectile: "bio",
     accent: "#9333EA",
-    epicTitle: "A skyscraper-sized bio-abomination marching on scythe legs and sneezing acid artillery",
+    epicTitle: "Skyscraper bio-titan sneezing acid artillery blasts",
     boiSingular: "kaiju bug giraffe boi",
     boiPlural: "kaiju bug giraffe bois",
     ranged: [
@@ -1115,7 +1115,7 @@ export const UNITS = [
     paintFactor: 2.0,
     projectile: "railgun",
     accent: "#38BDF8",
-    epicTitle: "Jetpack-hopping battlesuits duct-taped with enough guns to violate several arms treaties",
+    epicTitle: "Jetpack battlesuits violating several arms treaties",
     boiSingular: "zoomy anime mech boi",
     boiPlural: "zoomy anime mech bois",
     ranged: [
@@ -1145,7 +1145,7 @@ export const UNITS = [
     paintFactor: 38.0,
     projectile: "railgun",
     accent: "#0EA5E9",
-    epicTitle: "A literal flying gunship longer than your dining table that costs more than a starter car",
+    epicTitle: "Dining-table-sized gunship costing a starter car",
     boiSingular: "giant flying wallet boi",
     boiPlural: "giant flying wallet bois",
     ranged: [
@@ -1176,7 +1176,7 @@ export const UNITS = [
     paintFactor: 5.2,
     projectile: "gauss",
     accent: "#10B981",
-    epicTitle: "Szarekh, ruler of all Necrons, hovering on a cosmic throne between two laser-shooting obelisks",
+    epicTitle: "Necron ruler cruising on a throne with laser pylons",
     boiSingular: "floating pharaoh boi",
     boiPlural: "floating pharaoh bois",
     ranged: [
@@ -1207,7 +1207,7 @@ export const UNITS = [
     paintFactor: 30.0,
     projectile: "titan_beam",
     accent: "#DC2626",
-    epicTitle: "A Dark Mechanicum god-engine bristling with skulls, brass trim, and a Volcano Cannon aimed at Mars",
+    epicTitle: "Spiky Chaos god-engine aiming a Volcano Cannon",
     boiSingular: "spiky doom church boi",
     boiPlural: "spiky doom church bois",
     ranged: [
