@@ -559,6 +559,12 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const hpSumByTurnB = new Float64Array(maxTurns + 1);
   const mdlSumByTurnA = new Float64Array(maxTurns + 1);
   const mdlSumByTurnB = new Float64Array(maxTurns + 1);
+  const winAHpSumA = new Float64Array(maxTurns + 1);
+  const winAHpSumB = new Float64Array(maxTurns + 1);
+  const winBHpSumA = new Float64Array(maxTurns + 1);
+  const winBHpSumB = new Float64Array(maxTurns + 1);
+  const trialHpA = new Float64Array(maxTurns + 1);
+  const trialHpB = new Float64Array(maxTurns + 1);
 
   const actSide = (isA, turn, atkState, defState) => {
     const atkUnit = isA ? unitA : unitB;
@@ -593,6 +599,8 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     hpSumByTurnB[0] += totalWB;
     mdlSumByTurnA[0] += countA;
     mdlSumByTurnB[0] += countB;
+    trialHpA[0] = totalWA;
+    trialHpB[0] = totalWB;
 
     let endedTurn = maxTurns;
     for (let turn = 1; turn <= maxTurns; turn++) {
@@ -604,18 +612,24 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
         if (stA.aliveModels > 0) actSide(true, turn, stA, stB);
       }
 
-      hpSumByTurnA[turn] += hpRemaining(stA, unitA);
-      hpSumByTurnB[turn] += hpRemaining(stB, unitB);
+      const remA = hpRemaining(stA, unitA);
+      const remB = hpRemaining(stB, unitB);
+      hpSumByTurnA[turn] += remA;
+      hpSumByTurnB[turn] += remB;
       mdlSumByTurnA[turn] += stA.aliveModels;
       mdlSumByTurnB[turn] += stB.aliveModels;
+      trialHpA[turn] = remA;
+      trialHpB[turn] = remB;
 
       if (stA.aliveModels <= 0 || stB.aliveModels <= 0) {
         endedTurn = turn;
         for (let ft = turn + 1; ft <= maxTurns; ft++) {
-          hpSumByTurnA[ft] += hpRemaining(stA, unitA);
-          hpSumByTurnB[ft] += hpRemaining(stB, unitB);
+          hpSumByTurnA[ft] += remA;
+          hpSumByTurnB[ft] += remB;
           mdlSumByTurnA[ft] += stA.aliveModels;
           mdlSumByTurnB[ft] += stB.aliveModels;
+          trialHpA[ft] = remA;
+          trialHpB[ft] = remB;
         }
         break;
       }
@@ -628,13 +642,16 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     if (aFirst) trialsAFirst++;
     else trialsASecond++;
 
+    let trialWin = 0; // 1 = A, 2 = B
     if (stA.aliveModels > 0 && stB.aliveModels <= 0) {
+      trialWin = 1;
       winsA++;
       sumSurvWinnerA += stA.aliveModels;
       winTurnHistA[endedTurn]++;
       if (aFirst) winsAFirst++;
       else winsASecond++;
     } else if (stB.aliveModels > 0 && stA.aliveModels <= 0) {
+      trialWin = 2;
       winsB++;
       sumSurvWinnerB += stB.aliveModels;
       winTurnHistB[endedTurn]++;
@@ -643,17 +660,31 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
       const fA = hpRemaining(stA, unitA) / totalWA;
       const fB = hpRemaining(stB, unitB) / totalWB;
       if (fA > fB + 1e-6) {
+        trialWin = 1;
         winsA++;
         sumSurvWinnerA += stA.aliveModels;
         winTurnHistA[endedTurn]++;
         if (aFirst) winsAFirst++;
         else winsASecond++;
       } else if (fB > fA + 1e-6) {
+        trialWin = 2;
         winsB++;
         sumSurvWinnerB += stB.aliveModels;
         winTurnHistB[endedTurn]++;
       } else {
         draws++;
+      }
+    }
+
+    if (trialWin === 1) {
+      for (let ft = 0; ft <= maxTurns; ft++) {
+        winAHpSumA[ft] += trialHpA[ft];
+        winAHpSumB[ft] += trialHpB[ft];
+      }
+    } else if (trialWin === 2) {
+      for (let ft = 0; ft <= maxTurns; ft++) {
+        winBHpSumA[ft] += trialHpA[ft];
+        winBHpSumB[ft] += trialHpB[ft];
       }
     }
   }
@@ -690,6 +721,32 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     });
   }
 
+  // Conditional HP timeline averaged ONLY across trials won by the overall winner
+  // so animated combat bars drain monotonically and never heal upward at the climax.
+  const winCount = winner === "A" ? winsA : winsB;
+  const wSumA = winner === "A" ? winAHpSumA : winBHpSumA;
+  const wSumB = winner === "A" ? winAHpSumB : winBHpSumB;
+  const winnerTimeline = [];
+  let prevPctA = 1;
+  let prevPctB = 1;
+  if (winCount > 0) {
+    for (let turn = 0; turn <= timelineLen; turn++) {
+      const rawA = clamp(wSumA[turn] / (winCount * totalWA), 0, 1);
+      const rawB = clamp(wSumB[turn] / (winCount * totalWB), 0, 1);
+      prevPctA = turn === 0 ? 1 : Math.min(prevPctA, rawA);
+      prevPctB = turn === 0 ? 1 : Math.min(prevPctB, rawB);
+      winnerTimeline.push({ turn, pctA: prevPctA, pctB: prevPctB });
+    }
+  } else {
+    for (const pt of turnTimeline) {
+      prevPctA = pt.turn === 0 ? 1 : Math.min(prevPctA, clamp(pt.pctA, 0, 1));
+      prevPctB = pt.turn === 0 ? 1 : Math.min(prevPctB, clamp(pt.pctB, 0, 1));
+      winnerTimeline.push({ turn: pt.turn, pctA: prevPctA, pctB: prevPctB });
+    }
+  }
+  const lastW = winnerTimeline[winnerTimeline.length - 1];
+  const avgWinnerHpPct = winner === "A" ? lastW.pctA : lastW.pctB;
+
   const primaryA = engagement === "melee" ? aMelee : (aRanged[0] || aMelee);
   const primaryB = engagement === "melee" ? bMelee : (bRanged[0] || bMelee);
 
@@ -715,7 +772,9 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     avgSurvivorsA,
     avgSurvivorsB,
     avgSurvivorsWinner,
+    avgWinnerHpPct,
     turnTimeline,
+    winnerTimeline,
     winTurnHistA: Array.from(winTurnHistA.slice(1, timelineLen + 1)).map((c) => c / trials),
     winTurnHistB: Array.from(winTurnHistB.slice(1, timelineLen + 1)).map((c) => c / trials),
     funnels: { a: primaryA, b: primaryB },

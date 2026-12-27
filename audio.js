@@ -81,6 +81,27 @@ class ArcadeSound {
     this.playNoiseBurst(0.06, 2200, 0.045);
   }
 
+  playDiceTap() {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const taps = [0, 0.032, 0.066];
+    taps.forEach((off, idx) => {
+      const t = now + off + Math.random() * 0.008;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(980 + Math.random() * 520, t);
+      osc.frequency.exponentialRampToValueAtTime(280, t + 0.02);
+      gain.gain.setValueAtTime(0.055 * (1 - idx * 0.18), t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.024);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.026);
+    });
+  }
+
   playNoiseBurst(duration, freq = 900, volume = 0.08) {
     const ctx = this.ensureCtx();
     if (!ctx) return;
