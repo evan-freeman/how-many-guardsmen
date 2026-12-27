@@ -666,6 +666,28 @@ function bindEvents() {
   });
 }
 
+function applyForceCountUI(sideKey, count, subLabel) {
+  const k = sideKey.toLowerCase();
+  const crest = $(`count-crest-${k}`);
+  const stack = $(`stack-${k}`);
+  const pill = $(`count-pill-${k}`);
+  const n = Math.max(1, Math.round(count));
+  if (crest) {
+    crest.textContent = `${fmtNum(n)}×`;
+    crest.classList.toggle("is-solo", n === 1);
+    crest.setAttribute("aria-label", `${n} ${n === 1 ? "model" : "models"}`);
+  }
+  if (stack) {
+    stack.classList.remove("stack-squad", "stack-horde", "stack-swarm");
+    if (n >= 100) stack.classList.add("stack-swarm");
+    else if (n >= 20) stack.classList.add("stack-horde");
+    else if (n >= 2) stack.classList.add("stack-squad");
+  }
+  if (pill && typeof subLabel === "string") {
+    pill.textContent = subLabel;
+  }
+}
+
 function updateSliderCardPreview() {
   const ch = state.sliderChallenge;
   const m = state.sliderMatch;
@@ -673,7 +695,7 @@ function updateSliderCardPreview() {
   const sA = m.sideA;
   const ptsA = Math.round(sA.count * sA.unit.pts);
   $("slider-readout").textContent = `${fmtNum(sA.count)}× ${sA.unit.shortName}`;
-  $("count-pill-a").textContent = `${fmtNum(sA.count)}× · ${fmtNum(ptsA)} PTS`;
+  applyForceCountUI("A", sA.count, `${fmtNum(ptsA)} PTS`);
   $("name-a").textContent = sA.count === 1 ? sA.unit.name : sA.unit.plural;
   $("hp-text-a").textContent = `${fmtNum(m.duel.totalWA)} / ${fmtNum(m.duel.totalWA)} W`;
   $("caption-a").textContent = m.captions.a;
@@ -918,15 +940,15 @@ function renderMain() {
   renderFighterPortrait($("portrait-a"), sideA, "A", salt, moodA);
   renderFighterPortrait($("portrait-b"), sideB, "B", salt, moodB);
 
-  // Count + points pills (or USD hint in $150 mode pre-reveal!)
+  // Count crest + stacked deck + points-only top strip (or USD in $150 mode)
   const ptsA = Math.round(sideA.count * sideA.unit.pts);
   const ptsB = Math.round(sideB.count * sideB.unit.pts);
   if (state.mode === "dollar" && duel.economy) {
-    $("count-pill-a").textContent = `${fmtNum(sideA.count)}× · ${fmtUSD(duel.economy.a.usd)}`;
-    $("count-pill-b").textContent = `${fmtNum(sideB.count)}× · ${fmtUSD(duel.economy.b.usd)}`;
+    applyForceCountUI("A", sideA.count, fmtUSD(duel.economy.a.usd));
+    applyForceCountUI("B", sideB.count, fmtUSD(duel.economy.b.usd));
   } else {
-    $("count-pill-a").textContent = `${fmtNum(sideA.count)}× · ${fmtNum(ptsA)} PTS`;
-    $("count-pill-b").textContent = `${fmtNum(sideB.count)}× · ${fmtNum(ptsB)} PTS`;
+    applyForceCountUI("A", sideA.count, `${fmtNum(ptsA)} PTS`);
+    applyForceCountUI("B", sideB.count, `${fmtNum(ptsB)} PTS`);
   }
 
   $("name-a").textContent = sideA.count === 1 ? sideA.unit.name : sideA.unit.plural;

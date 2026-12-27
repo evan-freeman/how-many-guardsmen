@@ -427,9 +427,83 @@ kbd {
   gap: 12px;
 }
 
+/* Height-Clamped Card Stack Wrapper (physical army thickness) */
+.card-stack {
+  position: relative;
+  display: flex;
+  max-width: clamp(156px, 21.8vh, 214px);
+  width: 100%;
+  justify-self: center;
+}
+
+.card-stack::before,
+.card-stack::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  border: 2px solid var(--ink);
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Squad (2-19): 1 stacked edge behind card */
+.card-stack.stack-squad::before {
+  opacity: 1;
+  transform: translate(4px, 4px);
+  z-index: 1;
+  background: #c8b891;
+}
+.card-stack-b.stack-squad::before {
+  background: #741a15;
+}
+
+/* Horde (20-99): 2 stacked edges behind card */
+.card-stack.stack-horde::before {
+  opacity: 1;
+  transform: translate(3px, 3px);
+  z-index: 1;
+  background: #c8b891;
+}
+.card-stack.stack-horde::after {
+  opacity: 1;
+  transform: translate(6px, 6px);
+  z-index: 0;
+  background: #9f8f69;
+}
+.card-stack-b.stack-horde::before {
+  background: #741a15;
+}
+.card-stack-b.stack-horde::after {
+  background: #53120e;
+}
+
+/* Swarm (100+): 3 stacked edges behind card */
+.card-stack.stack-swarm::before {
+  opacity: 1;
+  transform: translate(3px, 3px);
+  z-index: 1;
+  background: #c8b891;
+}
+.card-stack.stack-swarm::after {
+  opacity: 1;
+  transform: translate(6px, 6px);
+  z-index: 0;
+  background: #9f8f69;
+  box-shadow: 3px 3px 0 0 #776948, 3px 3px 0 2px var(--ink);
+}
+.card-stack-b.stack-swarm::before {
+  background: #741a15;
+}
+.card-stack-b.stack-swarm::after {
+  background: #53120e;
+  box-shadow: 3px 3px 0 0 #380b08, 3px 3px 0 2px var(--ink);
+}
+
 /* Height-Clamped Single-Click Doodle Cards */
 .fighter-card {
   position: relative;
+  z-index: 2;
   border-radius: 9px;
   border: 3px solid var(--brass);
   background: var(--parchment);
@@ -437,13 +511,59 @@ kbd {
   padding: 6px 7px 7px;
   box-shadow: 0 5px 0 var(--ink), 0 10px 22px rgba(0, 0, 0, 0.45);
   transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
-  max-width: clamp(156px, 21.8vh, 214px);
   width: 100%;
-  justify-self: center;
+  max-width: none;
   display: flex;
   flex-direction: column;
   cursor: pointer;
   user-select: none;
+}
+
+/* Oversized Symmetric Corner Count Crest */
+.count-crest {
+  position: absolute;
+  top: -11px;
+  left: -8px;
+  z-index: 10;
+  min-width: 44px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #ffe98a 0%, #e5b334 100%);
+  color: var(--ink);
+  font-size: 1.16rem;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  text-align: center;
+  box-shadow: 0 3px 0 var(--ink), 0 5px 10px rgba(0, 0, 0, 0.45);
+  transform: rotate(-4deg);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.card-b .count-crest {
+  left: auto;
+  right: -8px;
+  background: linear-gradient(180deg, #ff7a70 0%, #c8322b 100%);
+  color: #fff8ea;
+  text-shadow: 1px 1px 0 var(--ink);
+  transform: rotate(4deg);
+}
+
+.count-crest.is-solo {
+  background: #23262e;
+  color: #f4ece0;
+  border-color: var(--brass);
+  font-size: 0.9rem;
+  min-width: 34px;
+  padding: 1px 7px;
+  transform: none;
+  text-shadow: none;
+}
+
+.card-b .count-crest.is-solo {
+  border-color: var(--crimson-bright);
 }
 
 .fighter-card.card-b {
@@ -486,9 +606,10 @@ kbd {
 .fighter-card.card-defeated .portrait-slot {
   filter: saturate(0.62) brightness(0.92);
 }
+.fighter-card.card-defeated .count-crest,
 .fighter-card.card-defeated .count-pill,
 .fighter-card.card-defeated .fighter-meta {
-  filter: saturate(0.65) brightness(0.82);
+  filter: saturate(0.65) brightness(0.84);
 }
 
 /* Unit survived all 5 Battle Rounds but lost on % HP tiebreak */
@@ -571,18 +692,20 @@ kbd {
   position: static;
   width: 100%;
   background: var(--ink);
-  color: var(--brass-bright);
+  color: #c7bfb0;
   border-bottom: 2px solid var(--brass);
-  padding: 2px 5px;
-  font-size: 0.62rem;
-  font-weight: 800;
+  padding: 2px 7px;
+  font-size: 0.6rem;
+  font-weight: 700;
   letter-spacing: 0.04em;
-  text-align: center;
+  text-align: right;
   white-space: nowrap;
 }
 
 .card-b .count-pill {
   border-bottom-color: var(--crimson-bright);
+  color: #e2d5c8;
+  text-align: left;
 }
 
 /* Hover / Focus Single-Click Micro-Badge (bottom-center, clear of speech bubble) */
@@ -2014,12 +2137,57 @@ kbd {
 
   .vs-grid {
     gap: 5px;
+    padding-right: 3px;
+  }
+
+  .card-stack {
+    max-width: none;
+  }
+
+  .card-stack.stack-squad::before {
+    transform: translate(3px, 3px);
+  }
+  .card-stack.stack-horde::before {
+    transform: translate(2px, 2px);
+  }
+  .card-stack.stack-horde::after {
+    transform: translate(4px, 4px);
+  }
+  .card-stack.stack-swarm::before {
+    transform: translate(2px, 2px);
+  }
+  .card-stack.stack-swarm::after {
+    transform: translate(4px, 4px);
+    box-shadow: 2px 2px 0 0 #776948, 2px 2px 0 1.5px var(--ink);
+  }
+  .card-stack-b.stack-swarm::after {
+    box-shadow: 2px 2px 0 0 #380b08, 2px 2px 0 1.5px var(--ink);
   }
 
   .fighter-card {
     max-width: none;
     padding: 5px 5px 6px;
     border-width: 2px;
+  }
+
+  .count-crest {
+    top: -9px;
+    left: -4px;
+    min-width: 34px;
+    padding: 1px 6px;
+    font-size: 0.95rem;
+    border-width: 2px;
+  }
+
+  .card-b .count-crest {
+    left: auto;
+    right: -4px;
+  }
+
+  .count-crest.is-solo {
+    min-width: 28px;
+    padding: 1px 5px;
+    font-size: 0.78rem;
   }
 
   .rivet {
@@ -2053,9 +2221,13 @@ kbd {
     border-radius: 0;
     border-width: 0 0 1.5px 0;
     box-shadow: none;
-    text-align: center;
+    text-align: right;
     font-size: 0.56rem;
-    padding: 1px 3px;
+    padding: 1px 4px;
+  }
+
+  .card-b .count-pill {
+    text-align: left;
   }
 
   .portrait-slot {
@@ -2317,8 +2489,10 @@ kbd {
   .encounter-banner {
     margin-bottom: 10px;
   }
-  .fighter-card {
+  .card-stack {
     max-width: 184px;
+  }
+  .fighter-card {
     padding: 5px 6px 5px;
   }
   .dice-tray-panel {
