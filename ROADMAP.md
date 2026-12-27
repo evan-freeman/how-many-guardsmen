@@ -1,6 +1,6 @@
 # Roadmap — There Is Only War (40k MathHammer Dungeon)
 
-**Live app:** https://evan-freeman.github.io/how-many-guardsmen/  
+**Live app:** https://evan-freeman.github.io/there-is-only-war/  
 **Current baseline:** `v1.0` (commit `416463e`) — 19 dual-sided 10th-edition-inspired units, 19 bespoke napkin/Flork doodles, 1,500-trial Monte Carlo simulator (`engine.js`), compact tumbling felt D6 dice tray (`dicetray.js`), single-click instant fights, zero-scroll 5-floor Daily Dungeon + Endless Arena, and `⚙ DETAILS` drawer (Contender Dossier, Munitorum Plastic Cost Receipt, Attrition Curve, Victory Turns, Weapon Funnels, and Duel Sandbox).
 
 ---

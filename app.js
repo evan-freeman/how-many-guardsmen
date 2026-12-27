@@ -976,7 +976,7 @@ function copyDailyScore() {
     `There Is Only War — Daily #${state.dungeon.dayNumber}`,
     `${emojis}  ${cleared}/5 Cleared · ${fmtNum(total)} / 5,000`,
     `Rank: ${rank.title}`,
-    `https://evan-freeman.github.io/how-many-guardsmen/`,
+    `https://evan-freeman.github.io/there-is-only-war/`,
   ].join("\n");
 
   const done = () => {

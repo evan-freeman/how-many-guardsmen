@@ -2,7 +2,7 @@
 
 A grimdark, zero-build Warhammer 40,000 **Head-to-Head MathHammer Dungeon** game hosted on GitHub Pages. Click your champion to instantly fight across a **5-floor escalating Daily Dungeon** — ending in a **3,500-point Warlord Titan Boss Battle** — sized to fit cleanly on a single desktop or mobile screen with zero scrolling.
 
-**Live app:** https://evan-freeman.github.io/how-many-guardsmen/
+**Live app:** https://evan-freeman.github.io/there-is-only-war/
 
 ## How It Works
 - **Daily 5-Floor Dungeon** (deterministic daily seed via Mulberry32 PRNG — same run for everyone each day, zero duplicate units):
