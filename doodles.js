@@ -1,4 +1,4 @@
-// Thin registry combining all 8 modular faction doodle sets (40 unique units).
+// Thin registry combining all 14 modular faction doodle sets (72 unique units).
 // Zero AI, zero external assets, zero mirrored speech-bubble text.
 import { notebookBg, speechBubble, victoryOverlay } from "./doodles/core.js";
 import { IMPERIUM_TROOPS_DOODLES } from "./doodles/imperium_troops.js";
@@ -9,6 +9,12 @@ import { VOTANN_AELDARI_DOODLES } from "./doodles/votann_aeldari.js";
 import { IMPERIUM_NEW_DOODLES } from "./doodles/imperium_new.js";
 import { CHAOS_NEW_DOODLES } from "./doodles/chaos_new.js";
 import { XENOS_NEW_DOODLES } from "./doodles/xenos_new.js";
+import { GSC_VOTANN_DOODLES } from "./doodles/gsc_votann.js";
+import { ELDAR_NEW_DOODLES } from "./doodles/eldar_new.js";
+import { IMPERIUM_HEROES_DOODLES } from "./doodles/imperium_heroes.js";
+import { IMPERIUM_WAR_DOODLES } from "./doodles/imperium_war.js";
+import { CHAOS_LEGIONS_DOODLES } from "./doodles/chaos_legions.js";
+import { XENOS_LEGIONS_DOODLES } from "./doodles/xenos_legions.js";
 
 const VICTORY_FALLBACKS = {
   cadian: "CADIA STANDS!",
@@ -41,6 +47,12 @@ const DOODLES = {
   ...IMPERIUM_NEW_DOODLES,
   ...CHAOS_NEW_DOODLES,
   ...XENOS_NEW_DOODLES,
+  ...GSC_VOTANN_DOODLES,
+  ...ELDAR_NEW_DOODLES,
+  ...IMPERIUM_HEROES_DOODLES,
+  ...IMPERIUM_WAR_DOODLES,
+  ...CHAOS_LEGIONS_DOODLES,
+  ...XENOS_LEGIONS_DOODLES,
 };
 
 export const DOODLE_IDS = Object.keys(DOODLES);

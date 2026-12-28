@@ -1392,7 +1392,7 @@ export function serializeMatchupForTransfer(matchup) {
 }
 
 export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
-  const seedTag = "tiow-dungeon-v2::" + dateStr;
+  const seedTag = "tiow-dungeon-v3::" + dateStr;
   const rng = mulberry32(hashString(seedTag));
   const used = new Set();
   const availIds = (pred) => UNITS.filter((u) => pred(u) && !used.has(u.id)).map((u) => u.id);
@@ -1453,10 +1453,10 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
     },
 
-    // Stage 3: WARP TWIST (~340–440 pts) — hero/primarch/monster anchor + active twist from all 12
+    // Stage 3: WARP TWIST (~180–440 pts) — heavyweight hero/primarch/monster anchor + active twist from all 12
     () => {
       const sMeta = DUNGEON_STAGES[2];
-      const anchors = availIds((u) => u.tier === "hero" || u.tier === "primarch" || u.tier === "monster");
+      const anchors = availIds((u) => (u.tier === "hero" || u.tier === "primarch" || u.tier === "monster") && u.pts >= 180);
       const challengers = availIds((u) => u.tier === "horde" || u.tier === "troop" || u.tier === "elite");
       const cands = [];
       for (const aId of anchors) {

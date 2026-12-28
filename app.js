@@ -41,6 +41,7 @@ import {
 import { createBattleMap } from "./battlemap.js";
 
 const $ = (id) => document.getElementById(id);
+const DAILY_SEED_VER = 3;
 
 const state = {
   mode: "daily", // "daily" | "endless" | "dollar" | "slider" | "challenge"
@@ -291,7 +292,8 @@ async function loadDailyDate(dateStr, isArchive = false) {
   state.lastResult = null;
   state.phase = "pick";
 
-  const saved = isArchive ? null : loadDailyRun(dateStr);
+  const rawSaved = isArchive ? null : loadDailyRun(dateStr);
+  const saved = rawSaved && rawSaved.seedVer === DAILY_SEED_VER ? rawSaved : null;
   const completedSaved = Boolean(saved && saved.completed && Array.isArray(saved.picks) && saved.picks.length >= 5);
   const resumeFloor = completedSaved
     ? 4
@@ -1224,6 +1226,7 @@ function triggerDuelClash(overrideResult = null) {
         totalScore,
         cleared,
         bossId: state.dungeonMeta.bossId,
+        seedVer: DAILY_SEED_VER,
       });
       if (completed) {
         recordDailyCompletion(state.activeDateStr, {
@@ -1525,6 +1528,7 @@ function replayCurrentDaily() {
       totalScore: 0,
       cleared: 0,
       bossId: state.dungeonMeta.bossId,
+      seedVer: DAILY_SEED_VER,
     });
   }
   renderMain();
@@ -2151,7 +2155,24 @@ function renderSandboxTab() {
 
   if (!panel.dataset.built) {
     panel.dataset.built = "1";
-    const opts = UNITS.map((u) => `<option value="${u.id}">${u.name} (${u.pts} pts)</option>`).join("");
+    const escHtml = (s) =>
+      String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const byFaction = new Map();
+    for (const u of UNITS) {
+      const fac = u.faction || "Other";
+      if (!byFaction.has(fac)) byFaction.set(fac, []);
+      byFaction.get(fac).push(u);
+    }
+    const opts = [...byFaction.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([fac, list]) => {
+        const inner = [...list]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((u) => `<option value="${escHtml(u.id)}">${escHtml(u.name)} (${u.pts} pts)</option>`)
+          .join("");
+        return `<optgroup label="${escHtml(fac)}">${inner}</optgroup>`;
+      })
+      .join("");
     const modDefs = [
       { key: "rf", label: "Rapid Fire" },
       { key: "lethal", label: "Lethal Hits" },

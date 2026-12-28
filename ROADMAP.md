@@ -154,7 +154,7 @@ If we ever choose to add a lightweight backend later, a thin `telemetry.js` adap
 - [x] **Milestone 1:** Swarm Doodle Art Pass & Expressive Reactions (`doodles/` split, 3 states: `idle` / `victory` / `ko`, `?gallery=1`)
 - [x] **Cage Match + Lazy Live Web Worker:** Fight-to-the-death (`maxTurns = 40`), `sim.worker.js` + `simClient.js` stage-by-stage lazy generation, background pre-warming, structured-clone transfer safety & sync fallback
 - [x] **Milestone 2:** "Why They Won" Takeaways, 12 Tabletop Twists (`railgun_day`, `warp_shield`, `glass_cannon`, `take_aim_orders`, `devastating_storm`, `fog_of_war`), & New Weapon FX
-- [x] **Milestone 3:** Roster & Boss Expansion (19 → **40 units** incl. **Leagues of Votann**, 4 rotating Colossal Bosses, `tiow-dungeon-v2::` seed versioning)
+- [x] **Milestone 3:** Roster & Boss Expansion (19 → 40 → **72 units** across 30+ factions incl. **Leagues of Votann**, **Genestealer Cults**, **Emperor's Children**, **Space Wolves**, **Blood Angels**, **Black Templars**, **Imperial Agents**, **Harlequins**, **Drukhari**, **World Eaters**, **Death Guard**, **Chaos Daemons**; **8 rotating Colossal Bosses** incl. `Phantom Titan`, `Warhound Scout Titan`, `Khorne Lord of Skulls`, `Ork Great Gargant`; `tiow-dungeon-v3::` seed versioning)
 - [x] **Milestone 4:** Daily Habit (`storage.js`, auto-resume, Daily Streak, Career Stats, Past Days Archive + Vault Seeds)
 - [x] **Milestone 5:** Static Social Sharing (`share.js`, `?duel=` challenge links, PNG Scorecard export, `$150` Arena & `SLIDER` bonus modes)
 - [x] **Milestone 6:** Top-Down Tabletop / Mini-RTS Battle Visualizer (`battlemap.js`, pre-baked `baseMm` scaled bases, mega-horde clustering, `1×/2×`, scrubber)

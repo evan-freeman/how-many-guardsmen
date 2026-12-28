@@ -181,6 +181,7 @@ export function saveDailyProgress(dateStr, patch = {}) {
   if (patch.totalScore !== undefined) next.totalScore = toNonNegInt(patch.totalScore);
   if (patch.cleared !== undefined) next.cleared = toNonNegInt(patch.cleared);
   if (patch.bossId !== undefined) next.bossId = patch.bossId == null ? null : String(patch.bossId);
+  if (patch.seedVer !== undefined) next.seedVer = toNonNegInt(patch.seedVer);
   next.updatedAt = Number.isFinite(Number(patch.updatedAt)) ? Number(patch.updatedAt) : Date.now();
 
   history[dateStr] = next;
