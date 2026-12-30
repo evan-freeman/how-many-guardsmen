@@ -1,7 +1,7 @@
 // M5: ?duel= challenge link codec and 840x540 Canvas scorecard PNG export.
 // Pure ES module safe to import in both Node (codec) and browsers (codec + canvas).
 
-const DEFAULT_BASE_URL = "https://doodlehammer.cloud.run/";
+const DEFAULT_BASE_URL = "https://dakkle.cloud.run/";
 const VALID_ENGAGEMENTS = new Set(["clash", "shootout", "melee"]);
 const ROMAN_FLOORS = ["I", "II", "III", "IV", "V"];
 const B64URL_RE = /^[A-Za-z0-9\-_]+$/;
@@ -611,7 +611,7 @@ export async function renderScorecardPNG({
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   ctx.font = `700 24px ${FONT_DISPLAY}`;
-  const prefix = "DOODLEHAMMER · ";
+  const prefix = "DAKKLE · ";
   ctx.fillStyle = PALETTE.parchment;
   ctx.fillText(prefix, 42, 57);
   const prefixW = ctx.measureText(prefix).width;
@@ -868,7 +868,7 @@ export async function renderScorecardPNG({
   ctx.fillStyle = PALETTE.muted;
   const shareHost = (typeof window !== "undefined" && window.location?.host)
     ? window.location.host
-    : "doodlehammer.cloud.run";
+    : "dakkle.cloud.run";
   ctx.fillText(shareHost, W / 2, H - 31);
 
   return new Promise((resolve, reject) => {
@@ -882,8 +882,8 @@ export async function renderScorecardPNG({
 export async function shareOrDownloadScorecardPNG(opts = {}) {
   const blob = await renderScorecardPNG(opts);
   const day = opts.dayNumber ?? 1;
-  const filename = `doodlehammer-daily-${day}.png`;
-  const title = `Doodlehammer — Daily #${day}`;
+  const filename = `dakkle-daily-${day}.png`;
+  const title = `Dakkle — Daily #${day}`;
   const text = `${opts.cleared ?? 0}/5 Floors Cleared · ${fmtNum(opts.total ?? 0)} / 5,000`;
 
   if (

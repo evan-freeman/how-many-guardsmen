@@ -106,5 +106,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`Doodlehammer listening at http://localhost:${port}`);
+  console.log(`Dakkle listening at http://localhost:${port}`);
 });

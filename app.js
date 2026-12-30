@@ -1,4 +1,4 @@
-// "Doodlehammer" — Doodle-first, single-click grimdark tabletop MathHammer Dungeon controller.
+// "Dakkle" — Daily Dice Duels: doodle-first, single-click grimdark tabletop MathHammer Dungeon controller.
 // Runs Cage Match simulations lazily via an ES module Web Worker (simClient.js / sim.worker.js).
 import { UNITS, BOSS_IDS, DUNGEON_STAGES, ENGAGEMENTS, TWISTS, PAINT_PACES } from "./data.js";
 import {
@@ -341,7 +341,7 @@ function unitSearchBlob(u) {
 function renderRoster(initialUnitId = null) {
   const shell = document.querySelector(".app-shell");
   if (!shell) return;
-  document.title = "Unit Roster — Doodlehammer";
+  document.title = "Unit Roster — Dakkle";
   document.body.dataset.view = "roster";
 
   const factionCounts = new Map();
@@ -2994,7 +2994,7 @@ function fallbackCopy(text, cb) {
 function copyDailyScore() {
   const { total, cleared, rank, emojis } = getScorecardSummary();
   const text = [
-    `Doodlehammer — Daily #${state.dungeonMeta.dayNumber}`,
+    `Dakkle — Daily #${state.dungeonMeta.dayNumber}`,
     `${emojis}  ${cleared}/5 Cleared · ${fmtNum(total)} / 5,000`,
     `Rank: ${rank.title}`,
     `${window.location.origin}${window.location.pathname}`,

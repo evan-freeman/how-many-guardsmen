@@ -1,4 +1,4 @@
-# Doodlehammer — Roll for Wounds
+# Dakkle — Daily Dice Duels
 
 **Live app:** https://doodlehammer-g4xqwxa5qq-ue.a.run.app/  
 **Unit Roster:** https://doodlehammer-g4xqwxa5qq-ue.a.run.app/?roster=1
