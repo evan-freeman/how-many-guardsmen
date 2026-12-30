@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
+<body data-phase="pick" data-mode="daily">
   <div class="app-shell">
 
     <!-- Unified Compact Top Bar -->
@@ -68,7 +68,13 @@
     </nav>
 
     <!-- Slim 5-Floor Dungeon Stepper (Daily Mode) -->
-    <nav id="dungeon-track" class="dungeon-track" aria-label="Dungeon floor progress"></nav>
+    <nav id="dungeon-track" class="dungeon-track" aria-label="Dungeon floor progress">
+      <div class="dungeon-node active" title="Floor I: SKIRMISH"><span aria-hidden="true">⚔️</span><span>I</span><span class="dungeon-node-name">SKIRMISH</span></div>
+      <div class="dungeon-node" title="Floor II: ELITE TRIAL"><span aria-hidden="true">🛡️</span><span>II</span><span class="dungeon-node-name">ELITE TRIAL</span></div>
+      <div class="dungeon-node" title="Floor III: WARP TWIST"><span aria-hidden="true">🔥</span><span>III</span><span class="dungeon-node-name">WARP TWIST</span></div>
+      <div class="dungeon-node" title="Floor IV: SUPER-HEAVY"><span aria-hidden="true">⚙️</span><span>IV</span><span class="dungeon-node-name">SUPER-HEAVY</span></div>
+      <div class="dungeon-node is-boss" title="Floor V: COLOSSAL BOSS"><span aria-hidden="true">👑</span><span>V</span><span class="dungeon-node-name">COLOSSAL BOSS</span></div>
+    </nav>
 
     <!-- Slim Endless / Dollar / Slider Strip (suppressed in Challenge mode) -->
     <div id="endless-strip" class="endless-strip hidden">
@@ -98,14 +104,14 @@
         </div>
 
         <!-- Stage 1: Borderless Color-Split Poster Headline (Proposal C) -->
-        <div id="matchup-hook" class="matchup-hook" aria-live="polite"></div>
+        <div id="matchup-hook" class="matchup-hook" aria-live="polite">&nbsp;</div>
 
         <div id="vs-stage-wrap" class="vs-stage-wrap">
           <div class="vs-grid">
             <!-- Contender A Card Stack -->
             <div id="stack-a" class="card-stack card-stack-a">
               <article id="card-a" class="fighter-card card-a selectable" role="button" tabindex="0" aria-pressed="false" aria-label="Pick contender A">
-                <div id="count-crest-a" class="count-crest font-display" aria-label="Side A model count">22×</div>
+                <div id="count-crest-a" class="count-crest font-display" aria-label="Side A model count">—</div>
                 <span class="rivet tl"></span><span class="rivet tr"></span>
                 <span class="rivet bl"></span><span class="rivet br"></span>
                 <div id="pick-ribbon-a" class="pick-ribbon hidden font-display">MY PICK ✓</div>
@@ -115,14 +121,14 @@
                   <div id="count-pill-a" class="count-pill font-mono-num">132 PTS</div>
                 </div>
                 <div class="fighter-meta">
-                  <h2 id="name-a" class="fighter-name font-display">CONTENDER A</h2>
+                  <h2 id="name-a" class="fighter-name font-display">LOADING…</h2>
                   <div id="badges-a" class="unit-badges" aria-label="Side A unit keywords"></div>
                   <div class="hp-wrap">
                     <div class="hp-track">
                       <div id="hp-ghost-a" class="hp-ghost"></div>
                       <div id="hp-fill-a" class="hp-fill hp-fill-a"></div>
                     </div>
-                    <div id="hp-text-a" class="hp-text font-mono-num"></div>
+                    <div id="hp-text-a" class="hp-text font-mono-num">—</div>
                   </div>
                   <div id="cta-a" class="card-cta font-display" aria-hidden="true"><span id="cta-verb-a">PICK ⚔</span> <kbd class="cta-key">A</kbd></div>
                 </div>
@@ -140,7 +146,7 @@
             <!-- Contender B Card Stack -->
             <div id="stack-b" class="card-stack card-stack-b">
               <article id="card-b" class="fighter-card card-b selectable" role="button" tabindex="0" aria-pressed="false" aria-label="Pick contender B">
-                <div id="count-crest-b" class="count-crest font-display" aria-label="Side B model count">1×</div>
+                <div id="count-crest-b" class="count-crest font-display" aria-label="Side B model count">—</div>
                 <span class="rivet tl"></span><span class="rivet tr"></span>
                 <span class="rivet bl"></span><span class="rivet br"></span>
                 <div id="pick-ribbon-b" class="pick-ribbon hidden font-display">MY PICK ✓</div>
@@ -150,14 +156,14 @@
                   <div id="count-pill-b" class="count-pill font-mono-num">380 PTS</div>
                 </div>
                 <div class="fighter-meta">
-                  <h2 id="name-b" class="fighter-name font-display">CONTENDER B</h2>
+                  <h2 id="name-b" class="fighter-name font-display">LOADING…</h2>
                   <div id="badges-b" class="unit-badges" aria-label="Side B unit keywords"></div>
                   <div class="hp-wrap">
                     <div class="hp-track">
                       <div id="hp-ghost-b" class="hp-ghost"></div>
                       <div id="hp-fill-b" class="hp-fill hp-fill-b"></div>
                     </div>
-                    <div id="hp-text-b" class="hp-text font-mono-num"></div>
+                    <div id="hp-text-b" class="hp-text font-mono-num">—</div>
                   </div>
                   <div id="cta-b" class="card-cta font-display" aria-hidden="true"><span id="cta-verb-b">PICK ⚔</span> <kbd class="cta-key">B</kbd></div>
                 </div>
@@ -167,6 +173,9 @@
 
           <!-- 2D Dual-Sided Clash Canvas -->
           <canvas id="clash-canvas"></canvas>
+
+          <!-- Mobile in-place clash status slot (same height as #stamp-overlay so Dice Tray never jumps) -->
+          <div id="clash-banner-slot" class="clash-banner-slot font-display" aria-live="polite">🎲 ROLLING DICE… (TAP TO SKIP)</div>
 
           <!-- Slammed Rubber Stamp Verdict -->
           <div id="stamp-overlay" class="stamp-overlay hidden" aria-live="polite">
@@ -262,7 +271,7 @@
     </section>
 
     <footer class="site-footer">
-      Unofficial fan parody &amp; MathHammer toy &middot; Approximate 10th-ed profiles &middot; Not affiliated with Games Workshop &middot; <a href="?roster=1" class="footer-link">📖 Unit Roster</a>
+      Unofficial fan parody &middot; Not affiliated with Games Workshop &middot; <button type="button" class="footer-link footer-btn" data-open-about="1">About &amp; Disclaimer</button> &middot; <a href="?roster=1" class="footer-link">📖 Unit Roster</a>
     </footer>
   </div>
 

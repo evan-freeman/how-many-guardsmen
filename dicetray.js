@@ -301,7 +301,7 @@ export function createDiceTray(els) {
     const ratioTxt = rawDiceTotal > 20 ? `20/${rawDiceTotal} D6` : `${visibleCount} D6`;
     const sampleNote = ` · ${ratioTxt}`;
 
-    titleEl.innerHTML = `<span class="tray-title-unit">${escHtml(side.unit.shortName.toUpperCase())}</span><span class="tray-title-weapon hide-sm"> · ${escHtml(evalW.weapon.name.toUpperCase())}</span><span class="tray-title-ratio math-only"><span class="tray-ratio-sep"> · </span><span class="tray-ratio-side">${currentSideKey} · </span>${escHtml(ratioTxt)}</span>`;
+    titleEl.innerHTML = `<span class="tray-title-unit">${escHtml(side.unit.shortName.toUpperCase())}</span><span class="tray-title-weapon"> · ${escHtml(evalW.weapon.name.toUpperCase())}</span><span class="tray-title-ratio math-only"><span class="tray-ratio-sep"> · </span><span class="tray-ratio-side">${currentSideKey} · </span>${escHtml(ratioTxt)}</span>`;
     titleEl.title = `${side.unit.shortName} · ${evalW.weapon.name}${sampleNote}`;
     if (btnReroll) {
       btnReroll.textContent = "🎲 ROLL";
@@ -539,7 +539,7 @@ export function createDiceTray(els) {
           : dmgVal;
         savesEl.textContent = evalW.effSv > 6 ? "NONE" : `${saved} sv`;
         dmgEl.textContent = `${dmgVal}${rawDiceTotal > visibleCount ? ` (~${scaled})` : ""}`;
-        phaseEl.textContent = `${failed} UNSAVED`;
+        phaseEl.textContent = `${visibleCount}D6 · ${failed} UNSAVED`;
         phaseWatermark = "";
         draw();
         animId = null;

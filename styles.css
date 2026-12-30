@@ -365,11 +365,28 @@ body.math-mode .app-tagline {
   border-color: var(--brass-dim);
 }
 
+/* Mobile-only clash status slot (desktop uses #pick-prompt below #arena-frame) */
+.clash-banner-slot {
+  display: none;
+}
+
+body[data-loading="true"] .portrait-slot:empty {
+  background: linear-gradient(110deg, var(--napkin) 35%, #f0e6cc 50%, var(--napkin) 65%);
+  background-size: 200% 100%;
+  animation: napkinShimmer 1.1s linear infinite;
+}
+
+@keyframes napkinShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 /* ==================== SLIM 5-FLOOR DUNGEON STEPPER ==================== */
 .dungeon-track {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
+  min-height: 28px;
 }
 
 .dungeon-node {
@@ -2572,6 +2589,7 @@ body[data-phase="clashing"] .hp-fill {
   /* Slim icon+roman stepper */
   .dungeon-track {
     gap: 4px;
+    min-height: 27px;
   }
 
   .dungeon-node {
@@ -2601,12 +2619,17 @@ body[data-phase="clashing"] .hp-fill {
     padding: 6px 6px 7px;
   }
 
+  .arena-frame.boss-stage {
+    border-width: 2px;
+    border-top-width: 3px;
+  }
+
   .encounter-banner {
     gap: 5px;
-    margin-bottom: 11px;
+    margin-bottom: 6px;
   }
   .encounter-banner.is-marquee {
-    margin: -6px -6px 11px;
+    margin: -6px -6px 6px;
     padding: 4px 8px;
   }
 
@@ -2660,12 +2683,13 @@ body[data-phase="clashing"] .hp-fill {
     border-width: 2px;
   }
 
-  .fighter-card.selected {
-    transform: translateY(-1px) scale(1.01);
+  .fighter-card.is-champ,
+  .fighter-card.is-boss {
+    border-width: 2px;
   }
 
-  body[data-phase="pick"] .fighter-card {
-    padding: 7px 6px 8px;
+  .fighter-card.selected {
+    transform: translateY(-1px) scale(1.01);
   }
 
   .count-crest {
@@ -2704,7 +2728,7 @@ body[data-phase="clashing"] .hp-fill {
     left: 2px;
   }
 
-  /* Zero speech-bubble overlap: generous Pick doodles, >=106px Reveal doodles */
+  /* Steady phase-independent doodle framing across pick, clashing, reveal, and floors */
   .portrait-wrap {
     display: flex;
     flex-direction: column;
@@ -2726,44 +2750,35 @@ body[data-phase="clashing"] .hp-fill {
 
   .portrait-slot {
     width: 100%;
-    aspect-ratio: 1 / 1;
+    height: 136px;
+    aspect-ratio: auto;
     margin: 0 auto;
     display: flex;
     align-items: center;
     justify-content: center;
-  }
-
-  body[data-phase="pick"] .portrait-slot {
-    aspect-ratio: 4 / 5;
+    background: var(--napkin);
+    overflow: hidden;
   }
 
   .portrait-svg,
   .doodle-svg {
     width: 100%;
     height: 100%;
-  }
-
-  body[data-phase="pick"] .portrait-svg,
-  body[data-phase="pick"] .doodle-svg {
-    height: auto;
     max-height: 100%;
-  }
-
-  body:not([data-phase="pick"]) .portrait-slot,
-  body:not([data-phase="pick"]) .portrait-svg,
-  body:not([data-phase="pick"]) .doodle-svg {
-    max-height: 120px;
   }
 
   .card-cta {
     font-size: 0.625rem;
     padding: 2px 9px;
     margin-top: 4px;
+    line-height: 1.2;
   }
 
-  body[data-phase="pick"] .card-cta {
-    padding: 4px 11px;
-    margin-top: 6px;
+  .fighter-card:not(.selectable) .card-cta {
+    display: inline-flex;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
   }
 
   .cta-key {
@@ -2775,7 +2790,13 @@ body[data-phase="clashing"] .hp-fill {
   }
 
   .fighter-name {
-    font-size: 0.78rem;
+    font-size: 0.74rem;
+    line-height: 1.12;
+    min-height: 2.24em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-wrap: break-word;
   }
 
   .meme-caption {
@@ -2804,6 +2825,7 @@ body[data-phase="clashing"] .hp-fill {
     font-size: 0.625rem;
     text-align: center;
     padding-right: 0;
+    min-height: 1.15em;
   }
 
   .vs-emblem-wrap {
@@ -2824,17 +2846,53 @@ body[data-phase="clashing"] .hp-fill {
     line-height: 1.1;
   }
 
-  /* Dock mobile verdict stamp below the cards so names, captions, and HP stay readable */
+  /* Mobile in-place clash status slot matches #stamp-overlay height so Dice Tray never jumps */
+  .clash-banner-slot {
+    display: none;
+  }
+
+  body[data-phase="clashing"] .clash-banner-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    min-height: 44px;
+    margin: 5px auto 0;
+    padding: 4px 12px;
+    border-radius: 3px;
+    border: 1.5px solid var(--auspex-dark);
+    background: linear-gradient(180deg, #1b2420 0%, #131916 100%);
+    color: var(--auspex);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+  }
+
+  body.math-mode[data-phase="clashing"] .clash-banner-slot {
+    border-color: var(--crt-green);
+    background: #06140b;
+    color: var(--crt-bright);
+  }
+
+  body[data-phase="clashing"] #pick-prompt {
+    display: none !important;
+  }
+
+  /* Dock mobile verdict stamp below the cards with fixed height matching .clash-banner-slot */
   .stamp-overlay {
     position: static;
-    margin: 6px auto 1px;
+    height: 44px;
+    min-height: 44px;
+    margin: 5px auto 0;
     padding: 0;
     align-items: center;
+    justify-content: center;
   }
 
   .rubber-stamp {
     padding: 3px 12px;
-    border-width: 3px;
+    border-width: 2.5px;
     border-radius: 7px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
   }
@@ -2850,12 +2908,14 @@ body[data-phase="clashing"] .hp-fill {
   .rubber-stamp.tier-disastrous { --stamp-rot: -2.5deg; }
 
   .stamp-main {
-    font-size: 1.08rem;
+    font-size: 1.02rem;
     letter-spacing: 0.06em;
+    line-height: 1;
   }
 
   .stamp-sub {
-    font-size: 0.625rem;
+    font-size: 0.6rem;
+    line-height: 1.05;
     margin-top: 1px;
   }
 
@@ -3288,31 +3348,38 @@ body[data-phase="clashing"] .hp-fill {
     padding: 2px 7px;
     font-size: 0.625rem;
   }
-  .encounter-banner {
-    margin-bottom: 16px;
+  .encounter-banner.is-marquee {
+    margin: -6px -6px 5px;
   }
-  body[data-phase="pick"] .portrait-slot,
-  body[data-phase="pick"] .portrait-svg,
-  body[data-phase="pick"] .doodle-svg {
-    max-height: 164px;
+  .portrait-slot {
+    height: 96px;
   }
-  body:not([data-phase="pick"]) .portrait-slot,
-  body:not([data-phase="pick"]) .portrait-svg,
-  body:not([data-phase="pick"]) .doodle-svg {
-    max-height: 102px;
+  .app-shell:has(.special-strip:not(.hidden)) .portrait-slot {
+    height: 92px;
   }
-  body:not([data-phase="pick"]) .app-shell:has(.special-strip:not(.hidden)) .portrait-slot,
-  body:not([data-phase="pick"]) .app-shell:has(.special-strip:not(.hidden)) .portrait-svg,
-  body:not([data-phase="pick"]) .app-shell:has(.special-strip:not(.hidden)) .doodle-svg {
-    max-height: 94px;
+  .card-cta {
+    padding: 1.5px 9px;
+    margin-top: 3px;
   }
+  body[data-phase="clashing"] .clash-banner-slot,
   .stamp-overlay {
-    margin: 4px auto 0;
+    height: 38px;
+    min-height: 38px;
+    margin: 3px auto 0;
+  }
+  .rubber-stamp {
+    padding: 2px 10px;
+  }
+  .stamp-main {
+    font-size: 0.94rem;
   }
   .dice-tray-panel {
     margin-top: 3px;
     padding: 3px 5px;
     gap: 2px;
+  }
+  .tray-btn {
+    min-height: 28px;
   }
   .deck-panel {
     padding: 5px 8px 5px;
@@ -3327,7 +3394,7 @@ body[data-phase="clashing"] .hp-fill {
   }
   .details-pill,
   .next-cta {
-    min-height: 40px;
+    min-height: 38px;
   }
   body:not(.math-mode) .site-footer {
     font-size: 0.5rem;
@@ -3335,20 +3402,11 @@ body[data-phase="clashing"] .hp-fill {
   }
 }
 
-/* Taller mobile viewports (e.g., 375x812) — fill Pick canvas cleanly */
-@media (max-width: 720px) and (min-height: 741px) {
-  body[data-phase="pick"] .game-view {
-    flex: 1;
-    justify-content: center;
-    gap: 10px;
-  }
-  body[data-phase="pick"] .portrait-slot {
-    aspect-ratio: 3 / 4;
-  }
-}
+/* Taller mobile viewports keep top chrome and cards anchored; Pick leaves clean space below for Reveal/Dice Tray */
 
 @media (max-width: 520px) {
   body.math-mode .tray-title-unit,
+  body.math-mode .tray-title-weapon,
   body.math-mode .tray-ratio-sep {
     display: none;
   }
@@ -3981,6 +4039,9 @@ body.math-mode .battlemap-phase.is-phase-melee {
 
   /* Keep mobile Arcade cards crisp and zero-scroll (always preserve WAVE/COLUMN badge) */
   body:not(.math-mode) .kw-badge:nth-child(n+3):not(.kw-wave) {
+    display: none;
+  }
+  body:not(.math-mode) .unit-badges:has(.kw-wave) .kw-badge:nth-child(2):not(.kw-wave) {
     display: none;
   }
 }
@@ -4834,24 +4895,21 @@ body.math-mode .pick-prompt.is-railgun {
     letter-spacing: 0.02em;
   }
   .card-impact-strip {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4;
     font-size: 0.53rem;
     padding: 1.5px 3px;
     letter-spacing: 0.01em;
   }
-  #arena-frame[data-engagement="shootout"] .vs-grid {
-    gap: 9px;
-  }
-  #arena-frame[data-engagement="melee"] .vs-grid {
-    gap: 3px;
+  body.math-mode .card-impact-strip {
+    bottom: 17px;
   }
   .vs-mode-chip {
     font-size: 0.5rem;
     padding: 0.5px 3.5px;
-  }
-  body:not([data-phase="pick"]) #arena-frame:has(.card-impact-strip:not(.hidden)) .portrait-slot,
-  body:not([data-phase="pick"]) #arena-frame:has(.card-impact-strip:not(.hidden)) .portrait-svg,
-  body:not([data-phase="pick"]) #arena-frame:has(.card-impact-strip:not(.hidden)) .doodle-svg {
-    max-height: 108px;
   }
 }
 
@@ -5207,10 +5265,11 @@ body.math-mode .kw-badge.kw-wave {
 /* Compact mobile polish for 375x667 zero-scroll */
 @media (max-width: 720px) {
   .matchup-hook {
-    margin: -1px 2px 9px;
+    margin: 0 2px 6px;
     padding: 1px 4px;
     font-size: 0.72rem;
     line-height: 1.24;
+    min-height: 2.56em;
   }
   .matchup-hook .hk-grudge {
     font-size: 0.54rem;
@@ -5917,5 +5976,167 @@ body.roster-modal-open {
   height: auto;
   aspect-ratio: 1 / 1;
 }
+
+/* ==================== ABOUT & DISCLAIMER MODAL ==================== */
+.footer-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--brass);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.footer-btn:hover,
+.footer-btn:focus-visible {
+  color: var(--brass-bright);
+}
+
+body.math-mode .footer-btn {
+  color: var(--crt-bright);
+}
+
+body.about-modal-open {
+  overflow: hidden;
+}
+
+.about-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(6, 7, 10, 0.84);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.about-modal {
+  width: min(560px, 100%);
+  max-height: min(90vh, 720px);
+  overflow-y: auto;
+  background: var(--iron-deep);
+  border: 2px solid var(--brass-dim);
+  border-top: 4px solid var(--brass);
+  border-radius: 12px;
+  padding: 14px 16px 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--parchment);
+}
+
+.about-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1.5px solid var(--iron-line);
+}
+
+.about-title {
+  margin: 0;
+  font-size: 1.24rem;
+  line-height: 1.05;
+  color: var(--brass-bright);
+  letter-spacing: 0.05em;
+}
+
+.about-sub {
+  margin-top: 2px;
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.about-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.about-section {
+  background: #12151b;
+  border: 1.5px solid var(--iron-line);
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.about-section h3 {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--brass);
+}
+
+.about-section p {
+  margin: 0;
+  font-size: 0.77rem;
+  line-height: 1.42;
+  color: var(--parchment);
+  opacity: 0.92;
+}
+
+.about-legal {
+  border-color: rgba(212, 168, 67, 0.42);
+  background: rgba(212, 168, 67, 0.06);
+}
+
+body.math-mode .about-modal {
+  background: #061009;
+  border-color: var(--crt-green);
+  border-top-color: var(--crt-bright);
+  color: var(--crt-ink);
+}
+
+body.math-mode .about-head {
+  border-bottom-color: var(--crt-green-dim);
+}
+
+body.math-mode .about-title,
+body.math-mode .about-section h3 {
+  color: var(--crt-bright);
+}
+
+body.math-mode .about-sub {
+  color: var(--crt-muted);
+}
+
+body.math-mode .about-section {
+  background: #091a0f;
+  border-color: var(--crt-green-dim);
+}
+
+body.math-mode .about-section p {
+  color: var(--crt-ink);
+}
+
+body.math-mode .about-legal {
+  background: rgba(88, 196, 114, 0.08);
+  border-color: var(--crt-green);
+}
+
+@media (max-width: 720px) {
+  .about-modal-backdrop {
+    padding: 8px;
+    align-items: flex-end;
+  }
+  .about-modal {
+    max-height: 88vh;
+    padding: 12px 13px 14px;
+  }
+  .about-section p {
+    font-size: 0.74rem;
+  }
+}
+
 
 

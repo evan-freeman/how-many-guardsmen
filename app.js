@@ -400,7 +400,7 @@ function renderRoster(initialUnitId = null) {
       <div id="roster-empty" class="roster-empty hidden font-mono-num">No units match that filter. Try clearing search or tier.</div>
 
       <footer class="site-footer roster-footer">
-        Unofficial fan parody &amp; MathHammer toy &middot; Approximate 10th-ed profiles &middot; Not affiliated with Games Workshop
+        Unofficial fan parody &middot; Not affiliated with Games Workshop &middot; <button type="button" class="footer-link footer-btn" data-open-about="1">About &amp; Disclaimer</button>
       </footer>
     </section>
 
@@ -692,6 +692,10 @@ function renderRoster(initialUnitId = null) {
   });
 
   document.addEventListener("keydown", (e) => {
+    if (isAboutModalOpen()) {
+      if (e.key === "Escape") closeAboutModal();
+      return;
+    }
     if (!rState.selectedId) return;
     if (e.key === "Escape") {
       closeModal();
@@ -715,6 +719,89 @@ function renderRoster(initialUnitId = null) {
   }
 }
 
+let aboutLastFocus = null;
+let aboutDelegatedBound = false;
+
+function isAboutModalOpen() {
+  const el = $("about-modal-backdrop");
+  return Boolean(el && !el.classList.contains("hidden"));
+}
+
+function closeAboutModal() {
+  const el = $("about-modal-backdrop");
+  if (!el) return;
+  el.classList.add("hidden");
+  el.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("about-modal-open");
+  if (aboutLastFocus && typeof aboutLastFocus.focus === "function") {
+    aboutLastFocus.focus();
+  }
+  aboutLastFocus = null;
+}
+
+function openAboutModal(triggerEl = null) {
+  aboutLastFocus = triggerEl || document.activeElement;
+  let backdrop = $("about-modal-backdrop");
+  if (!backdrop) {
+    backdrop = document.createElement("div");
+    backdrop.id = "about-modal-backdrop";
+    backdrop.className = "about-modal-backdrop hidden";
+    backdrop.setAttribute("aria-hidden", "true");
+    backdrop.innerHTML = `
+      <div id="about-modal" class="about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title">
+        <div class="about-head">
+          <div>
+            <h2 id="about-title" class="about-title font-display">ABOUT DAKKLE</h2>
+            <div class="about-sub font-display">DAILY DICE DUELS</div>
+          </div>
+          <button type="button" id="about-close" class="icon-btn font-display" aria-label="Close About and Disclaimer">CLOSE ✕</button>
+        </div>
+        <div class="about-body">
+          <div class="about-section">
+            <h3 class="font-display">WHAT IS DAKKLE?</h3>
+            <p>A free, non-commercial, unofficial satirical fan toy for quick daily head-to-head tabletop matchups—inspired by the tabletop wargaming community&rsquo;s long-standing <strong>MathHammer</strong> probability tradition.</p>
+          </div>
+          <div class="about-section">
+            <h3 class="font-display">HOW BATTLES WORK</h3>
+            <p>An original Monte Carlo &ldquo;Cage Match&rdquo; simulator (1,500 trials per duel) using simplified, approximate 10th-edition-inspired unit profiles: Hit &rarr; Wound (Strength vs. Toughness) &rarr; Armor/Invuln Save &rarr; Damage &rarr; Feel No Pain, fighting to 0 Wounds (40-round stalemate cap). Stratagems, terrain cover, leader attachments, and mission objectives are intentionally omitted for snappy duels; retail plastic cost receipts use rounded US box estimates.</p>
+          </div>
+          <div class="about-section">
+            <h3 class="font-display">ORIGINAL ART &amp; ENGINE</h3>
+            <p>All 72 unit doodles, sound effects, and simulation logic are original&mdash;zero AI-generated art, zero scraped images, and zero copied rulebook prose.</p>
+          </div>
+          <div class="about-section about-legal">
+            <h3 class="font-display">LEGAL &amp; TRADEMARKS</h3>
+            <p>Dakkle is an independent fan parody and is <strong>not</strong> affiliated with, sponsored, or endorsed by Games Workshop Ltd. or any third-party calculator site. All referenced tabletop unit names, faction names, and trademarks (including Warhammer 40,000) remain the property of their respective owners.</p>
+          </div>
+        </div>
+      </div>`;
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop || e.target.closest("#about-close")) {
+        if (sound?.playClick) sound.playClick();
+        closeAboutModal();
+      }
+    });
+    document.body.appendChild(backdrop);
+  }
+  backdrop.classList.remove("hidden");
+  backdrop.setAttribute("aria-hidden", "false");
+  document.body.classList.add("about-modal-open");
+  const closeBtn = $("about-close");
+  if (closeBtn) closeBtn.focus();
+}
+
+function bindAboutModalDelegation() {
+  if (aboutDelegatedBound) return;
+  aboutDelegatedBound = true;
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-open-about]");
+    if (!trigger) return;
+    e.preventDefault();
+    if (sound?.playClick) sound.playClick();
+    openAboutModal(trigger);
+  });
+}
+
 function bumpScorePlate() {
   const plate = $("score-plate");
   if (!plate) return;
@@ -725,6 +812,7 @@ function bumpScorePlate() {
 
 function setLoading(isLoading, msg = "⚙ COGITATING MATCHUP...") {
   state.loading = isLoading;
+  document.body.dataset.loading = isLoading ? "true" : "false";
   const prompt = $("pick-prompt");
   const textEl = $("pick-prompt-text");
   const keysEl = $("pick-prompt-keys");
@@ -774,6 +862,7 @@ function serializeCompactPick(floorIdx, m, res) {
 // INITIALIZATION (LAZY LIVE + WEB WORKER)
 // =========================================================================
 function init() {
+  bindAboutModalDelegation();
   const params = new URLSearchParams(window.location.search);
   if (params.get("roster") === "1" || params.get("gallery") === "1") {
     renderRoster(params.get("unit") || null);
@@ -843,6 +932,7 @@ async function loadDailyDate(dateStr, isArchive = false) {
   state.floorIdx = resumeFloor;
   setLoading(true, isArchive ? `⚙ LOADING ARCHIVE ${dateStr}...` : "⚙ COGITATING FLOOR I...");
   renderChrome();
+  renderDungeonTrack();
 
   try {
     if (completedSaved) {
@@ -929,6 +1019,7 @@ async function loadIncomingChallenge(decoded) {
   state.phase = "pick";
   setLoading(true, "⚙ LOADING FRIEND CHALLENGE...");
   renderChrome();
+  renderDungeonTrack();
 
   try {
     const uA = UNITS.find((u) => u.id === decoded.unitAId);
@@ -991,6 +1082,7 @@ async function enterEndlessMode(forceNew = false) {
   if (!state.endlessMatch || forceNew) {
     setLoading(true, "⚙ ROLLING ENDLESS DUEL...");
     renderChrome();
+    renderDungeonTrack();
     const match = await simClient.getNextEndless(state.endlessPrevKey);
     if (mySeq !== loadSeq) return;
     state.endlessMatch = match;
@@ -1142,6 +1234,10 @@ function bindEvents() {
 
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
+    if (isAboutModalOpen()) {
+      if (e.key === "Escape") closeAboutModal();
+      return;
+    }
     if (e.key === "Escape" && state.nerdOpen) {
       closeNerdDrawer();
       return;
@@ -2836,6 +2932,10 @@ async function advanceFloor() {
     state.pickedSide = null;
     state.lastResult = null;
     if (!state.dailyStages[nextIdx]) {
+      $("reveal-deck").classList.add("hidden");
+      $("stamp-overlay").classList.add("hidden");
+      renderChrome();
+      renderDungeonTrack();
       setLoading(true, `⚙ LOADING FLOOR ${nextIdx + 1}...`);
       try {
         const res = await simClient.getDailyStage(state.activeDateStr, nextIdx);

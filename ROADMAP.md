@@ -142,22 +142,25 @@ flowchart LR
   - **Press Your Luck ("Hold the Line"):** Casualties carry over between fights; after each win, choose **Cash Out** or **Push** into the next tier (a wipe loses the pot).
   - **Call the Wall ("Where Do They Stop?"):** Preview an escalating 5-rung boss ladder upfront, predict which rung finally stops the squad, then watch the gauntlet resolve.
   - **Wave-by-Wave Pick / Survival:** Guess win/loss on each rung (or pick a tactical buff/reinforcement between waves) to see how far the squad survives.
-- **Roster Expansion (`72 → 100+`):** Add more affordable `60–160 pt` solo Characters and Light Walkers (e.g., Commissar, Chaplain, Callidus, Sentinel, Helbrute, Killa Kan, Wraithlord, Deff Dread) to enrich Stage 1 `1v1` / `1vFew` / `1vMany` variety.
+- **Tighter Daily Gauntlet & Pacing:** Optimize number of daily rounds (e.g., 3 vs 5 floors), tighten difficulty/epicness escalation curve (closer win-rate margins on later floors, bigger visual/audio escalation toward the Boss), and simplify Daily scoring (revisit `5,000` pts → `X / 5`, `15` pts, or `100 VP`).
+- **Larger Roster (`72 → 100+`) & Duplicate Matchup Protection:** Add more affordable `60–160 pt` solo Characters and Light Walkers (e.g., Commissar, Chaplain, Callidus, Sentinel, Helbrute, Killa Kan, Wraithlord, Deff Dread) to enrich Stage 1 `1v1` / `1vFew` / `1vMany` variety, plus cross-day / cross-session duplicate-pair & recent-unit cooldown protection so consecutive daily runs stay fresh without repeats.
+- **Shared Daily Determinism Guarantees:** Today's daily seed (`tiow-dungeon-v4::YYYY-MM-DD`) and Monte Carlo `simulateDuel` RNG are already deterministic per date (everyone on the same calendar date gets identical matchups, win %, and outcomes). Backlog items to harden further: decide local-midnight vs. global UTC rollover for cross-timezone friend comparisons, and pin/version daily decks (or serve daily seeds via Firestore) so future roster expansions never alter past/current day runs.
 - **Audio Stingers (`DIY Original-Melody A Cappella`):** Best safe path is a user-recorded DIY a cappella Broadway stinger using an **original 4-note showtune cadence** (or pre-1929 public-domain cadence) so the creator owns both master and composition — avoid ripped GW audio or copying an existing melody.
 - **Hook Visual Staging Revisit:** Shipped with Stage 1 (borderless Color-Split Poster Headline); revisit **Stage 3 (Medium-Shifting Strip)** (gold poster ribbon for DUEL · gunmetal stencil for RAID · tilted cream notebook slip for HORDE · steel plate for tanks) after live playtesting.
 - **Tagline Ideation:** Updated from "Roll for Wounds" to **"Daily Dice Duels"** to pair with **Dakkle**; revisit if we want seasonal/event taglines later.
 
 ---
 
-## Optional Future Tier — Live Backend Features *(Deferred)*
+## Optional Future Tier — Sticky Community & Account Features *(Deferred)*
 
-To preserve zero-cost, zero-maintenance static hosting on GitHub Pages, cross-user features are intentionally **out of scope** for Milestones 1–6:
+Now hosted on **Google Cloud Run** (`https://dakkle.cloud.run`), optional backend features can plug in via Firebase Auth / Firestore without disturbing the core fast duel loop:
 
-- Live **"% of players who picked A vs B"** polls
-- **Global Daily Leaderboards**
+- Optional **Google Sign-In** (Firebase Auth) for cross-device streaks & career stats
+- **Daily & All-Time Leaderboards** and richer streak milestones/badges
+- Live **"% of players who picked A vs B"** community split after reveal
 - **Community Matchup Voting / Submissions**
 
-If we ever choose to add a lightweight backend later, a thin `telemetry.js` adapter can plug into reveal and scorecard events without disturbing the static core.
+If we choose to add these later, a thin `telemetry.js` adapter can plug into reveal and scorecard events without disturbing the local-first core.
 
 ---
 

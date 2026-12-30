@@ -1066,8 +1066,19 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const lastW = winnerTimeline[winnerTimeline.length - 1];
   const avgWinnerHpPct = winner === "A" ? lastW.pctA : lastW.pctB;
 
-  const primaryA = engagement === "melee" ? aMelee : (aRanged[0] || aMelee);
-  const primaryB = engagement === "melee" ? bMelee : (bRanged[0] || bMelee);
+  const pickPrimaryEval = (rangedList, meleeEval) => {
+    const bestRanged = (rangedList || []).reduce(
+      (best, cur) => (!best || (cur.evEffDmgPerModel || 0) > (best.evEffDmgPerModel || 0) ? cur : best),
+      null
+    );
+    if (engagement === "melee") return meleeEval || bestRanged;
+    if (engagement === "shootout") return bestRanged || meleeEval;
+    if (!bestRanged) return meleeEval;
+    if (!meleeEval) return bestRanged;
+    return (meleeEval.evEffDmgPerModel || 0) > (bestRanged.evEffDmgPerModel || 0) ? meleeEval : bestRanged;
+  };
+  const primaryA = pickPrimaryEval(aRanged, aMelee);
+  const primaryB = pickPrimaryEval(bRanged, bMelee);
 
   const avgTel = (tel) => {
     const out = {};
