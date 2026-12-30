@@ -1,7 +1,7 @@
 # Dakkle — Daily Dice Duels
 
-**Live app:** https://doodlehammer-g4xqwxa5qq-ue.a.run.app/  
-**Unit Roster:** https://doodlehammer-g4xqwxa5qq-ue.a.run.app/?roster=1
+**Live app:** https://dakkle.cloud.run/  
+**Unit Roster:** https://dakkle.cloud.run/?roster=1
 
 A fast, punchy, zero-AI-art grimdark tabletop MathHammer **Cage Match** duel game — zero build step, zero database, served via a tiny allowlisted static Node.js server (`server.js`) on Google Cloud Run.
 
