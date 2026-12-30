@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>There Is Only War — 40k MathHammer Dungeon</title>
   <meta name="description" content="There Is Only War — a grimdark Warhammer 40,000 Head-to-Head MathHammer Duel game. Click your champion in one snap across 5 escalating point-matched MathHammer floors—ending with a Warlord Titan boss—with bespoke napkin doodles, live felt dice tray, and real-world plastic cost receipts." />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='10' fill='%231A1C20'/><path d='M32 8L40 28L58 32L40 36L32 56L24 36L6 32L24 28Z' fill='%23D4A843' stroke='%23C8322B' stroke-width='3'/></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><polygon points='12,4 52,4 60,12 60,52 52,60 12,60 4,52 4,12' fill='%23171614' stroke='%23D4A843' stroke-width='4'/><rect x='17' y='17' width='30' height='30' rx='5' fill='%23991F19' stroke='%23F0C965' stroke-width='3'/><circle cx='25' cy='25' r='3' fill='%23F3E8CE'/><circle cx='39' cy='25' r='3' fill='%23F3E8CE'/><circle cx='32' cy='32' r='3' fill='%23F3E8CE'/><circle cx='25' cy='39' r='3' fill='%23F3E8CE'/><circle cx='39' cy='39' r='3' fill='%23F3E8CE'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -17,7 +17,19 @@
     <!-- Unified Compact Top Bar -->
     <header class="topbar">
       <div class="topbar-left">
-        <h1 class="app-title font-display">THERE IS ONLY WAR</h1>
+        <div class="brand-lockup">
+          <svg class="brand-crest" viewBox="0 0 88 44" width="34" height="18" aria-hidden="true">
+            <path d="M36 22 L18 14 L4 7 L14 20 L8 22 L20 26 L12 31 L28 28 L38 25 Z" fill="currentColor" opacity="0.92"/>
+            <path d="M52 22 L70 14 L84 7 L74 20 L80 22 L68 26 L76 31 L60 28 L50 25 Z" fill="currentColor" opacity="0.92"/>
+            <rect x="36" y="13" width="16" height="16" rx="2.5" fill="#14161b" stroke="currentColor" stroke-width="2.4"/>
+            <circle cx="40.5" cy="17.5" r="1.5" fill="currentColor"/>
+            <circle cx="47.5" cy="17.5" r="1.5" fill="currentColor"/>
+            <circle cx="44" cy="21" r="1.5" fill="currentColor"/>
+            <circle cx="40.5" cy="24.5" r="1.5" fill="currentColor"/>
+            <circle cx="47.5" cy="24.5" r="1.5" fill="currentColor"/>
+          </svg>
+          <h1 class="app-title font-display">THERE IS ONLY WAR</h1>
+        </div>
         <div class="mode-switch" role="tablist" aria-label="Game mode">
           <button id="btn-mode-daily" class="mode-pill active" type="button" role="tab" aria-selected="true">DAILY</button>
           <button id="btn-mode-endless" class="mode-pill" type="button" role="tab" aria-selected="false">ENDLESS</button>
@@ -36,7 +48,7 @@
           <span id="mute-icon" class="mute-icon-wrap" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></span>
         </button>
         <button id="btn-math-mode" class="icon-btn math-toggle-btn font-display" type="button" aria-pressed="false" aria-label="Toggle Math Mode (M)" title="Toggle Math Mode (M)">
-          <span aria-hidden="true">📊</span>
+          <span class="math-led" aria-hidden="true"></span>
           <span>MATH</span>
         </button>
       </div>
@@ -75,6 +87,7 @@
         <div id="encounter-banner" class="encounter-banner">
           <div class="encounter-main">
             <span id="encounter-pill" class="encounter-pill font-display">⚔️ FULL BATTLE</span>
+            <span id="twist-pill" class="encounter-pill is-twist hidden font-display"></span>
             <span id="encounter-desc" class="encounter-desc">Shoot T1 &rarr; Brawl T2+</span>
           </div>
         </div>
@@ -94,6 +107,7 @@
                 </div>
                 <div class="fighter-meta">
                   <h2 id="name-a" class="fighter-name font-display">CONTENDER A</h2>
+                  <div id="badges-a" class="unit-badges" aria-label="Side A unit keywords"></div>
                   <p id="caption-a" class="meme-caption"></p>
                   <div class="hp-wrap">
                     <div class="hp-track">
@@ -126,6 +140,7 @@
                 </div>
                 <div class="fighter-meta">
                   <h2 id="name-b" class="fighter-name font-display">CONTENDER B</h2>
+                  <div id="badges-b" class="unit-badges" aria-label="Side B unit keywords"></div>
                   <p id="caption-b" class="meme-caption"></p>
                   <div class="hp-wrap">
                     <div class="hp-track">

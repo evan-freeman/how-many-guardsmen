@@ -977,6 +977,102 @@ function applyForceCountUI(sideKey, count, subLabel) {
   }
 }
 
+const PRIMARCH_IDS = new Set(["guilliman", "lion", "mortarion", "angron", "fulgrim", "magnus"]);
+const VEHICLE_IDS = new Set([
+  "leman_russ", "redemptor", "hekaton", "land_raider", "crisis",
+  "baneblade", "castellan", "stompa", "wraithknight", "canis_rex",
+  "monolith", "morvenn_vahl", "silent_king",
+]);
+const MONSTER_IDS = new Set([
+  "guo", "nightbringer", "bloodthirster", "carnifex", "avatar", "swarmlord", "cawl",
+]);
+const MOUNTED_IDS = new Set(["thunderwolf", "squighog"]);
+
+function getUnitTypeKeyword(u) {
+  if (!u) return { label: "INFANTRY", shortLabel: "INFANTRY", cls: "kw-infantry", title: "Infantry — foot soldiers" };
+  if (u.tier === "titan") return { label: "TITAN", shortLabel: "TITAN", cls: "kw-titan", title: "Titanic colossal war engine" };
+  if (PRIMARCH_IDS.has(u.id)) return { label: "PRIMARCH", shortLabel: "PRIMARCH", cls: "kw-primarch", title: "Primarch — demigod commander" };
+  if (VEHICLE_IDS.has(u.id)) return { label: "VEHICLE", shortLabel: "VEHICLE", cls: "kw-vehicle", title: "Vehicle — armored war machine (vulnerable to Anti-Big)" };
+  if (MONSTER_IDS.has(u.id)) return { label: "MONSTER", shortLabel: "MONSTER", cls: "kw-monster", title: "Monster — towering beast/daemon (vulnerable to Anti-Big)" };
+  if (MOUNTED_IDS.has(u.id)) return { label: "MOUNTED", shortLabel: "MOUNTED", cls: "kw-mounted", title: "Mounted — fast cavalry shock unit" };
+  if (u.tier === "hero") return { label: "HERO", shortLabel: "HERO", cls: "kw-hero", title: "Character — elite hero" };
+  return { label: "INFANTRY", shortLabel: "INFANTRY", cls: "kw-infantry", title: "Infantry — foot soldiers" };
+}
+
+function buildUnitBadges(u, engagement = "clash", twist = null, mathMode = false) {
+  if (!u) return [];
+  const badges = [getUnitTypeKeyword(u)];
+  const activeWeapons =
+    engagement === "shootout"
+      ? (u.ranged || [])
+      : engagement === "melee"
+        ? (u.melee || [])
+        : [...(u.ranged || []), ...(u.melee || [])];
+
+  const has = {
+    devWounds: false,
+    lethal: false,
+    sustained: false,
+    antiBig: false,
+    torrent: false,
+    blast: false,
+    twinLinked: false,
+    rf: false,
+  };
+  for (const w of activeWeapons) {
+    if (w.antiBig) has.antiBig = true;
+    if (w.torrent) has.torrent = true;
+    if (w.blast && engagement !== "melee") has.blast = true;
+    if (w.rf && engagement !== "melee") has.rf = true;
+    for (const kw of w.innate || []) {
+      if (kw in has) has[kw] = true;
+    }
+  }
+
+  const invulnOff = Boolean(
+    u.invuln && ((u.invulnRangedOnly && engagement === "melee") || twist?.mods?.noInvuln)
+  );
+  if (invulnOff) {
+    const why =
+      u.invulnRangedOnly && engagement === "melee"
+        ? "Ranged-only Ion Shield is disabled in Melee Pit!"
+        : "Invulnerable save disabled by Warp Twist!";
+    badges.push({ shortLabel: `⚡ ${u.invuln}++ OFF`, label: `${u.invuln}++ SHIELD OFF`, cls: "kw-disabled", title: why });
+  }
+  if (engagement === "clash" && !(u.ranged?.length)) {
+    badges.push({ shortLabel: "🪓 NO GUNS", label: "🪓 MELEE ONLY", cls: "kw-meleeonly", title: "No ranged weapons — must survive Turn 1 fire before reaching melee!" });
+  }
+  if (has.devWounds) badges.push({ shortLabel: "⚡ DEV", label: "⚡ DEV WOUNDS", cls: "kw-dev", title: "Devastating Wounds: Critical wounds of 6 bypass all saves" });
+  if (has.lethal) badges.push({ shortLabel: "☠ LETHAL", label: "☠ LETHAL HITS", cls: "kw-lethal", title: "Lethal Hits: Critical hits of 6 auto-wound" });
+  if (has.sustained) badges.push({ shortLabel: "✦ SUST", label: "✦ SUSTAINED", cls: "kw-sust", title: "Sustained Hits: Critical hits of 6 score bonus hits" });
+  if (has.antiBig) badges.push({ shortLabel: "🎯 ANTI-BIG", label: "🎯 ANTI-BIG", cls: "kw-anti", title: "Anti-Monster/Vehicle: Wounds big targets easily" });
+  if (has.torrent) badges.push({ shortLabel: "🔥 TORRENT", label: "🔥 TORRENT", cls: "kw-torrent", title: "Torrent: Automatically hits without rolling" });
+  if (has.blast) badges.push({ shortLabel: "💥 BLAST", label: "💥 BLAST", cls: "kw-blast", title: "Blast: Extra shots against large squads" });
+  if (has.twinLinked) badges.push({ shortLabel: "⚔ TWIN", label: "⚔ TWIN-LINKED", cls: "kw-twin", title: "Twin-Linked: Re-rolls failed wound rolls" });
+  if (u.fnp) badges.push({ shortLabel: `✚ ${u.fnp}+++`, label: `✚ ${u.fnp}+++ FNP`, cls: "kw-fnp", title: `Feel No Pain ${u.fnp}+: Ignores unsaved wounds on ${u.fnp}+` });
+  if (u.dmgMod === "halve") badges.push({ shortLabel: "🛡 ½ DMG", label: "🛡 HALVE DMG", cls: "kw-dmgmod", title: "Halves incoming damage" });
+  else if (u.dmgMod === "minus1") badges.push({ shortLabel: "🛡 -1 DMG", label: "🛡 -1 DMG", cls: "kw-dmgmod", title: "Reduces incoming damage by 1" });
+  if (u.invuln && !invulnOff) {
+    badges.push({
+      shortLabel: `🛡 ${u.invuln}++`,
+      label: `🛡 ${u.invuln}++ INVULN`,
+      cls: "kw-invuln",
+      title: `${u.invuln}++ Invulnerable Save${u.invulnRangedOnly ? " (ranged only)" : ""}`,
+    });
+  }
+  if (has.rf) badges.push({ shortLabel: "» RAPID", label: "» RAPID FIRE", cls: "kw-rf", title: "Rapid Fire: Extra shots at close range" });
+
+  return badges.slice(0, mathMode ? 4 : 3);
+}
+
+function renderUnitBadges(el, unit, engagement, twist) {
+  if (!el) return;
+  const list = buildUnitBadges(unit, engagement, twist, state.mathMode);
+  el.innerHTML = list
+    .map((b) => `<span class="kw-badge ${b.cls}" title="${escHtml(b.title)}">${escHtml(state.mathMode ? b.label : b.shortLabel)}</span>`)
+    .join("");
+}
+
 function updateSliderCardPreview() {
   const ch = state.sliderChallenge;
   const m = state.sliderMatch;
@@ -1221,21 +1317,31 @@ function renderMain() {
   }
   const { sideA, sideB, rules, twist, duel, captions, stage } = m;
 
-  $("arena-frame").classList.toggle("boss-stage", Boolean(stage.isBoss));
+  const engagementId = rules.engagement || "clash";
+  document.body.dataset.engagement = engagementId;
+  const arenaFrame = $("arena-frame");
+  arenaFrame.dataset.engagement = engagementId;
+  arenaFrame.classList.toggle("boss-stage", Boolean(stage.isBoss));
 
-  // Encounter / Twist banner (short punchy copy in Arcade, full rulebook text in Math Mode)
-  const eng = engagementInfo(rules.engagement);
+  // Always show Battle Mode pill; show Twist pill alongside it so Battle Mode is never hidden
+  const eng = engagementInfo(engagementId);
   const pill = $("encounter-pill");
+  const twistPill = $("twist-pill");
   const descEl = $("encounter-desc");
+  pill.textContent = `${eng.icon} ${eng.label}`;
+  pill.className = `encounter-pill font-display is-eng-${engagementId}`;
+  pill.title = eng.summary || "";
   if (twist) {
-    pill.textContent = `🔥 ${twist.label}`;
-    pill.classList.add("is-twist");
+    if (twistPill) {
+      twistPill.textContent = `🔥 ${twist.label}`;
+      twistPill.title = twist.desc || "";
+      twistPill.classList.remove("hidden");
+    }
     const fullDesc = twist.desc || "";
     descEl.textContent = state.mathMode ? fullDesc : (twist.shortDesc || fullDesc);
     descEl.title = fullDesc;
   } else {
-    pill.textContent = `${eng.icon} ${eng.label}`;
-    pill.classList.remove("is-twist");
+    if (twistPill) twistPill.classList.add("hidden");
     const fullSum = eng.summary || "";
     descEl.textContent = state.mathMode ? fullSum : (eng.shortSummary || fullSum);
     descEl.title = fullSum;
@@ -1288,6 +1394,8 @@ function renderMain() {
 
   $("name-a").textContent = sideA.count === 1 ? sideA.unit.name : sideA.unit.plural;
   $("name-b").textContent = sideB.count === 1 ? sideB.unit.name : sideB.unit.plural;
+  renderUnitBadges($("badges-a"), sideA.unit, engagementId, twist);
+  renderUnitBadges($("badges-b"), sideB.unit, engagementId, twist);
 
   const capA = $("caption-a");
   const capB = $("caption-b");
