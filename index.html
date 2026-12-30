@@ -81,13 +81,14 @@
 
       <!-- Fighting-Game Head-to-Head VS Stage -->
       <section id="arena-frame" class="arena-frame" aria-label="Duel stage">
-        <!-- Engagement & Twist Banner -->
-        <div id="encounter-banner" class="encounter-banner">
+        <!-- Engagement & Twist Marquee Band -->
+        <div id="encounter-banner" class="encounter-banner is-marquee is-eng-clash">
           <div class="encounter-main">
             <span id="encounter-pill" class="encounter-pill font-display">⚔️ FULL BATTLE</span>
             <span id="twist-pill" class="encounter-pill is-twist hidden font-display"></span>
             <span id="encounter-desc" class="encounter-desc">Shoot T1 &rarr; Brawl T2+</span>
           </div>
+          <span id="encounter-tag" class="encounter-tag font-display">T1 🎯 &rarr; T2+ ⚔️</span>
         </div>
 
         <div id="vs-stage-wrap" class="vs-stage-wrap">
@@ -101,6 +102,7 @@
                 <div id="pick-ribbon-a" class="pick-ribbon hidden font-display">MY PICK ✓</div>
                 <div class="portrait-wrap">
                   <div id="portrait-a" class="portrait-slot"></div>
+                  <div id="impact-a" class="card-impact-strip hidden font-display"></div>
                   <div id="count-pill-a" class="count-pill font-mono-num">132 PTS</div>
                 </div>
                 <div class="fighter-meta">
@@ -114,7 +116,7 @@
                     </div>
                     <div id="hp-text-a" class="hp-text font-mono-num"></div>
                   </div>
-                  <div class="card-cta font-display" aria-hidden="true">FIGHT ⚔ <kbd class="cta-key">A</kbd></div>
+                  <div id="cta-a" class="card-cta font-display" aria-hidden="true"><span id="cta-verb-a">FIGHT ⚔</span> <kbd class="cta-key">A</kbd></div>
                 </div>
               </article>
             </div>
@@ -122,6 +124,7 @@
             <!-- Center VS Emblem -->
             <div class="vs-emblem-wrap" aria-hidden="true">
               <div class="vs-emblem">VS</div>
+              <div id="vs-mode-chip" class="vs-mode-chip font-display">T1🎯→T2⚔</div>
               <div id="vs-bounty" class="vs-bounty font-mono-num">+600 PTS</div>
             </div>
 
@@ -134,6 +137,7 @@
                 <div id="pick-ribbon-b" class="pick-ribbon hidden font-display">MY PICK ✓</div>
                 <div class="portrait-wrap">
                   <div id="portrait-b" class="portrait-slot"></div>
+                  <div id="impact-b" class="card-impact-strip hidden font-display"></div>
                   <div id="count-pill-b" class="count-pill font-mono-num">380 PTS</div>
                 </div>
                 <div class="fighter-meta">
@@ -147,7 +151,7 @@
                     </div>
                     <div id="hp-text-b" class="hp-text font-mono-num"></div>
                   </div>
-                  <div class="card-cta font-display" aria-hidden="true">FIGHT ⚔ <kbd class="cta-key">B</kbd></div>
+                  <div id="cta-b" class="card-cta font-display" aria-hidden="true"><span id="cta-verb-b">FIGHT ⚔</span> <kbd class="cta-key">B</kbd></div>
                 </div>
               </article>
             </div>

@@ -451,7 +451,7 @@ body:not(.math-mode) #vs-bounty:not(.is-daily) {
 .arena-frame.boss-stage::after {
   content: "";
   position: absolute;
-  top: 0;
+  bottom: 0;
   left: 0;
   right: 0;
   height: 4px;
@@ -2571,6 +2571,10 @@ body[data-phase="clashing"] .hp-fill {
     gap: 5px;
     margin-bottom: 11px;
   }
+  .encounter-banner.is-marquee {
+    margin: -6px -6px 11px;
+    padding: 4px 8px;
+  }
 
   .encounter-main {
     gap: 5px;
@@ -2995,6 +2999,10 @@ body[data-phase="clashing"] .hp-fill {
   }
   .encounter-banner {
     margin-bottom: 18px;
+  }
+  .encounter-banner.is-marquee {
+    margin: -5px -12px 16px;
+    padding: 4px 12px;
   }
   .arena-frame:has(#inline-battle-wrap:not(.hidden)) .encounter-banner {
     margin-bottom: 6px;
@@ -4420,4 +4428,390 @@ body.math-mode .footer-link {
 
 body.math-mode .rubber-stamp {
   background: rgba(4, 14, 7, 0.94);
+}
+
+/* ==================== OPTION 5: MARQUEE BAND, CONDITIONAL IMPACT STRIPS & VS CUES ==================== */
+.encounter-banner.is-marquee {
+  margin: -8px -12px 13px;
+  padding: 5px 12px;
+  border-bottom: 2px solid #0e1014;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.encounter-banner.is-marquee .encounter-main {
+  justify-content: flex-start;
+  gap: 6px;
+  position: relative;
+  z-index: 1;
+}
+
+.encounter-banner.is-marquee .encounter-pill.is-marquee-head {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  color: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.encounter-banner.is-marquee .encounter-pill.is-base-mode {
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #fff;
+  box-shadow: none;
+  padding: 1px 6px;
+  font-size: 0.62rem;
+  border-radius: 2px;
+}
+
+.encounter-banner.is-marquee .encounter-desc {
+  color: inherit;
+  opacity: 0.86;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.encounter-tag {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  padding: 1.5px 7px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.34);
+  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* Base Battle Mode Marquee Fills */
+.encounter-banner.is-marquee.is-eng-clash {
+  background: linear-gradient(90deg, #b88721 0%, #ecc762 50%, #b88721 100%);
+  color: #171614;
+}
+.encounter-banner.is-marquee.is-eng-clash .encounter-tag {
+  background: rgba(23, 22, 20, 0.82);
+  color: #ffe8a3;
+  border-color: rgba(23, 22, 20, 0.55);
+}
+
+.encounter-banner.is-marquee.is-eng-shootout {
+  background: linear-gradient(90deg, #0369a1 0%, #38bdf8 50%, #0369a1 100%);
+  color: #051622;
+}
+.encounter-banner.is-marquee.is-eng-shootout .encounter-tag {
+  background: rgba(5, 22, 34, 0.85);
+  color: #7de4ff;
+  border-color: rgba(125, 228, 255, 0.45);
+}
+
+.encounter-banner.is-marquee.is-eng-melee {
+  background: linear-gradient(90deg, #7f1d1d 0%, #dc2626 50%, #7f1d1d 100%);
+  color: #fff3eb;
+}
+.encounter-banner.is-marquee.is-eng-melee .encounter-tag {
+  background: rgba(36, 7, 7, 0.8);
+  color: #ffd0cc;
+  border-color: rgba(255, 160, 150, 0.45);
+}
+
+/* Warp Twist Marquee Override Themes */
+.encounter-banner.is-marquee.is-twist-marquee.theme-railgun {
+  background: repeating-linear-gradient(-45deg, #fbbf24 0 7px, #17111f 7px 14px);
+  padding: 5px 10px;
+  border-bottom: 2px solid #c084fc;
+  color: #f3e8ff;
+  box-shadow: 0 2px 14px rgba(168, 85, 247, 0.48);
+}
+.encounter-banner.is-marquee.is-twist-marquee.theme-railgun::before {
+  content: "";
+  position: absolute;
+  inset: 3px 5px;
+  background: rgba(18, 10, 28, 0.94);
+  border: 1px solid #d8b4fe;
+  border-radius: 2px;
+  z-index: 0;
+  pointer-events: none;
+}
+.encounter-banner.is-marquee.is-twist-marquee.theme-railgun .encounter-tag {
+  background: #991b1b;
+  color: #ffe4e6;
+  border-color: #fb7185;
+}
+
+.encounter-banner.is-marquee.is-twist-marquee.theme-shield {
+  background: linear-gradient(90deg, #0c4a6e 0%, #0284c7 50%, #0c4a6e 100%);
+  color: #e0f2fe;
+  border-bottom-color: #7dd3fc;
+}
+.encounter-banner.is-marquee.is-twist-marquee.theme-shield .encounter-tag {
+  background: rgba(6, 24, 38, 0.88);
+  color: #bae6fd;
+  border-color: #7dd3fc;
+}
+
+.encounter-banner.is-marquee.is-twist-marquee.theme-danger {
+  background: linear-gradient(90deg, #7c2d12 0%, #ea580c 50%, #7c2d12 100%);
+  color: #ffedd5;
+  border-bottom-color: #fdba74;
+}
+.encounter-banner.is-marquee.is-twist-marquee.theme-danger .encounter-tag {
+  background: rgba(44, 12, 4, 0.88);
+  color: #fed7aa;
+  border-color: #fb923c;
+}
+
+.encounter-banner.is-marquee.is-twist-marquee.theme-storm {
+  background: linear-gradient(90deg, #7f1d1d 0%, #dc2626 52%, #b45309 100%);
+  color: #fef3c7;
+  border-bottom-color: #fcd34d;
+}
+.encounter-banner.is-marquee.is-twist-marquee.theme-storm .encounter-tag {
+  background: rgba(34, 8, 8, 0.88);
+  color: #fde68a;
+  border-color: #fbbf24;
+}
+
+.encounter-banner.is-marquee.is-twist-marquee.theme-venom {
+  background: linear-gradient(90deg, #1a2e05 0%, #4d7c0f 50%, #1a2e05 100%);
+  color: #ecfccb;
+  border-bottom-color: #a3e635;
+}
+.encounter-banner.is-marquee.is-twist-marquee.theme-venom .encounter-tag {
+  background: rgba(16, 30, 4, 0.88);
+  color: #bef264;
+  border-color: #84cc16;
+}
+
+.encounter-banner.is-marquee.is-twist-marquee.theme-surge {
+  background: linear-gradient(90deg, #134e4a 0%, #0d9488 50%, #134e4a 100%);
+  color: #ccfbf1;
+  border-bottom-color: #5eead4;
+}
+.encounter-banner.is-marquee.is-twist-marquee.theme-surge .encounter-tag {
+  background: rgba(8, 36, 34, 0.88);
+  color: #99f6e4;
+  border-color: #2dd4bf;
+}
+
+.encounter-banner.is-marquee.is-twist-marquee.theme-amber {
+  background: linear-gradient(90deg, #713f12 0%, #d97706 50%, #713f12 100%);
+  color: #fef3c7;
+  border-bottom-color: #fde68a;
+}
+.encounter-banner.is-marquee.is-twist-marquee.theme-amber .encounter-tag {
+  background: rgba(36, 18, 4, 0.88);
+  color: #fde68a;
+  border-color: #f59e0b;
+}
+
+.encounter-banner.is-marquee.is-twist-marquee.theme-fog {
+  background: linear-gradient(90deg, #1e293b 0%, #475569 50%, #1e293b 100%);
+  color: #e2e8f0;
+  border-bottom-color: #94a3b8;
+}
+.encounter-banner.is-marquee.is-twist-marquee.theme-fog .encounter-tag {
+  background: rgba(15, 23, 42, 0.88);
+  color: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.encounter-banner.is-marquee.is-twist-marquee.theme-shootout {
+  background: linear-gradient(90deg, #0e7490 0%, #06b6d4 50%, #0e7490 100%);
+  color: #ecfeff;
+  border-bottom-color: #67e8f9;
+}
+.encounter-banner.is-marquee.is-twist-marquee.theme-shootout .encounter-tag {
+  background: rgba(8, 36, 44, 0.9);
+  color: #a5f3fc;
+  border-color: #22d3ee;
+}
+
+/* Electrified arena perimeter for Railgun Day */
+#arena-frame[data-twist-theme="railgun"] {
+  border-color: #9333ea;
+  border-top: 3px solid #c084fc;
+  background-image:
+    radial-gradient(ellipse 85% 50% at 50% 30%, rgba(168, 85, 247, 0.22), transparent 70%),
+    repeating-linear-gradient(-45deg, rgba(168, 85, 247, 0.065) 0 2px, transparent 2px 18px),
+    linear-gradient(180deg, #1b1128 0%, #0e0a16 100%);
+  box-shadow: inset 0 0 32px rgba(168, 85, 247, 0.16), 0 10px 26px rgba(0, 0, 0, 0.52);
+}
+
+/* CRT Math Mode harmonization for marquee */
+body.math-mode .encounter-banner.is-marquee.is-eng-clash {
+  background: linear-gradient(90deg, #135c2e 0%, #28a656 50%, #135c2e 100%);
+  color: #eafff0;
+}
+body.math-mode .encounter-banner.is-marquee.is-eng-clash .encounter-tag {
+  background: rgba(4, 18, 9, 0.86);
+  color: #8bffb3;
+  border-color: rgba(108, 255, 159, 0.45);
+}
+body.math-mode #arena-frame[data-twist-theme="railgun"] {
+  border-color: #a855f7;
+  border-top-color: #e879f9;
+  background-image:
+    radial-gradient(ellipse 85% 50% at 50% 30%, rgba(192, 132, 252, 0.18), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(66, 255, 136, 0.05) 0 1px, transparent 1px 3px);
+}
+
+/* Conditional Card Impact Strip (hidden on normal duels -> 0px extra height!) */
+.card-impact-strip {
+  order: 1;
+  width: 100%;
+  padding: 2px 4px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-impact-strip.is-shatter {
+  background: linear-gradient(90deg, #3b0764 0%, #7e22ce 50%, #991b1b 100%);
+  color: #fde68a;
+  border-top: 1.5px solid #e879f9;
+}
+
+.card-impact-strip.is-warn {
+  background: #4a1210;
+  color: #ff8e85;
+  border-top: 1.5px dashed #ef4444;
+}
+
+.card-impact-strip.is-buff {
+  background: #0c3b52;
+  color: #7de4ff;
+  border-top: 1.5px solid #38bdf8;
+}
+
+/* Center VS Spatial Gap & Mode Chip */
+#arena-frame[data-engagement="shootout"] .vs-grid {
+  gap: 18px;
+}
+#arena-frame[data-engagement="melee"] .vs-grid {
+  gap: 6px;
+}
+
+.vs-mode-chip {
+  padding: 1px 5px;
+  border-radius: 2px;
+  border: 1px solid var(--brass-dim);
+  background: var(--iron-deep);
+  color: var(--brass-bright);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.vs-mode-chip.is-eng-clash { background: #2b2416; border-color: var(--brass); color: var(--brass-bright); }
+.vs-mode-chip.is-eng-shootout,
+.vs-mode-chip.is-twist-shootout,
+.vs-mode-chip.is-twist-shield,
+.vs-mode-chip.is-twist-surge { background: #0e2630; border-color: #38bdf8; color: #7de4ff; }
+.vs-mode-chip.is-eng-melee,
+.vs-mode-chip.is-twist-danger,
+.vs-mode-chip.is-twist-storm { background: #381210; border-color: #ef4444; color: #ff9a92; }
+.vs-mode-chip.is-twist-railgun { background: #3b0764; border-color: #e879f9; color: #fde68a; }
+.vs-mode-chip.is-twist-venom { background: #1e3511; border-color: #84cc16; color: #bef76a; }
+.vs-mode-chip.is-twist-amber { background: #3b260b; border-color: #f59e0b; color: #fde68a; }
+.vs-mode-chip.is-twist-fog { background: #1e293b; border-color: #94a3b8; color: #e2e8f0; }
+
+/* Adaptive Card CTA Verbs */
+.card-cta.cta-shoot {
+  background: #082f49;
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+.card-cta.cta-melee {
+  background: #450a0a;
+  border-color: #ef4444;
+  color: #fee2e2;
+}
+.card-cta.cta-railgun {
+  background: #2e1065;
+  border-color: #e879f9;
+  color: #fef08a;
+}
+
+/* Adaptive Pick Prompt */
+.pick-prompt.is-shootout {
+  border-color: #38bdf8;
+  color: #7de4ff;
+}
+.pick-prompt.is-melee {
+  border-color: #ef4444;
+  color: #ff9a92;
+}
+.pick-prompt.is-railgun {
+  border-color: #c084fc;
+  color: #fde68a;
+  background: linear-gradient(180deg, #2e1065 0%, #17082e 100%);
+}
+body.math-mode .pick-prompt.is-railgun {
+  border-color: #e879f9;
+  color: #fde68a;
+  background: linear-gradient(180deg, #250b4d 0%, #120624 100%);
+}
+
+/* Mobile Single-Line Marquee & Zero-Scroll Safety */
+@media (max-width: 720px) {
+  .encounter-banner.is-marquee {
+    gap: 4px;
+  }
+  .encounter-banner.is-marquee.is-twist-marquee.theme-railgun {
+    padding: 4px 8px;
+  }
+  .encounter-banner.is-marquee .encounter-pill.is-marquee-head {
+    font-size: 0.66rem;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .encounter-banner.is-marquee .encounter-desc {
+    display: none;
+  }
+  .encounter-banner.is-marquee .encounter-pill.is-base-mode {
+    display: none;
+  }
+  .encounter-tag {
+    font-size: 0.57rem;
+    padding: 1px 5px;
+    letter-spacing: 0.02em;
+  }
+  .card-impact-strip {
+    font-size: 0.53rem;
+    padding: 1.5px 3px;
+    letter-spacing: 0.01em;
+  }
+  #arena-frame[data-engagement="shootout"] .vs-grid {
+    gap: 9px;
+  }
+  #arena-frame[data-engagement="melee"] .vs-grid {
+    gap: 3px;
+  }
+  .vs-mode-chip {
+    font-size: 0.5rem;
+    padding: 0.5px 3.5px;
+  }
+  body:not([data-phase="pick"]) #arena-frame:has(.card-impact-strip:not(.hidden)) .portrait-slot,
+  body:not([data-phase="pick"]) #arena-frame:has(.card-impact-strip:not(.hidden)) .portrait-svg,
+  body:not([data-phase="pick"]) #arena-frame:has(.card-impact-strip:not(.hidden)) .doodle-svg {
+    max-height: 108px;
+  }
 }

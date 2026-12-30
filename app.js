@@ -974,6 +974,160 @@ function renderUnitBadges(el, unit, engagement, twist) {
     .join("");
 }
 
+const TWIST_VISUALS = {
+  railgun_day: {
+    theme: "railgun",
+    icon: "⚡",
+    tag: "🚫 ALL INVULNS OFF",
+    vsChip: "NO INVULN",
+    verb: "FIGHT ⚡",
+    ctaCls: "cta-railgun",
+    prompt: "⚡ ALL SHIELDS OFF — PICK WINNER",
+    promptCls: "is-railgun",
+  },
+  warp_shield: {
+    theme: "shield",
+    icon: "🛡",
+    tag: "BOTH GET 4++",
+    vsChip: "+4++",
+    verb: "FIGHT 🛡",
+    ctaCls: "cta-shoot",
+  },
+  glass_cannon: {
+    theme: "danger",
+    icon: "💀",
+    tag: "+1 TO ALL WOUNDS",
+    vsChip: "+1 WND",
+    verb: "FIGHT 💀",
+    ctaCls: "cta-melee",
+  },
+  devastating_storm: {
+    theme: "storm",
+    icon: "💥",
+    tag: "6s BYPASS SAVES",
+    vsChip: "DEV 6s",
+    verb: "FIGHT 💥",
+    ctaCls: "cta-melee",
+  },
+  lethal_surge: {
+    theme: "venom",
+    icon: "☠",
+    tag: "6s AUTO-WOUND",
+    vsChip: "LETHAL",
+    verb: "FIGHT ☠",
+    ctaCls: "",
+  },
+  fishing_sixes: {
+    theme: "surge",
+    icon: "✦",
+    tag: "6s BONUS HITS",
+    vsChip: "SUST 6s",
+    verb: "FIGHT ✦",
+    ctaCls: "cta-shoot",
+  },
+  rf_ambush: {
+    theme: "amber",
+    icon: "»",
+    tag: "RAPID FIRE T1",
+    vsChip: "RF T1",
+    verb: "FIGHT »",
+    ctaCls: "",
+  },
+  take_aim_orders: {
+    theme: "shootout",
+    icon: "🎯",
+    tag: "GUNS · +1 HIT",
+    vsChip: '24" +1',
+    verb: "SHOOT 🎯",
+    ctaCls: "cta-shoot",
+    prompt: "🎯 TAKE AIM — PICK YOUR SHOOTER",
+    promptCls: "is-shootout",
+  },
+  fog_of_war: {
+    theme: "fog",
+    icon: "🌫",
+    tag: "-1 HIT + COVER",
+    vsChip: "FOG",
+    verb: "FIGHT 🌫",
+    ctaCls: "",
+  },
+  fortified_cover: {
+    theme: "fog",
+    icon: "🧱",
+    tag: "+1 COVER SAVE",
+    vsChip: "COVER",
+    verb: "FIGHT ⚔",
+    ctaCls: "",
+  },
+};
+
+function getTwistVisual(twist) {
+  const hasRuleTwist = Boolean(twist && Object.keys(twist.mods || {}).length > 0);
+  if (!hasRuleTwist) return null;
+  return TWIST_VISUALS[twist.id] || {
+    theme: "storm",
+    icon: "🔥",
+    tag: String(twist.shortDesc || "WARP TWIST").toUpperCase(),
+    vsChip: "TWIST",
+    verb: "FIGHT ⚡",
+    ctaCls: "cta-railgun",
+  };
+}
+
+function getCardImpactAlert(unit, engagementId = "clash", twist = null) {
+  if (!unit) return null;
+  if (twist?.mods?.noInvuln && unit.invuln > 0) {
+    return {
+      text: `🚫 ${unit.invuln}++ SHATTERED!`,
+      cls: "is-shatter",
+      title: "Invulnerable save disabled by Warp Twist!",
+    };
+  }
+  if (engagementId === "melee" && unit.invuln > 0 && unit.invulnRangedOnly) {
+    return {
+      text: `🚫 ${unit.invuln}++ SHIELD OFF`,
+      cls: "is-warn",
+      title: "Ranged-only shield disabled in Melee Pit!",
+    };
+  }
+  if (engagementId === "shootout" && !(unit.ranged?.length)) {
+    return {
+      text: "🚫 NO GUNS!",
+      cls: "is-warn",
+      title: "Zero ranged weapons in a Shootout!",
+    };
+  }
+  if (engagementId === "clash" && !(unit.ranged?.length)) {
+    return {
+      text: "🚫 T1 NO GUNS",
+      cls: "is-warn",
+      title: "No ranged weapons — must survive Turn 1 fire!",
+    };
+  }
+  if (twist?.mods?.grantInvuln > 0 && (!unit.invuln || twist.mods.grantInvuln < unit.invuln)) {
+    return {
+      text: `🛡 +${twist.mods.grantInvuln}++ GAINED`,
+      cls: "is-buff",
+      title: `Warp Twist grants a ${twist.mods.grantInvuln}++ invulnerable save!`,
+    };
+  }
+  return null;
+}
+
+function renderCardImpact(el, unit, engagementId, twist) {
+  if (!el) return;
+  const alert = getCardImpactAlert(unit, engagementId, twist);
+  if (!alert) {
+    el.className = "card-impact-strip hidden font-display";
+    el.textContent = "";
+    el.removeAttribute("title");
+    return;
+  }
+  el.className = `card-impact-strip font-display ${alert.cls}`;
+  el.textContent = alert.text;
+  el.title = alert.title;
+}
+
 function pickAndFight(side) {
   if (state.loading || state.phase !== "pick" || !currentMatch()) return;
   sound.playPickPop();
@@ -1008,20 +1162,34 @@ function updatePickPrompt() {
   prompt.classList.toggle("hidden", !showPrompt);
   if (!showPrompt) return;
 
+  const engId = m?.rules?.engagement || "clash";
+  const twVis = getTwistVisual(m?.twist);
+  const showModeStyle = state.phase === "pick" && !state.loading && !isBoss;
   prompt.classList.toggle("is-boss", isBoss && state.phase === "pick" && !state.loading);
   prompt.classList.toggle("is-clashing", state.phase === "clashing" || state.loading);
+  prompt.classList.toggle("is-railgun", showModeStyle && twVis?.promptCls === "is-railgun");
+  prompt.classList.toggle("is-shootout", showModeStyle && (twVis?.promptCls === "is-shootout" || (!twVis && engId === "shootout")));
+  prompt.classList.toggle("is-melee", showModeStyle && !twVis && engId === "melee");
+
   if (state.loading) {
     keysEl.classList.add("hidden");
   } else if (state.phase === "clashing") {
     textEl.textContent = "🎲 ROLLING DICE… (TAP TO SKIP)";
     keysEl.classList.add("hidden");
-  } else if (state.mode === "challenge" && state.challengePayload?.senderPick) {
-    textEl.textContent = "PICK YOUR WINNER";
+  } else if (isBoss) {
+    textEl.textContent = `👑 ${m.stage.name} BOSS`;
+    keysEl.classList.remove("hidden");
+  } else if (twVis?.prompt) {
+    textEl.textContent = twVis.prompt;
+    keysEl.classList.remove("hidden");
+  } else if (engId === "shootout") {
+    textEl.textContent = "🎯 PICK YOUR SHOOTER";
+    keysEl.classList.remove("hidden");
+  } else if (engId === "melee") {
+    textEl.textContent = "🪓 PICK YOUR BRAWLER";
     keysEl.classList.remove("hidden");
   } else {
-    textEl.textContent = isBoss
-      ? `👑 ${m.stage.name} BOSS`
-      : "PICK YOUR WINNER";
+    textEl.textContent = "PICK YOUR WINNER";
     keysEl.classList.remove("hidden");
   }
 }
@@ -1151,34 +1319,79 @@ function renderMain() {
   const { sideA, sideB, rules, twist, duel, captions, stage } = m;
 
   const engagementId = rules.engagement || "clash";
+  const hasRuleTwist = Boolean(twist && Object.keys(twist.mods || {}).length > 0);
+  const twVis = getTwistVisual(twist);
   document.body.dataset.engagement = engagementId;
+  document.body.dataset.twistTheme = twVis ? twVis.theme : "";
   const arenaFrame = $("arena-frame");
   arenaFrame.dataset.engagement = engagementId;
+  arenaFrame.dataset.twist = hasRuleTwist ? twist.id : "";
+  arenaFrame.dataset.twistTheme = twVis ? twVis.theme : "";
   arenaFrame.classList.toggle("boss-stage", Boolean(stage.isBoss));
 
-  // Always show Battle Mode pill; show Twist pill alongside it so Battle Mode is never hidden
+  // Option 5: Full-bleed Arena Marquee Band (Warp Twist overrides into hazard/themed band)
   const eng = engagementInfo(engagementId);
+  const banner = $("encounter-banner");
   const pill = $("encounter-pill");
   const twistPill = $("twist-pill");
   const descEl = $("encounter-desc");
-  pill.textContent = `${eng.icon} ${eng.label}`;
-  pill.className = `encounter-pill font-display is-eng-${engagementId}`;
-  pill.title = eng.summary || "";
-  if (twist) {
+  const tagEl = $("encounter-tag");
+  if (hasRuleTwist && twVis) {
+    if (banner) banner.className = `encounter-banner is-marquee is-twist-marquee theme-${twVis.theme}`;
+    pill.textContent = `${twVis.icon} ${twist.label}`;
+    pill.className = "encounter-pill font-display is-marquee-head";
+    pill.title = twist.desc || "";
     if (twistPill) {
-      twistPill.textContent = `🔥 ${twist.label}`;
-      twistPill.title = twist.desc || "";
-      twistPill.classList.remove("hidden");
+      twistPill.textContent = engagementId === "shootout" ? "🎯 GUNS" : engagementId === "melee" ? "🪓 MELEE" : "⚔️ FULL";
+      twistPill.title = eng.summary || "";
+      twistPill.className = "encounter-pill is-base-mode font-display";
     }
-    const fullDesc = twist.desc || "";
-    descEl.textContent = state.mathMode ? fullDesc : (twist.shortDesc || fullDesc);
-    descEl.title = fullDesc;
+    descEl.textContent = state.mathMode ? (twist.desc || "") : "";
+    descEl.title = twist.desc || "";
+    if (tagEl) {
+      tagEl.textContent = twVis.tag;
+      tagEl.title = twist.desc || "";
+    }
   } else {
-    if (twistPill) twistPill.classList.add("hidden");
+    if (banner) banner.className = `encounter-banner is-marquee is-eng-${engagementId}`;
+    const engLabel = twist && (twist.id === "shootout_24" || twist.id === "melee_pit") ? twist.label : eng.label;
+    pill.textContent = `${eng.icon} ${engLabel}`;
+    pill.className = "encounter-pill font-display is-marquee-head";
+    pill.title = eng.summary || "";
+    if (twistPill) twistPill.className = "encounter-pill is-base-mode hidden font-display";
     const fullSum = eng.summary || "";
     descEl.textContent = state.mathMode ? fullSum : (eng.shortSummary || fullSum);
     descEl.title = fullSum;
+    if (tagEl) {
+      tagEl.textContent = engagementId === "shootout" ? "GUNS ONLY" : engagementId === "melee" ? "NO GUNS · BRAWL" : "T1 🎯 → T2+ ⚔️";
+      tagEl.title = fullSum;
+    }
   }
+
+  // Center VS mode chip + adaptive card CTA verbs
+  const vsChip = $("vs-mode-chip");
+  if (vsChip) {
+    if (twVis) {
+      vsChip.textContent = twVis.vsChip;
+      vsChip.className = `vs-mode-chip font-display is-twist-${twVis.theme}`;
+    } else if (engagementId === "shootout") {
+      vsChip.textContent = '24" ⟰';
+      vsChip.className = "vs-mode-chip font-display is-eng-shootout";
+    } else if (engagementId === "melee") {
+      vsChip.textContent = "CAGE";
+      vsChip.className = "vs-mode-chip font-display is-eng-melee";
+    } else {
+      vsChip.textContent = "T1🎯→T2⚔";
+      vsChip.className = "vs-mode-chip font-display is-eng-clash";
+    }
+  }
+  const ctaVerb = twVis?.verb || (engagementId === "shootout" ? "SHOOT 🎯" : engagementId === "melee" ? "BRAWL 🪓" : "FIGHT ⚔");
+  const ctaModCls = twVis?.ctaCls || (engagementId === "shootout" ? "cta-shoot" : engagementId === "melee" ? "cta-melee" : "");
+  const ctaClass = ctaModCls ? `card-cta font-display ${ctaModCls}` : "card-cta font-display";
+  if ($("cta-a")) $("cta-a").className = ctaClass;
+  if ($("cta-b")) $("cta-b").className = ctaClass;
+  if ($("cta-verb-a")) $("cta-verb-a").textContent = ctaVerb;
+  if ($("cta-verb-b")) $("cta-verb-b").textContent = ctaVerb;
 
   // Unconditionally keep #vs-stage-wrap / #inline-battle-wrap / #dice-tray-panel in sync
   const canBattle = state.phase === "reveal" && Boolean(duel?.winnerTimeline);
@@ -1223,6 +1436,8 @@ function renderMain() {
   $("name-b").textContent = sideB.count === 1 ? sideB.unit.name : sideB.unit.plural;
   renderUnitBadges($("badges-a"), sideA.unit, engagementId, twist);
   renderUnitBadges($("badges-b"), sideB.unit, engagementId, twist);
+  renderCardImpact($("impact-a"), sideA.unit, engagementId, twist);
+  renderCardImpact($("impact-b"), sideB.unit, engagementId, twist);
 
   const capA = $("caption-a");
   const capB = $("caption-b");
