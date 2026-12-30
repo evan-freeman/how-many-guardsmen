@@ -136,6 +136,18 @@ flowchart LR
 
 ---
 
+## Ideas Backlog (Needs Workshopping)
+
+- **Squad Gauntlet / Escalation Mode (`TBD`):** Take a fixed starting squad (e.g., `100× Cadians`) against progressively tougher opponents and see how deep it can go. Core loop still open for workshopping:
+  - **Press Your Luck ("Hold the Line"):** Casualties carry over between fights; after each win, choose **Cash Out** or **Push** into the next tier (a wipe loses the pot).
+  - **Call the Wall ("Where Do They Stop?"):** Preview an escalating 5-rung boss ladder upfront, predict which rung finally stops the squad, then watch the gauntlet resolve.
+  - **Wave-by-Wave Pick / Survival:** Guess win/loss on each rung (or pick a tactical buff/reinforcement between waves) to see how far the squad survives.
+- **Roster Expansion (`72 → 100+`):** Add more affordable `60–160 pt` solo Characters and Light Walkers (e.g., Commissar, Chaplain, Callidus, Sentinel, Helbrute, Killa Kan, Wraithlord, Deff Dread) to enrich Stage 1 `1v1` / `1vFew` / `1vMany` variety.
+- **Audio Stingers (`DIY Original-Melody A Cappella`):** Best safe path is a user-recorded DIY a cappella Broadway stinger using an **original 4-note showtune cadence** (or pre-1929 public-domain cadence) so the creator owns both master and composition — avoid ripped GW audio or copying an existing melody.
+- **Hook Visual Staging Revisit:** Shipped with Stage 1 (borderless Color-Split Poster Headline); revisit **Stage 3 (Medium-Shifting Strip)** (gold poster ribbon for DUEL · gunmetal stencil for RAID · tilted cream notebook slip for HORDE · steel plate for tanks) after live playtesting.
+
+---
+
 ## Optional Future Tier — Live Backend Features *(Deferred)*
 
 To preserve zero-cost, zero-maintenance static hosting on GitHub Pages, cross-user features are intentionally **out of scope** for Milestones 1–6:

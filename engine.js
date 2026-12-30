@@ -1269,7 +1269,198 @@ export function assignMemeCaptions(sideA, sideB, rng = Math.random) {
 }
 
 // =========================================================================
-// 5-STAGE ESCALATING DAILY DUNGEON, ENDLESS, DOLLAR & SLIDER ARENAS
+// SCENARIO CLASSIFICATION (DUEL / RAID / HORDE) & TERSE COMIC HOOKS
+// =========================================================================
+const LORE_RIVALRIES = {
+  "guilliman::mortarion": { prefix: "Family Reunion on Iax:", labels: { guilliman: "Tax Ledger", mortarion: "Plague Scythe" } },
+  "angron::lion": { prefix: "Arks of Omen:", labels: { angron: "Pure Rage", lion: "Dad Shield" } },
+  "guilliman::magnus": { prefix: "Luna Rematch:", labels: { guilliman: "All the Paperwork", magnus: "Did Nothing Wrong" } },
+  "abaddon::helbrecht": { prefix: "Crusade Clash:", labels: { abaddon: "Topknot Doom", helbrecht: "Eternal Shouting" } },
+  "fulgrim::guilliman": { prefix: "Unfinished Business:", labels: { guilliman: "Imperial Tax Code", fulgrim: "Four-Armed Snake" } },
+  "angron::ghaz": { prefix: "Zero Inside Voices:", labels: { angron: "Angriest Demon", ghaz: "Biggest Boss" } },
+  "abaddon::lion": { prefix: "Old Guard:", labels: { lion: "Forest Primarch", abaddon: "Black Crusade" } },
+  "magnus::mortarion": { prefix: "Brother Brawl:", labels: { magnus: "Warp Nerd", mortarion: "Plague Moth" } },
+  "avatar::bloodthirster": { prefix: "Fire & Brass:", labels: { bloodthirster: "Khorne Axe", avatar: "Molten War-God" } },
+  "guilliman::silent_king": { prefix: "Galactic CEOs:", labels: { silent_king: "60M-Year Pharaoh", guilliman: "Excel Primarch" } },
+  "custodian::harlequin": { prefix: "Palace Break-In:", labels: { custodian: "Golden Guard", harlequin: "Murder Clowns" } },
+  "banshee::lelith": { prefix: "Elf Knife Fight:", labels: { lelith: "Arena Queen", banshee: "Shriek Blades" } },
+  "cawl::silent_king": { prefix: "Tech Hoarders:", labels: { cawl: "Toaster Centipede", silent_king: "Space Pharaoh" } },
+  "gargant::warlord": { prefix: "Kaiju Stomp:", labels: { warlord: "Walking Cathedral", gargant: "Scrap God" } },
+  "chaos_reaver::warlord": { prefix: "Titan Legio:", labels: { warlord: "Loyalist God-Engine", chaos_reaver: "Spiky Doom Church" } },
+  "baneblade::castellan": { prefix: "Heavy Metal:", labels: { castellan: "Volcano Knight", baneblade: "11-Barrel Fortress" } },
+  "eversor::patriarch": { prefix: "Sewer Ambush:", labels: { eversor: "90 mph Assassin", patriarch: "Four-Armed Cult Dad" } },
+  "avatar::swarmlord": { prefix: "Jobber Bowl:", labels: { swarmlord: "Respawning Bug Boss", avatar: "Molten Statue" } },
+};
+
+function isSoloUnit(u) {
+  return Boolean(
+    u &&
+    (u.pts >= 65 ||
+      u.unique ||
+      u.isBig ||
+      ["hero", "monster", "primarch", "superheavy", "titan"].includes(u.tier))
+  );
+}
+
+function isPeerPair(uA, uB) {
+  if (!uA || !uB || uA.id === uB.id) return false;
+  const hi = Math.max(uA.pts, uB.pts);
+  const lo = Math.min(uA.pts, uB.pts);
+  return lo > 0 && hi / lo <= 1.3;
+}
+
+export function classifyMatchupScenario(sideA, sideB) {
+  const cA = Math.max(1, Math.round(sideA.count));
+  const cB = Math.max(1, Math.round(sideB.count));
+  if (cA === 1 && cB === 1) {
+    return {
+      key: "duel",
+      label: "DUEL",
+      icon: "⚔",
+      chip: "1v1 DUEL",
+      soloSide: null,
+      swarmSide: null,
+      countMany: 1,
+      isLittleHorde: false,
+      isArmoredColumn: false,
+    };
+  }
+  if (cA === 1 || cB === 1) {
+    const soloSide = cA === 1 ? "A" : "B";
+    const swarmSide = cA === 1 ? "B" : "A";
+    const n = Math.max(cA, cB);
+    const manyUnit = swarmSide === "A" ? sideA.unit : sideB.unit;
+    if (n <= 9) {
+      return {
+        key: "raid",
+        label: "RAID",
+        icon: "▸",
+        chip: `1v${n} RAID`,
+        soloSide,
+        swarmSide,
+        countMany: n,
+        isLittleHorde: false,
+        isArmoredColumn: false,
+      };
+    }
+    const isLittleHorde = !manyUnit.isBig && (Number(manyUnit.baseMm) || 0) <= 40;
+    const chip = n <= 999 ? `1v${n} HORDE` : `1v${fmtNum(n)}`;
+    return {
+      key: "horde",
+      label: "HORDE",
+      icon: "≈",
+      chip,
+      soloSide,
+      swarmSide,
+      countMany: n,
+      isLittleHorde,
+      isArmoredColumn: !isLittleHorde,
+    };
+  }
+  return {
+    key: "clash",
+    label: "CLASH",
+    icon: "⚔",
+    chip: `${fmtNum(cA)}v${fmtNum(cB)}`,
+    soloSide: null,
+    swarmSide: null,
+    countMany: Math.max(cA, cB),
+    isLittleHorde: false,
+    isArmoredColumn: false,
+  };
+}
+
+export function buildMatchupHook(sideA, sideB) {
+  const scenario = classifyMatchupScenario(sideA, sideB);
+  const cA = Math.max(1, Math.round(sideA.count));
+  const cB = Math.max(1, Math.round(sideB.count));
+  const uA = sideA.unit;
+  const uB = sideB.unit;
+
+  const pairKey = [uA.id, uB.id].sort().join("::");
+  const rivalry = LORE_RIVALRIES[pairKey] || null;
+  if (rivalry) {
+    const labelA = rivalry.labels[uA.id] || uA.hookSingular || uA.shortName;
+    const labelB = rivalry.labels[uB.id] || uB.hookSingular || uB.shortName;
+    const partA = scenario.key === "duel" ? labelA : `${fmtNum(cA)} ${labelA}`;
+    const partB = scenario.key === "duel" ? labelB : `${fmtNum(cB)} ${labelB}`;
+    return {
+      scenario,
+      isGrudge: true,
+      prefix: rivalry.prefix,
+      partA,
+      partB,
+      aIsBoi: false,
+      bIsBoi: false,
+      plainText: `${rivalry.prefix} ${partA} vs. ${partB}`,
+    };
+  }
+
+  if (
+    (uA.id === "sly_marbo" || uB.id === "sly_marbo") &&
+    uA.id !== uB.id &&
+    (scenario.key === "duel" || scenario.key === "raid" || scenario.key === "horde")
+  ) {
+    const formatOther = (side, count) => {
+      if (scenario.key === "duel") return side.unit.hookSingular || side.unit.shortName;
+      return `${fmtNum(count)} ${count === 1 ? (side.unit.hookSingular || side.unit.shortName) : (side.unit.hookPlural || side.unit.plural)}`;
+    };
+    const partA = uA.id === "sly_marbo" ? "AAAAAAAAAAAAAAAAAA" : formatOther(sideA, cA);
+    const partB = uB.id === "sly_marbo" ? "AAAAAAAAAAAAAAAAAA" : formatOther(sideB, cB);
+    return {
+      scenario,
+      isGrudge: true,
+      prefix: "JUNGLE HORROR:",
+      partA,
+      partB,
+      aIsBoi: false,
+      bIsBoi: false,
+      plainText: `JUNGLE HORROR: ${partA} vs. ${partB}`,
+    };
+  }
+
+  if (scenario.key === "duel") {
+    const partA = uA.hookSingular || uA.shortName;
+    const partB = uB.hookSingular || uB.shortName;
+    return {
+      scenario,
+      isGrudge: false,
+      prefix: "",
+      partA,
+      partB,
+      aIsBoi: false,
+      bIsBoi: false,
+      plainText: `${partA} vs. ${partB}`,
+    };
+  }
+
+  const formatSide = (side, count, sideKey) => {
+    const isBoi = scenario.key === "horde" && scenario.isLittleHorde && scenario.swarmSide === sideKey;
+    if (isBoi) {
+      return { text: `${fmtNum(count)} ${side.unit.boiPlural}`, isBoi: true };
+    }
+    if (count === 1) {
+      return { text: `1 ${side.unit.hookSingular || side.unit.shortName}`, isBoi: false };
+    }
+    return { text: `${fmtNum(count)} ${side.unit.hookPlural || side.unit.plural}`, isBoi: false };
+  };
+
+  const fA = formatSide(sideA, cA, "A");
+  const fB = formatSide(sideB, cB, "B");
+  return {
+    scenario,
+    isGrudge: false,
+    prefix: "",
+    partA: fA.text,
+    partB: fB.text,
+    aIsBoi: fA.isBoi,
+    bIsBoi: fB.isBoi,
+    plainText: `${fA.text} vs. ${fB.text}`,
+  };
+}
+
+// =========================================================================
+// 5-STAGE ESCALATING DAILY DUNGEON & ENDLESS ARENAS (1v1 / 1vFew / 1vMany)
 // =========================================================================
 function pickFrom(pool, rng) {
   return pool[Math.floor(rng() * pool.length)];
@@ -1297,6 +1488,8 @@ function buildFinalDuel(stageMeta, unitA, countA, unitB, countB, rules, twist, r
     seed: hashString(`duel::${stageMeta.id}::${sA.unit.id}:${sA.count}::${sB.unit.id}:${sB.count}::${finalRules.engagement}::${twist?.id || "none"}`),
   });
   const captions = assignMemeCaptions(sA, sB, rng);
+  const scenario = classifyMatchupScenario(sA, sB);
+  const hook = buildMatchupHook(sA, sB);
   return {
     stage: stageMeta,
     sideA: sA,
@@ -1305,6 +1498,8 @@ function buildFinalDuel(stageMeta, unitA, countA, unitB, countB, rules, twist, r
     twist: twist || null,
     duel,
     captions,
+    scenario,
+    hook,
   };
 }
 
@@ -1392,7 +1587,7 @@ export function serializeMatchupForTransfer(matchup) {
 }
 
 export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
-  const seedTag = "tiow-dungeon-v3::" + dateStr;
+  const seedTag = "tiow-dungeon-v4::" + dateStr;
   const rng = mulberry32(hashString(seedTag));
   const used = new Set();
   const availIds = (pred) => UNITS.filter((u) => pred(u) && !used.has(u.id)).map((u) => u.id);
@@ -1405,21 +1600,59 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
 
   const stagesOut = [];
 
+  const defaultEngFor = (uA, uB, allowShootout = true) => {
+    const noRanged = uA.ranged.length === 0 || uB.ranged.length === 0;
+    if (noRanged) return rng() < 0.35 ? "melee" : "clash";
+    if (allowShootout && rng() < 0.35) return "shootout";
+    return "clash";
+  };
+
+  const pushPeerDuels = (cands, pool, withTwistMode = "none") => {
+    for (let i = 0; i < pool.length; i++) {
+      for (let j = i + 1; j < pool.length; j++) {
+        const uA = getUnitById(pool[i]);
+        const uB = getUnitById(pool[j]);
+        if (!isPeerPair(uA, uB)) continue;
+        const useTwist =
+          withTwistMode === "always" || (withTwistMode === "half" && rng() < 0.5);
+        const valid = useTwist ? filterValidTwists(twistPool, uA, uB) : [];
+        const twist = valid.length ? pickFrom(valid, rng) : null;
+        const eng = twist ? twist.engagement : defaultEngFor(uA, uB, true);
+        cands.push({
+          uA,
+          cA: 1,
+          uB,
+          cB: 1,
+          rules: { engagement: eng, modsA: twist?.mods || {}, modsB: twist?.mods || {} },
+          twist,
+        });
+      }
+    }
+  };
+
   const builders = [
-    // Stage 1: SKIRMISH (~120–160 pts) — horde/troop infantry vs infantry
+    // Stage 1: SKIRMISH (~40–170 PTS) — 1v1 light hero/walker duel (~22%) or 1 vs horde/troop (cB >= 3)
     () => {
       const sMeta = DUNGEON_STAGES[0];
-      const pool = availIds((u) => u.tier === "horde" || u.tier === "troop");
+      const wantDuel = rng() < 0.22;
       const cands = [];
-      for (let i = 0; i < pool.length; i++) {
-        for (let j = i + 1; j < pool.length; j++) {
-          const uA = getUnitById(pool[i]);
-          const uB = getUnitById(pool[j]);
-          const targetPts = 120 + Math.floor(rng() * 5) * 10;
-          const cA = matchCount(targetPts, uA);
-          const cB = matchCount(targetPts, uB);
-          const eng = rng() < 0.4 ? "shootout" : "clash";
-          cands.push({ uA, cA, uB, cB, rules: { engagement: eng, modsA: {}, modsB: {} }, twist: null });
+      if (wantDuel) {
+        const duelPool = availIds((u) => isSoloUnit(u) && u.pts >= 65 && u.pts <= 170 && !BOSS_IDS.includes(u.id));
+        pushPeerDuels(cands, duelPool, "none");
+      }
+      if (!cands.length) {
+        const anchors = availIds((u) => u.pts >= 35 && u.pts <= 170 && !BOSS_IDS.includes(u.id));
+        const challengers = availIds((u) => !u.unique && (u.tier === "horde" || u.tier === "troop"));
+        for (const aId of anchors) {
+          const uA = getUnitById(aId);
+          for (const bId of challengers) {
+            if (bId === aId) continue;
+            const uB = getUnitById(bId);
+            const cB = matchCount(uA.pts, uB);
+            if (cB < 3) continue;
+            const eng = defaultEngFor(uA, uB, true);
+            cands.push({ uA, cA: 1, uB, cB, rules: { engagement: eng, modsA: {}, modsB: {} }, twist: null });
+          }
         }
       }
       const chosen = pickBalancedMatchup(cands, rng, seedTag, 1);
@@ -1428,23 +1661,27 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
     },
 
-    // Stage 2: ELITE TRIAL (~240–320 pts) — elite/monster/hero anchor vs horde, troop, or peer elite
+    // Stage 2: ELITE TRIAL (~170–315 PTS) — 1v1 peer duel (~25%) or 1 vs 2+ squad/horde
     () => {
       const sMeta = DUNGEON_STAGES[1];
-      const anchors = availIds((u) => u.tier === "elite" || u.tier === "monster" || (u.tier === "hero" && u.pts <= 320));
-      const challengers = availIds((u) => u.tier === "horde" || u.tier === "troop" || u.tier === "elite");
+      const wantDuel = rng() < 0.25;
+      const soloPool = availIds((u) => isSoloUnit(u) && u.pts >= 170 && u.pts <= 315 && !BOSS_IDS.includes(u.id));
       const cands = [];
-      for (const aId of anchors) {
-        const uA = getUnitById(aId);
-        const targetPts = uA.unique ? uA.pts : (240 + Math.floor(rng() * 4) * 25);
-        const cA = matchCount(targetPts, uA);
-        const actualPts = cA * uA.pts;
-        for (const bId of challengers) {
-          if (bId === aId) continue;
-          const uB = getUnitById(bId);
-          const cB = matchCount(actualPts, uB);
-          const eng = (uA.ranged.length === 0 || uB.ranged.length === 0) ? (rng() < 0.5 ? "melee" : "clash") : "clash";
-          cands.push({ uA, cA, uB, cB, rules: { engagement: eng, modsA: {}, modsB: {} }, twist: null });
+      if (wantDuel) {
+        pushPeerDuels(cands, soloPool, "none");
+      }
+      if (!cands.length) {
+        const challengers = availIds((u) => !u.unique && !BOSS_IDS.includes(u.id));
+        for (const aId of soloPool) {
+          const uA = getUnitById(aId);
+          for (const bId of challengers) {
+            if (bId === aId) continue;
+            const uB = getUnitById(bId);
+            const cB = matchCount(uA.pts, uB);
+            if (cB < 2) continue;
+            const eng = defaultEngFor(uA, uB, true);
+            cands.push({ uA, cA: 1, uB, cB, rules: { engagement: eng, modsA: {}, modsB: {} }, twist: null });
+          }
         }
       }
       const chosen = pickBalancedMatchup(cands, rng, seedTag, 2);
@@ -1453,28 +1690,36 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
     },
 
-    // Stage 3: WARP TWIST (~180–440 pts) — heavyweight hero/primarch/monster anchor + active twist from all 12
+    // Stage 3: WARP TWIST (~235–440 PTS) — guaranteed twist from all 12; 1v1 (~25%) or 1 vs 2+
     () => {
       const sMeta = DUNGEON_STAGES[2];
-      const anchors = availIds((u) => (u.tier === "hero" || u.tier === "primarch" || u.tier === "monster") && u.pts >= 180);
-      const challengers = availIds((u) => u.tier === "horde" || u.tier === "troop" || u.tier === "elite");
+      const wantDuel = rng() < 0.25;
+      const soloPool = availIds((u) => isSoloUnit(u) && u.pts >= 235 && u.pts <= 440 && !BOSS_IDS.includes(u.id));
       const cands = [];
-      for (const aId of anchors) {
-        const uA = getUnitById(aId);
-        const actualPts = uA.pts;
-        for (const bId of challengers) {
-          if (bId === aId) continue;
-          const uB = getUnitById(bId);
-          const cB = matchCount(actualPts, uB);
-          const twist = pickFrom(filterValidTwists(twistPool, uA, uB), rng);
-          cands.push({
-            uA,
-            cA: 1,
-            uB,
-            cB,
-            rules: { engagement: twist.engagement, modsA: twist.mods, modsB: twist.mods },
-            twist,
-          });
+      if (wantDuel) {
+        pushPeerDuels(cands, soloPool, "always");
+      }
+      if (!cands.length) {
+        const challengers = availIds((u) => !u.unique && !BOSS_IDS.includes(u.id));
+        for (const aId of soloPool) {
+          const uA = getUnitById(aId);
+          for (const bId of challengers) {
+            if (bId === aId) continue;
+            const uB = getUnitById(bId);
+            const cB = matchCount(uA.pts, uB);
+            if (cB < 2) continue;
+            const valid = filterValidTwists(twistPool, uA, uB);
+            if (!valid.length) continue;
+            const twist = pickFrom(valid, rng);
+            cands.push({
+              uA,
+              cA: 1,
+              uB,
+              cB,
+              rules: { engagement: twist.engagement, modsA: twist.mods, modsB: twist.mods },
+              twist,
+            });
+          }
         }
       }
       const chosen = pickBalancedMatchup(cands, rng, seedTag, 3);
@@ -1483,33 +1728,55 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
     },
 
-    // Stage 4: SUPER-HEAVY (~480–800 pts) — superheavy or big elites, optional twist (~50%)
+    // Stage 4: SUPER-HEAVY (~400–800 PTS) — superheavy solo anchor; 1v1 (~22%) or 1 vs 2+, ~50% twist
     () => {
       const sMeta = DUNGEON_STAGES[3];
-      const anchors = availIds((u) => u.tier === "superheavy" || (u.tier === "elite" && u.isBig));
-      const challengers = availIds((u) => u.tier === "horde" || u.tier === "troop" || u.tier === "elite" || u.tier === "superheavy");
+      const wantDuel = rng() < 0.22;
+      const anchors = availIds((u) => u.tier === "superheavy" && !BOSS_IDS.includes(u.id));
       const cands = [];
-      for (const aId of anchors) {
-        const uA = getUnitById(aId);
-        const targetPts = uA.tier === "superheavy" ? uA.pts : (480 + Math.floor(rng() * 4) * 60);
-        const cA = uA.tier === "superheavy" ? 1 : matchCount(targetPts, uA);
-        const actualPts = cA * uA.pts;
-        for (const bId of challengers) {
-          if (bId === aId) continue;
-          const uB = getUnitById(bId);
-          const cB = matchCount(actualPts, uB);
-          const twist = rng() < 0.5 ? pickFrom(filterValidTwists(twistPool, uA, uB), rng) : null;
-          const eng = twist
-            ? twist.engagement
-            : (uA.ranged.length === 0 || uB.ranged.length === 0 ? (rng() < 0.5 ? "melee" : "clash") : "clash");
-          cands.push({
-            uA,
-            cA,
-            uB,
-            cB,
-            rules: { engagement: eng, modsA: twist?.mods || {}, modsB: twist?.mods || {} },
-            twist,
-          });
+      if (wantDuel) {
+        const peerPool = availIds((u) => (u.tier === "superheavy" || (isSoloUnit(u) && u.pts >= 380)) && !BOSS_IDS.includes(u.id));
+        for (const aId of anchors) {
+          const uA = getUnitById(aId);
+          for (const bId of peerPool) {
+            if (bId === aId) continue;
+            const uB = getUnitById(bId);
+            if (!isPeerPair(uA, uB)) continue;
+            const valid = rng() < 0.5 ? filterValidTwists(twistPool, uA, uB) : [];
+            const twist = valid.length ? pickFrom(valid, rng) : null;
+            const eng = twist ? twist.engagement : defaultEngFor(uA, uB, true);
+            cands.push({
+              uA,
+              cA: 1,
+              uB,
+              cB: 1,
+              rules: { engagement: eng, modsA: twist?.mods || {}, modsB: twist?.mods || {} },
+              twist,
+            });
+          }
+        }
+      }
+      if (!cands.length) {
+        const challengers = availIds((u) => !u.unique && !BOSS_IDS.includes(u.id));
+        for (const aId of anchors) {
+          const uA = getUnitById(aId);
+          for (const bId of challengers) {
+            if (bId === aId) continue;
+            const uB = getUnitById(bId);
+            const cB = matchCount(uA.pts, uB);
+            if (cB < 2) continue;
+            const valid = rng() < 0.5 ? filterValidTwists(twistPool, uA, uB) : [];
+            const twist = valid.length ? pickFrom(valid, rng) : null;
+            const eng = twist ? twist.engagement : defaultEngFor(uA, uB, true);
+            cands.push({
+              uA,
+              cA: 1,
+              uB,
+              cB,
+              rules: { engagement: eng, modsA: twist?.mods || {}, modsB: twist?.mods || {} },
+              twist,
+            });
+          }
         }
       }
       const chosen = pickBalancedMatchup(cands, rng, seedTag, 4);
@@ -1518,7 +1785,7 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
     },
 
-    // Stage 5: COLOSSAL BOSS — rotating BOSS_IDS vs non-unique forces, optional twist (~35%)
+    // Stage 5: COLOSSAL BOSS — rotating BOSS_IDS vs 2+ non-unique forces (or 1v1 peer), optional twist (~35%)
     () => {
       const sMeta = {
         ...DUNGEON_STAGES[4],
@@ -1530,6 +1797,7 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       for (const bId of challengers) {
         const uB = getUnitById(bId);
         const cB = matchCount(boss.pts, uB);
+        if (cB < 2 && !(cB === 1 && isPeerPair(boss, uB))) continue;
         const twist = rng() < 0.35 ? pickFrom(filterValidTwists(twistPool, boss, uB), rng) : null;
         const eng = twist
           ? twist.engagement
@@ -1577,53 +1845,104 @@ export function generateDailyDungeon(dateStr = getTodayDateStr()) {
 }
 
 export function generateEndlessDuel(rng = Math.random, prevKey = "") {
-  const hordeTroop = UNITS.filter((u) => u.tier === "horde" || u.tier === "troop").map((u) => u.id);
-  const heroBrawlPool = UNITS.filter((u) => ["horde", "troop", "elite", "monster", "primarch", "hero"].includes(u.tier)).map((u) => u.id);
-  const superHeavyPool = UNITS.filter((u) => ["horde", "troop", "elite", "superheavy"].includes(u.tier)).map((u) => u.id);
-  const bossChallengers = UNITS.filter((u) => !u.unique && !BOSS_IDS.includes(u.id)).map((u) => u.id);
-
-  const weights = [
-    { label: "SKIRMISH", pts: 150, pool: hordeTroop, isBoss: false },
-    { label: "HERO BRAWL", pts: 380, pool: heroBrawlPool, isBoss: false },
-    { label: "SUPER-HEAVY", pts: 550, pool: superHeavyPool, isBoss: false },
-    { label: "COLOSSAL BOSS", pts: 0, pool: bossChallengers, isBoss: true },
-  ];
-  const bracket = pickFrom(weights, rng);
   const twistPool = Object.values(TWISTS);
+  const allNonBossSolos = UNITS.filter((u) => isSoloUnit(u) && !BOSS_IDS.includes(u.id));
+  const nonUniqueNonBoss = UNITS.filter((u) => !u.unique && !BOSS_IDS.includes(u.id));
+  const hordeTroop = nonUniqueNonBoss.filter((u) => u.tier === "horde" || u.tier === "troop");
   const cands = [];
+  let bracketLabel = "SKIRMISH";
+  let isBoss = false;
 
-  for (let tries = 0; tries < 24; tries++) {
-    let uA, uB;
-    if (bracket.isBoss) {
-      uA = getUnitById(pickFrom(BOSS_IDS, rng));
-      uB = getUnitById(pickFrom(bracket.pool, rng));
-    } else {
-      const pA = pickFrom(bracket.pool, rng);
-      const others = bracket.pool.filter((id) => id !== pA);
-      uA = getUnitById(pA);
-      uB = getUnitById(pickFrom(others, rng));
+  const wantDuel = rng() < 0.22;
+  if (wantDuel) {
+    bracketLabel = "DUEL";
+    const pairs = [];
+    for (let i = 0; i < allNonBossSolos.length; i++) {
+      for (let j = i + 1; j < allNonBossSolos.length; j++) {
+        if (isPeerPair(allNonBossSolos[i], allNonBossSolos[j])) {
+          pairs.push([allNonBossSolos[i], allNonBossSolos[j]]);
+        }
+      }
     }
-    const pairKey = [uA.id, uB.id].sort().join(":");
-    if (pairKey === prevKey && tries < 10) continue;
+    for (let tries = 0; tries < 24 && pairs.length; tries++) {
+      const [uA, uB] = pickFrom(pairs, rng);
+      const pairKey = [uA.id, uB.id].sort().join(":");
+      if (pairKey === prevKey && tries < 10) continue;
+      const validTwists = filterValidTwists(twistPool, uA, uB);
+      const maybeTwist = rng() < 0.4 && validTwists.length ? pickFrom(validTwists, rng) : null;
+      const eng = maybeTwist
+        ? maybeTwist.engagement
+        : (uA.ranged.length === 0 || uB.ranged.length === 0 ? (rng() < 0.35 ? "melee" : "clash") : (rng() < 0.3 ? "shootout" : "clash"));
+      cands.push({
+        uA,
+        cA: 1,
+        uB,
+        cB: 1,
+        rules: { engagement: eng, modsA: maybeTwist?.mods || {}, modsB: maybeTwist?.mods || {} },
+        twist: maybeTwist,
+      });
+    }
+  } else {
+    const brackets = [
+      {
+        label: "SKIRMISH",
+        anchors: UNITS.filter((u) => u.pts >= 35 && u.pts <= 170 && !BOSS_IDS.includes(u.id)),
+        challengers: hordeTroop,
+        minCount: 3,
+        isBoss: false,
+      },
+      {
+        label: "HERO BRAWL",
+        anchors: UNITS.filter((u) => isSoloUnit(u) && u.pts >= 170 && u.pts <= 440 && !BOSS_IDS.includes(u.id)),
+        challengers: nonUniqueNonBoss,
+        minCount: 2,
+        isBoss: false,
+      },
+      {
+        label: "SUPER-HEAVY",
+        anchors: UNITS.filter((u) => u.tier === "superheavy" && !BOSS_IDS.includes(u.id)),
+        challengers: nonUniqueNonBoss,
+        minCount: 2,
+        isBoss: false,
+      },
+      {
+        label: "COLOSSAL BOSS",
+        anchors: BOSS_IDS.map((id) => getUnitById(id)).filter(Boolean),
+        challengers: nonUniqueNonBoss,
+        minCount: 2,
+        isBoss: true,
+      },
+    ];
+    const bracket = pickFrom(brackets, rng);
+    bracketLabel = bracket.label;
+    isBoss = bracket.isBoss;
 
-    const basePts = bracket.isBoss ? uA.pts : (uA.unique ? uA.pts : uB.unique ? uB.pts : bracket.pts);
-    const cA = matchCount(basePts, uA);
-    const cB = matchCount(basePts, uB);
-    const validTwists = filterValidTwists(twistPool, uA, uB);
-    const maybeTwist = rng() < 0.45 && validTwists.length ? pickFrom(validTwists, rng) : null;
-    const eng = maybeTwist ? maybeTwist.engagement : (rng() < 0.35 ? "melee" : "clash");
-    if (eng === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0)) continue;
-    cands.push({
-      uA,
-      cA,
-      uB,
-      cB,
-      rules: { engagement: eng, modsA: maybeTwist?.mods || {}, modsB: maybeTwist?.mods || {} },
-      twist: maybeTwist,
-    });
+    for (let tries = 0; tries < 40; tries++) {
+      const uA = pickFrom(bracket.anchors, rng);
+      const uB = pickFrom(bracket.challengers, rng);
+      if (!uA || !uB || uA.id === uB.id) continue;
+      const pairKey = [uA.id, uB.id].sort().join(":");
+      if (pairKey === prevKey && tries < 12) continue;
+      const cB = matchCount(uA.pts, uB);
+      if (cB < bracket.minCount && !(bracket.isBoss && cB === 1 && isPeerPair(uA, uB))) continue;
+      const validTwists = filterValidTwists(twistPool, uA, uB);
+      const maybeTwist = rng() < 0.45 && validTwists.length ? pickFrom(validTwists, rng) : null;
+      const eng = maybeTwist ? maybeTwist.engagement : (rng() < 0.35 ? "melee" : "clash");
+      if (eng === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0)) continue;
+      cands.push({
+        uA,
+        cA: 1,
+        uB,
+        cB,
+        rules: { engagement: eng, modsA: maybeTwist?.mods || {}, modsB: maybeTwist?.mods || {} },
+        twist: maybeTwist,
+      });
+      if (cands.length >= 20) break;
+    }
   }
+
   const chosen = pickBalancedMatchup(
-    cands.length ? cands : [{ uA: getUnitById("cadian"), cA: 25, uB: getUnitById("ork_boy"), cB: 19, rules: { engagement: "clash", modsA: {}, modsB: {} }, twist: null }],
+    cands.length ? cands : [{ uA: getUnitById("custodian"), cA: 1, uB: getUnitById("cadian"), cB: 8, rules: { engagement: "clash", modsA: {}, modsB: {} }, twist: null }],
     rng,
     `endless::${Math.floor(rng() * 1e9)}`,
     99
@@ -1631,11 +1950,11 @@ export function generateEndlessDuel(rng = Math.random, prevKey = "") {
   const sMeta = {
     id: 0,
     roman: "∞",
-    name: bracket.isBoss ? chosen.uA.shortName.toUpperCase() : bracket.label,
+    name: isBoss ? chosen.uA.shortName.toUpperCase() : bracketLabel,
     ptsLabel: `${fmtNum(chosen.cA * chosen.uA.pts)} PTS`,
     bounty: 1,
-    icon: bracket.isBoss ? "👑" : "⚔️",
-    isBoss: bracket.isBoss,
+    icon: isBoss ? "👑" : "⚔️",
+    isBoss,
   };
   return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
 }

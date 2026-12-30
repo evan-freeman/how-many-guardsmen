@@ -7,6 +7,8 @@ import {
   computeDuelEconomy,
   scoreDuelPick,
   assignMemeCaptions,
+  classifyMatchupScenario,
+  buildMatchupHook,
   getTodayDateStr,
   dayNumberFromDate,
   getRankForScore,
@@ -17,7 +19,7 @@ import {
   fmtHours,
   clamp,
 } from "./engine.js";
-import { DOODLE_IDS, renderDoodleSVG } from "./doodles.js";
+import { DOODLE_IDS, renderDoodleSVG, computePairScale } from "./doodles.js";
 import { createDiceTray } from "./dicetray.js";
 import { sound } from "./audio.js";
 import { simClient } from "./simClient.js";
@@ -47,7 +49,7 @@ import {
 } from "./combatVfx.js";
 
 const $ = (id) => document.getElementById(id);
-const DAILY_SEED_VER = 3;
+const DAILY_SEED_VER = 4;
 const MATH_MODE_KEY = "tiow_math_mode_v1";
 
 const escHtml = (s) =>
@@ -296,15 +298,18 @@ function portraitIdFor(side) {
   return side.unit.id === "intercessor" && side.count === 1 ? "marine" : side.unit.id;
 }
 
-function renderFighterPortrait(slotEl, side, sideKey, salt, mood = "idle") {
+function renderFighterPortrait(slotEl, side, sideKey, salt, mood = "idle", scaleOpts = null) {
   if (!slotEl || !side) return;
   const pid = portraitIdFor(side);
-  const artKey = `doodle:${salt}:${sideKey}:${pid}:${mood}`;
+  const scaleTag = scaleOpts && Number.isFinite(scaleOpts.scale)
+    ? `${scaleOpts.scale.toFixed(3)}:${scaleOpts.heightIn}`
+    : "1";
+  const artKey = `doodle:${salt}:${sideKey}:${pid}:${mood}:${scaleTag}`;
   slotEl.classList.toggle("is-ko", mood === "ko");
   slotEl.classList.toggle("is-victory", mood === "victory");
   if (slotEl.dataset.artKey === artKey && slotEl.childElementCount > 0) return;
   slotEl.dataset.artKey = artKey;
-  slotEl.innerHTML = renderDoodleSVG(pid, sideKey, mood);
+  slotEl.innerHTML = renderDoodleSVG(pid, sideKey, mood, scaleOpts);
 }
 
 function extractBubble(svg) {
@@ -320,6 +325,7 @@ function renderGallery() {
     const unit = getUnitById(id);
     const name = unit?.name || id;
     const faction = unit?.faction || "";
+    const sizeInfo = unit ? ` &middot; ${unit.heightIn}&quot; &middot; ${unit.baseMm}mm` : "";
     const idleA = renderDoodleSVG(id, "A", "idle");
     const victoryA = renderDoodleSVG(id, "A", "victory");
     const koA = renderDoodleSVG(id, "A", "ko");
@@ -328,7 +334,7 @@ function renderGallery() {
       <article class="gallery-card">
         <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px;">
           <strong class="font-display" style="font-size:0.95rem; color:var(--parchment);">${name}</strong>
-          <span class="font-mono-num" style="font-size:0.62rem; color:var(--muted);">${id} &middot; ${faction}</span>
+          <span class="font-mono-num" style="font-size:0.62rem; color:var(--muted);">${id} &middot; ${faction}${sizeInfo}</span>
         </div>
         <div class="gallery-label" style="text-align:left;">idle: &ldquo;${extractBubble(idleA)}&rdquo; &middot; win: &ldquo;${extractBubble(victoryA)}&rdquo; &middot; ko: &ldquo;${extractBubble(koA)}&rdquo;</div>
         <div class="gallery-variants">
@@ -371,6 +377,8 @@ function setLoading(isLoading, msg = "⚙ COGITATING MATCHUP...") {
     prompt.classList.add("is-clashing");
     textEl.textContent = msg;
     if (keysEl) keysEl.classList.add("hidden");
+  } else if (!isLoading) {
+    updatePickPrompt();
   }
   const nextBtn = $("btn-next");
   if (nextBtn) nextBtn.disabled = isLoading;
@@ -545,7 +553,7 @@ async function loadDailyDate(dateStr, isArchive = false) {
     if (mySeq !== loadSeq) return;
     setLoading(false);
     state.loadError = String(err?.message || err);
-    $("pick-prompt-text").textContent = "Simulation error — please reload.";
+    updatePickPrompt();
   }
 }
 
@@ -599,6 +607,8 @@ async function loadIncomingChallenge(decoded) {
           : null),
       duel,
       captions: assignMemeCaptions(sA, sB, Math.random),
+      scenario: classifyMatchupScenario(sA, sB),
+      hook: buildMatchupHook(sA, sB),
     };
     setLoading(false);
     renderMain();
@@ -856,22 +866,47 @@ function bindEvents() {
   });
 }
 
-function applyForceCountUI(sideKey, count, subLabel) {
+function applyForceCountUI(sideKey, count, subLabel, scenario = null) {
   const k = sideKey.toLowerCase();
   const crest = $(`count-crest-${k}`);
   const stack = $(`stack-${k}`);
   const pill = $(`count-pill-${k}`);
   const n = Math.max(1, Math.round(count));
+  const scenKey = scenario?.key || "clash";
+  const isSoloSide = (scenKey === "raid" || scenKey === "horde") && scenario?.soloSide === sideKey;
+  const isSwarmSide = (scenKey === "raid" || scenKey === "horde") && scenario?.swarmSide === sideKey;
+
   if (crest) {
-    crest.textContent = `${fmtNum(n)}×`;
-    crest.classList.toggle("is-solo", n === 1);
+    crest.classList.remove("is-solo", "crest-solo-ring", "crest-boss", "crest-raid-tactical", "crest-horde-stamp");
+    if (scenKey === "duel") {
+      crest.textContent = "SOLO";
+      crest.classList.add("is-solo", "crest-solo-ring");
+    } else if (isSoloSide) {
+      crest.textContent = "👑 1×";
+      crest.classList.add("is-solo", "crest-boss");
+    } else if (scenKey === "raid" && isSwarmSide) {
+      crest.textContent = `${fmtNum(n)}×`;
+      crest.classList.add("crest-raid-tactical");
+    } else if (scenKey === "horde" && isSwarmSide) {
+      crest.textContent = `${fmtNum(n)}×`;
+      crest.classList.add("crest-horde-stamp");
+    } else {
+      crest.textContent = `${fmtNum(n)}×`;
+      crest.classList.toggle("is-solo", n === 1);
+    }
     crest.setAttribute("aria-label", `${n} ${n === 1 ? "model" : "models"}`);
   }
   if (stack) {
-    stack.classList.remove("stack-squad", "stack-horde", "stack-swarm");
-    if (n >= 100) stack.classList.add("stack-swarm");
-    else if (n >= 20) stack.classList.add("stack-horde");
-    else if (n >= 2) stack.classList.add("stack-squad");
+    stack.classList.remove("stack-squad", "stack-horde", "stack-swarm", "stack-raid-bold", "stack-horde-bold");
+    if (scenKey === "raid" && isSwarmSide) {
+      stack.classList.add("stack-raid-bold");
+    } else if (scenKey === "horde" && isSwarmSide) {
+      stack.classList.add("stack-horde-bold");
+    } else if (scenKey !== "duel") {
+      if (n >= 100) stack.classList.add("stack-swarm");
+      else if (n >= 20) stack.classList.add("stack-horde");
+      else if (n >= 2) stack.classList.add("stack-squad");
+    }
   }
   if (pill && typeof subLabel === "string") {
     pill.textContent = subLabel;
@@ -966,9 +1001,20 @@ function buildUnitBadges(u, engagement = "clash", twist = null, mathMode = false
   return badges.slice(0, mathMode ? 4 : 3);
 }
 
-function renderUnitBadges(el, unit, engagement, twist) {
+function renderUnitBadges(el, unit, engagement, twist, scenario = null, sideKey = "", count = 1) {
   if (!el) return;
   const list = buildUnitBadges(unit, engagement, twist, state.mathMode);
+  if (scenario?.key === "horde" && scenario.swarmSide === sideKey) {
+    const waveLabel = scenario.isArmoredColumn ? "COLUMN" : `WAVE ×${fmtNum(count)}`;
+    list.push({
+      shortLabel: waveLabel,
+      label: scenario.isArmoredColumn ? `ARMORED ${waveLabel}` : waveLabel,
+      cls: "kw-wave",
+      title: scenario.isArmoredColumn
+        ? `Armored column of ${fmtNum(count)} heavy war machines`
+        : `Horde swarm of ${fmtNum(count)} models`,
+    });
+  }
   el.innerHTML = list
     .map((b) => `<span class="kw-badge ${b.cls}" title="${escHtml(b.title)}">${escHtml(state.mathMode ? b.label : b.shortLabel)}</span>`)
     .join("");
@@ -980,7 +1026,7 @@ const TWIST_VISUALS = {
     icon: "⚡",
     tag: "🚫 ALL INVULNS OFF",
     vsChip: "NO INVULN",
-    verb: "FIGHT ⚡",
+    verb: "PICK ⚡",
     ctaCls: "cta-railgun",
     prompt: "⚡ ALL SHIELDS OFF — PICK WINNER",
     promptCls: "is-railgun",
@@ -990,7 +1036,7 @@ const TWIST_VISUALS = {
     icon: "🛡",
     tag: "BOTH GET 4++",
     vsChip: "+4++",
-    verb: "FIGHT 🛡",
+    verb: "PICK 🛡",
     ctaCls: "cta-shoot",
   },
   glass_cannon: {
@@ -998,7 +1044,7 @@ const TWIST_VISUALS = {
     icon: "💀",
     tag: "+1 TO ALL WOUNDS",
     vsChip: "+1 WND",
-    verb: "FIGHT 💀",
+    verb: "PICK 💀",
     ctaCls: "cta-melee",
   },
   devastating_storm: {
@@ -1006,7 +1052,7 @@ const TWIST_VISUALS = {
     icon: "💥",
     tag: "6s BYPASS SAVES",
     vsChip: "DEV 6s",
-    verb: "FIGHT 💥",
+    verb: "PICK 💥",
     ctaCls: "cta-melee",
   },
   lethal_surge: {
@@ -1014,7 +1060,7 @@ const TWIST_VISUALS = {
     icon: "☠",
     tag: "6s AUTO-WOUND",
     vsChip: "LETHAL",
-    verb: "FIGHT ☠",
+    verb: "PICK ☠",
     ctaCls: "",
   },
   fishing_sixes: {
@@ -1022,7 +1068,7 @@ const TWIST_VISUALS = {
     icon: "✦",
     tag: "6s BONUS HITS",
     vsChip: "SUST 6s",
-    verb: "FIGHT ✦",
+    verb: "PICK ✦",
     ctaCls: "cta-shoot",
   },
   rf_ambush: {
@@ -1030,7 +1076,7 @@ const TWIST_VISUALS = {
     icon: "»",
     tag: "RAPID FIRE T1",
     vsChip: "RF T1",
-    verb: "FIGHT »",
+    verb: "PICK »",
     ctaCls: "",
   },
   take_aim_orders: {
@@ -1038,7 +1084,7 @@ const TWIST_VISUALS = {
     icon: "🎯",
     tag: "GUNS · +1 HIT",
     vsChip: '24" +1',
-    verb: "SHOOT 🎯",
+    verb: "PICK 🎯",
     ctaCls: "cta-shoot",
     prompt: "🎯 TAKE AIM — PICK YOUR SHOOTER",
     promptCls: "is-shootout",
@@ -1048,7 +1094,7 @@ const TWIST_VISUALS = {
     icon: "🌫",
     tag: "-1 HIT + COVER",
     vsChip: "FOG",
-    verb: "FIGHT 🌫",
+    verb: "PICK 🌫",
     ctaCls: "",
   },
   fortified_cover: {
@@ -1056,7 +1102,7 @@ const TWIST_VISUALS = {
     icon: "🧱",
     tag: "+1 COVER SAVE",
     vsChip: "COVER",
-    verb: "FIGHT ⚔",
+    verb: "PICK ⚔",
     ctaCls: "",
   },
 };
@@ -1069,7 +1115,7 @@ function getTwistVisual(twist) {
     icon: "🔥",
     tag: String(twist.shortDesc || "WARP TWIST").toUpperCase(),
     vsChip: "TWIST",
-    verb: "FIGHT ⚡",
+    verb: "PICK ⚡",
     ctaCls: "cta-railgun",
   };
 }
@@ -1155,42 +1201,23 @@ function updatePickPrompt() {
   const prompt = $("pick-prompt");
   const textEl = $("pick-prompt-text");
   const keysEl = $("pick-prompt-keys");
-  const m = currentMatch();
-  const isBoss = Boolean(m?.stage?.isBoss);
+  if (!prompt || !textEl) return;
 
-  const showPrompt = state.phase === "pick" || state.phase === "clashing";
+  const hasError = Boolean(state.loadError);
+  const showPrompt = state.loading || hasError || state.phase === "clashing";
   prompt.classList.toggle("hidden", !showPrompt);
   if (!showPrompt) return;
 
-  const engId = m?.rules?.engagement || "clash";
-  const twVis = getTwistVisual(m?.twist);
-  const showModeStyle = state.phase === "pick" && !state.loading && !isBoss;
-  prompt.classList.toggle("is-boss", isBoss && state.phase === "pick" && !state.loading);
+  prompt.classList.remove("is-boss", "is-railgun", "is-shootout", "is-melee");
   prompt.classList.toggle("is-clashing", state.phase === "clashing" || state.loading);
-  prompt.classList.toggle("is-railgun", showModeStyle && twVis?.promptCls === "is-railgun");
-  prompt.classList.toggle("is-shootout", showModeStyle && (twVis?.promptCls === "is-shootout" || (!twVis && engId === "shootout")));
-  prompt.classList.toggle("is-melee", showModeStyle && !twVis && engId === "melee");
+  if (keysEl) keysEl.classList.add("hidden");
 
   if (state.loading) {
-    keysEl.classList.add("hidden");
+    if (!textEl.textContent) textEl.textContent = "⚙ COGITATING MATCHUP...";
+  } else if (hasError) {
+    textEl.textContent = "Simulation error — please reload.";
   } else if (state.phase === "clashing") {
     textEl.textContent = "🎲 ROLLING DICE… (TAP TO SKIP)";
-    keysEl.classList.add("hidden");
-  } else if (isBoss) {
-    textEl.textContent = `👑 ${m.stage.name} BOSS`;
-    keysEl.classList.remove("hidden");
-  } else if (twVis?.prompt) {
-    textEl.textContent = twVis.prompt;
-    keysEl.classList.remove("hidden");
-  } else if (engId === "shootout") {
-    textEl.textContent = "🎯 PICK YOUR SHOOTER";
-    keysEl.classList.remove("hidden");
-  } else if (engId === "melee") {
-    textEl.textContent = "🪓 PICK YOUR BRAWLER";
-    keysEl.classList.remove("hidden");
-  } else {
-    textEl.textContent = "PICK YOUR WINNER";
-    keysEl.classList.remove("hidden");
   }
 }
 
@@ -1316,17 +1343,22 @@ function renderMain() {
     updatePickPrompt();
     return;
   }
-  const { sideA, sideB, rules, twist, duel, captions, stage } = m;
+  const { sideA, sideB, rules, twist, duel, stage } = m;
+  const scenario = m.scenario || classifyMatchupScenario(sideA, sideB);
+  const hook = m.hook || buildMatchupHook(sideA, sideB);
+  const pairScale = computePairScale(sideA.unit, sideB.unit);
 
   const engagementId = rules.engagement || "clash";
   const hasRuleTwist = Boolean(twist && Object.keys(twist.mods || {}).length > 0);
   const twVis = getTwistVisual(twist);
   document.body.dataset.engagement = engagementId;
   document.body.dataset.twistTheme = twVis ? twVis.theme : "";
+  document.body.dataset.scenario = scenario.key;
   const arenaFrame = $("arena-frame");
   arenaFrame.dataset.engagement = engagementId;
   arenaFrame.dataset.twist = hasRuleTwist ? twist.id : "";
   arenaFrame.dataset.twistTheme = twVis ? twVis.theme : "";
+  arenaFrame.dataset.scenario = scenario.key;
   arenaFrame.classList.toggle("boss-stage", Boolean(stage.isBoss));
 
   // Option 5: Full-bleed Arena Marquee Band (Warp Twist overrides into hazard/themed band)
@@ -1368,7 +1400,25 @@ function renderMain() {
     }
   }
 
-  // Center VS mode chip + adaptive card CTA verbs
+  // Stage 1: Borderless Color-Split Poster Headline (Proposal C)
+  const hookEl = $("matchup-hook");
+  if (hookEl) {
+    const grudgeHtml = hook.isGrudge
+      ? `<span class="hk-grudge">★ GRUDGE</span> ${hook.prefix ? `<span class="hk-pre">${escHtml(hook.prefix)}</span> ` : ""}`
+      : "";
+    const partAHtml = `<span class="${hook.aIsBoi ? "hk-boi" : "hk-a"}">${escHtml(hook.partA)}</span>`;
+    const partBHtml = `<span class="${hook.bIsBoi ? "hk-boi" : "hk-b"}">${escHtml(hook.partB)}</span>`;
+    hookEl.innerHTML = `${grudgeHtml}${partAHtml} <span class="hk-vs">vs.</span> ${partBHtml}`;
+    hookEl.classList.toggle("is-grudge", Boolean(hook.isGrudge));
+    hookEl.title = hook.plainText || "";
+  }
+
+  // Center VS scenario + mode chips + adaptive card PICK verbs
+  const scenChip = $("vs-scenario-chip");
+  if (scenChip) {
+    scenChip.textContent = `${scenario.icon} ${scenario.chip}`;
+    scenChip.className = `vs-scenario-chip font-display is-scen-${scenario.key}`;
+  }
   const vsChip = $("vs-mode-chip");
   if (vsChip) {
     if (twVis) {
@@ -1385,7 +1435,7 @@ function renderMain() {
       vsChip.className = "vs-mode-chip font-display is-eng-clash";
     }
   }
-  const ctaVerb = twVis?.verb || (engagementId === "shootout" ? "SHOOT 🎯" : engagementId === "melee" ? "BRAWL 🪓" : "FIGHT ⚔");
+  const ctaVerb = twVis?.verb || (engagementId === "shootout" ? "PICK 🎯" : engagementId === "melee" ? "PICK 🪓" : "PICK ⚔");
   const ctaModCls = twVis?.ctaCls || (engagementId === "shootout" ? "cta-shoot" : engagementId === "melee" ? "cta-melee" : "");
   const ctaClass = ctaModCls ? `card-cta font-display ${ctaModCls}` : "card-cta font-display";
   if ($("cta-a")) $("cta-a").className = ctaClass;
@@ -1408,8 +1458,15 @@ function renderMain() {
     cardA.className = "fighter-card card-a selectable";
     cardB.className = "fighter-card card-b selectable";
   }
+  const isDuelScen = scenario.key === "duel";
+  const isSoloA = (scenario.key === "raid" || scenario.key === "horde") && scenario.soloSide === "A";
+  const isSoloB = (scenario.key === "raid" || scenario.key === "horde") && scenario.soloSide === "B";
+  cardA.classList.toggle("is-champ", isDuelScen);
+  cardB.classList.toggle("is-champ", isDuelScen);
+  cardA.classList.toggle("is-boss", isSoloA);
+  cardB.classList.toggle("is-boss", isSoloB);
 
-  // Bespoke Napkin / Flork Doodles: winner gets VICTORY crown/sparkles, KO loser gets KO doodle!
+  // Bespoke Napkin / Flork Doodles with Option 1 true-scale zoom + margin ruler
   const salt = `${state.mode}-${state.activeDateStr}-${state.floorIdx}-${sideA.unit.id}-${sideB.unit.id}`;
   const isTimeDecision = Boolean(duel.endedByTime);
   let moodA = "idle";
@@ -1423,35 +1480,28 @@ function renderMain() {
       moodA = isTimeDecision ? "idle" : "ko";
     }
   }
-  renderFighterPortrait($("portrait-a"), sideA, "A", salt, moodA);
-  renderFighterPortrait($("portrait-b"), sideB, "B", salt, moodB);
+  renderFighterPortrait($("portrait-a"), sideA, "A", salt, moodA, pairScale.a);
+  renderFighterPortrait($("portrait-b"), sideB, "B", salt, moodB, pairScale.b);
 
   // Count crest + stacked deck + points strip (PTS shown in Math Mode)
   const ptsA = Math.round(sideA.count * sideA.unit.pts);
   const ptsB = Math.round(sideB.count * sideB.unit.pts);
-  applyForceCountUI("A", sideA.count, `${fmtNum(ptsA)} PTS`);
-  applyForceCountUI("B", sideB.count, `${fmtNum(ptsB)} PTS`);
+  applyForceCountUI("A", sideA.count, `${fmtNum(ptsA)} PTS`, scenario);
+  applyForceCountUI("B", sideB.count, `${fmtNum(ptsB)} PTS`, scenario);
 
   $("name-a").textContent = sideA.count === 1 ? sideA.unit.name : sideA.unit.plural;
   $("name-b").textContent = sideB.count === 1 ? sideB.unit.name : sideB.unit.plural;
-  renderUnitBadges($("badges-a"), sideA.unit, engagementId, twist);
-  renderUnitBadges($("badges-b"), sideB.unit, engagementId, twist);
+  renderUnitBadges($("badges-a"), sideA.unit, engagementId, twist, scenario, "A", sideA.count);
+  renderUnitBadges($("badges-b"), sideB.unit, engagementId, twist, scenario, "B", sideB.count);
   renderCardImpact($("impact-a"), sideA.unit, engagementId, twist);
   renderCardImpact($("impact-b"), sideB.unit, engagementId, twist);
-
-  const capA = $("caption-a");
-  const capB = $("caption-b");
-  capA.textContent = captions.a;
-  capB.textContent = captions.b;
-  capA.className = `meme-caption is-${captions.aStyle}`;
-  capB.className = `meme-caption is-${captions.bStyle}`;
 
   const bountyEl = $("vs-bounty");
   if (state.mode === "daily") {
     bountyEl.textContent = `+${fmtNum(stage.bounty)} PTS`;
     bountyEl.classList.add("is-daily");
   } else {
-    bountyEl.textContent = state.mode === "challenge" ? "DUEL" : "STREAK +1";
+    bountyEl.textContent = state.mode === "challenge" ? "CUSTOM" : "STREAK +1";
     bountyEl.classList.remove("is-daily");
   }
 
@@ -2115,23 +2165,24 @@ function triggerDuelClash(overrideResult = null) {
       : `${fmtNum(endWB)} W`;
 
     const salt = `${state.mode}-${state.activeDateStr}-${state.floorIdx}-${sideA.unit.id}-${sideB.unit.id}`;
+    const pairScale = computePairScale(sideA.unit, sideB.unit);
     if (duel.winner === "A") {
       $("card-a").classList.add("card-victor");
-      renderFighterPortrait($("portrait-a"), sideA, "A", salt, "victory");
+      renderFighterPortrait($("portrait-a"), sideA, "A", salt, "victory", pairScale.a);
       if (duel.endedByTime) {
         $("card-b").classList.add("card-outscored");
       } else {
         $("card-b").classList.add("card-defeated");
-        renderFighterPortrait($("portrait-b"), sideB, "B", salt, "ko");
+        renderFighterPortrait($("portrait-b"), sideB, "B", salt, "ko", pairScale.b);
       }
     } else {
       $("card-b").classList.add("card-victor");
-      renderFighterPortrait($("portrait-b"), sideB, "B", salt, "victory");
+      renderFighterPortrait($("portrait-b"), sideB, "B", salt, "victory", pairScale.b);
       if (duel.endedByTime) {
         $("card-a").classList.add("card-outscored");
       } else {
         $("card-a").classList.add("card-defeated");
-        renderFighterPortrait($("portrait-a"), sideA, "A", salt, "ko");
+        renderFighterPortrait($("portrait-a"), sideA, "A", salt, "ko", pairScale.a);
       }
     }
   };

@@ -91,11 +91,14 @@
           <span id="encounter-tag" class="encounter-tag font-display">T1 🎯 &rarr; T2+ ⚔️</span>
         </div>
 
+        <!-- Stage 1: Borderless Color-Split Poster Headline (Proposal C) -->
+        <div id="matchup-hook" class="matchup-hook" aria-live="polite"></div>
+
         <div id="vs-stage-wrap" class="vs-stage-wrap">
           <div class="vs-grid">
             <!-- Contender A Card Stack -->
             <div id="stack-a" class="card-stack card-stack-a">
-              <article id="card-a" class="fighter-card card-a selectable" role="button" tabindex="0" aria-pressed="false" aria-label="Fight with contender A">
+              <article id="card-a" class="fighter-card card-a selectable" role="button" tabindex="0" aria-pressed="false" aria-label="Pick contender A">
                 <div id="count-crest-a" class="count-crest font-display" aria-label="Side A model count">22×</div>
                 <span class="rivet tl"></span><span class="rivet tr"></span>
                 <span class="rivet bl"></span><span class="rivet br"></span>
@@ -108,7 +111,6 @@
                 <div class="fighter-meta">
                   <h2 id="name-a" class="fighter-name font-display">CONTENDER A</h2>
                   <div id="badges-a" class="unit-badges" aria-label="Side A unit keywords"></div>
-                  <p id="caption-a" class="meme-caption"></p>
                   <div class="hp-wrap">
                     <div class="hp-track">
                       <div id="hp-ghost-a" class="hp-ghost"></div>
@@ -116,7 +118,7 @@
                     </div>
                     <div id="hp-text-a" class="hp-text font-mono-num"></div>
                   </div>
-                  <div id="cta-a" class="card-cta font-display" aria-hidden="true"><span id="cta-verb-a">FIGHT ⚔</span> <kbd class="cta-key">A</kbd></div>
+                  <div id="cta-a" class="card-cta font-display" aria-hidden="true"><span id="cta-verb-a">PICK ⚔</span> <kbd class="cta-key">A</kbd></div>
                 </div>
               </article>
             </div>
@@ -124,13 +126,14 @@
             <!-- Center VS Emblem -->
             <div class="vs-emblem-wrap" aria-hidden="true">
               <div class="vs-emblem">VS</div>
+              <div id="vs-scenario-chip" class="vs-scenario-chip font-display">⚔ 1v1 DUEL</div>
               <div id="vs-mode-chip" class="vs-mode-chip font-display">T1🎯→T2⚔</div>
               <div id="vs-bounty" class="vs-bounty font-mono-num">+600 PTS</div>
             </div>
 
             <!-- Contender B Card Stack -->
             <div id="stack-b" class="card-stack card-stack-b">
-              <article id="card-b" class="fighter-card card-b selectable" role="button" tabindex="0" aria-pressed="false" aria-label="Fight with contender B">
+              <article id="card-b" class="fighter-card card-b selectable" role="button" tabindex="0" aria-pressed="false" aria-label="Pick contender B">
                 <div id="count-crest-b" class="count-crest font-display" aria-label="Side B model count">1×</div>
                 <span class="rivet tl"></span><span class="rivet tr"></span>
                 <span class="rivet bl"></span><span class="rivet br"></span>
@@ -143,7 +146,6 @@
                 <div class="fighter-meta">
                   <h2 id="name-b" class="fighter-name font-display">CONTENDER B</h2>
                   <div id="badges-b" class="unit-badges" aria-label="Side B unit keywords"></div>
-                  <p id="caption-b" class="meme-caption"></p>
                   <div class="hp-wrap">
                     <div class="hp-track">
                       <div id="hp-ghost-b" class="hp-ghost"></div>
@@ -151,7 +153,7 @@
                     </div>
                     <div id="hp-text-b" class="hp-text font-mono-num"></div>
                   </div>
-                  <div id="cta-b" class="card-cta font-display" aria-hidden="true"><span id="cta-verb-b">FIGHT ⚔</span> <kbd class="cta-key">B</kbd></div>
+                  <div id="cta-b" class="card-cta font-display" aria-hidden="true"><span id="cta-verb-b">PICK ⚔</span> <kbd class="cta-key">B</kbd></div>
                 </div>
               </article>
             </div>
@@ -196,10 +198,10 @@
         </div>
       </section>
 
-      <!-- Single-Line Pick / Clashing Prompt Strip -->
-      <div id="pick-prompt" class="pick-prompt font-display" role="status" aria-live="polite">
-        <span id="pick-prompt-text">PICK YOUR WINNER</span>
-        <span id="pick-prompt-keys" class="prompt-keys" aria-hidden="true"><kbd>A</kbd> / <kbd>B</kbd></span>
+      <!-- Single-Line Status Prompt Strip (shown only during loading, clash, or errors) -->
+      <div id="pick-prompt" class="pick-prompt font-display hidden" role="status" aria-live="polite">
+        <span id="pick-prompt-text"></span>
+        <span id="pick-prompt-keys" class="prompt-keys hidden" aria-hidden="true"><kbd>A</kbd> / <kbd>B</kbd></span>
       </div>
 
       <!-- Ultra-Compact Bottom Deck: Reveal State -->
