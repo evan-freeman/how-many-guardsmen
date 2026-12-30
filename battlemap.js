@@ -1,6 +1,14 @@
 // M6 Pre-Baked Top-Down Tabletop / Mini-RTS Battle Visualizer.
 // Pure ES module using HTML5 <canvas> with zero external dependencies.
 
+import {
+  getRangedProfile,
+  getMeleeProfile,
+  drawTorrentCone,
+  drawBlastRing,
+  drawMeleeAttack,
+} from "./combatVfx.js";
+
 const LOGICAL_W = 480;
 const LOGICAL_H = 300;
 const GRID_STEP = 48; // 6" tabletop grid (480px = 60" classic width)
@@ -217,8 +225,11 @@ function generateFormation(side, unit, count, timeline, rngSeed) {
   const isClustered = k < count;
   const r = isClustered ? Math.max(baseRadius(unit), 9.6) : baseRadius(unit);
   const accent = unit?.accent || (isA ? "#D4A843" : "#C8322B");
-  const projectile = unit?.projectile || "bolt";
-  const hasRanged = Array.isArray(unit?.ranged) ? unit.ranged.length > 0 : true;
+  const rangedProfile = getRangedProfile(unit);
+  const meleeProfile = getMeleeProfile(unit);
+  const projectile = rangedProfile.rangedKind || unit?.projectile || "bolt";
+  const hasRanged = rangedProfile.hasRanged;
+  const hasBgnt = rangedProfile.hasBgnt;
   const isBig = Boolean(unit?.isBig) || (unit?.baseMm || 0) >= 80;
   const isTitan = isBig && isTitanSilhouette(unit);
 
@@ -352,7 +363,10 @@ function generateFormation(side, unit, count, timeline, rngSeed) {
     isBig,
     accent,
     projectile,
+    rangedProfile,
+    meleeProfile,
     hasRanged,
+    hasBgnt,
     tokens,
   };
 }
@@ -1254,6 +1268,7 @@ export function createBattleMap(containerEl, opts = {}) {
   let destroyed = false;
   let endPulsePhase = 0;
   let lastRoundText = "";
+  let lastPhaseKey = "";
   let lastCountAText = "";
   let lastCountBText = "";
   let lastSoundRound = -1;
@@ -1398,6 +1413,36 @@ export function createBattleMap(containerEl, opts = {}) {
       lastRoundText = rText;
       if (typeof options.onRound === "function") options.onRound(dispR, maxR);
     }
+    let phaseLabel = "🎯 SHOOTOUT";
+    let phaseCls = "is-phase-shoot";
+    if (sim.mode === "shootout") {
+      phaseLabel = "🎯 SHOOTOUT";
+      phaseCls = "is-phase-shoot";
+    } else if (sim.mode === "melee") {
+      if (currentTurn < 0.72) {
+        phaseLabel = "⚡ CHARGE!";
+        phaseCls = "is-phase-charge";
+      } else {
+        phaseLabel = "🪓 MELEE BRAWL";
+        phaseCls = "is-phase-melee";
+      }
+    } else if (currentTurn < 1.0) {
+      phaseLabel = "🎯 T1 SHOOTING";
+      phaseCls = "is-phase-shoot";
+    } else if (currentTurn < 2.0) {
+      phaseLabel = "⚡ CHARGING!";
+      phaseCls = "is-phase-charge";
+    } else {
+      phaseLabel = (sim.forceA.hasBgnt || sim.forceB.hasBgnt) ? "⚔️ MELEE · BIG GUNS" : "⚔️ MELEE BRAWL";
+      phaseCls = "is-phase-melee";
+    }
+    const phaseKey = `${phaseCls}:${phaseLabel}`;
+    if (phaseKey !== lastPhaseKey) {
+      phaseEl.textContent = phaseLabel;
+      phaseEl.className = `battlemap-phase font-display ${phaseCls}`;
+      phaseEl.title = sim.twistLabel ? `${phaseLabel} · ${sim.twistLabel}` : phaseLabel;
+      lastPhaseKey = phaseKey;
+    }
     const finished = currentTurn >= sim.maxTurn - 0.001;
     const calcLiveCount = (force, models, pct, otherSide) => {
       if (finished && sim.winner === otherSide && !sim.endedByTime) return 0;
@@ -1434,7 +1479,9 @@ export function createBattleMap(containerEl, opts = {}) {
       const isMeleePhase =
         mode === "melee" ? t >= 0.72 : mode === "clash" ? t >= 2.0 : false;
       const isChargeWindow = mode === "clash" && t >= 1.0 && t < 2.0;
-      const kind = attacker.projectile || "bolt";
+      const rp = attacker.rangedProfile || getRangedProfile(attacker.unit);
+      const mp = attacker.meleeProfile || getMeleeProfile(attacker.unit);
+      const kind = rp.rangedKind || attacker.projectile || "bolt";
       const rng = mulberry32((sim.seed ^ sideSeed ^ (roundIdx * 2654435761)) >>> 0);
 
       // Melee-only units (and Melee Pit charge-in before 0.72) do not fire ranged tracers
@@ -1478,45 +1525,96 @@ export function createBattleMap(containerEl, opts = {}) {
         const jitterX = (rng() - 0.5) * dst.tok.r * 0.7;
         const jitterY = (rng() - 0.5) * dst.tok.r * 0.7;
 
+        let shotWasBgnt = false;
+        let shotWasTorrent = false;
+        let shotKind = kind;
         if (isMeleePhase) {
-          // Close-quarters melee slash arcs at contact edge + sidearm tracer only if hasRanged outside Melee Pit
-          if (i % 3 === 0 && attacker.hasRanged && mode !== "melee") {
+          // Close-quarters melee archetype swings; point-blank ranged only for Big Guns Never Tire (matches engine.js!)
+          if (i % 3 === 0 && attacker.hasBgnt && mode !== "melee") {
+            shotWasBgnt = true;
+            shotKind = rp.bgntKind || kind;
+            shotWasTorrent = shotKind === "torrent";
             if (u >= 0 && u <= 1) {
-              drawProjectileVfx(ctx, kind, src.x, src.y, dst.x, dst.y, u, src.tok.dir, rotSeed, attacker.accent);
+              if (shotWasTorrent) {
+                drawTorrentCone(ctx, src.x + src.tok.dir * src.tok.r * 0.45, src.y, dst.x + jitterX, dst.y + jitterY, u, rp.torrentColor, attacker.isBig ? 1.05 : 0.8);
+              } else {
+                drawProjectileVfx(ctx, shotKind, src.x, src.y, dst.x + jitterX, dst.y + jitterY, u, src.tok.dir, rotSeed, attacker.accent);
+              }
             }
-          } else {
-            const mx = lerp(src.x, dst.x, 0.56);
-            const my = lerp(src.y, dst.y, 0.56);
-            drawMeleeSlash(ctx, mx, my, src.tok.dir, u, attacker.accent, attacker.isBig ? 1.45 : 1);
-          }
-        } else if (!isChargeWindow || i % 2 === 0) {
-          if (u >= 0 && u <= 1) {
-            drawProjectileVfx(
+          } else if (u >= 0 && u <= 1) {
+            drawMeleeAttack(
               ctx,
-              kind,
-              src.x + src.tok.dir * src.tok.r * 0.6,
+              mp.kind,
+              src.x,
               src.y,
-              dst.x + jitterX,
-              dst.y + jitterY,
+              dst.x,
+              dst.y,
               u,
               src.tok.dir,
               rotSeed,
-              attacker.accent
+              mp.color,
+              attacker.isBig ? 1.2 : 0.85,
+              mp.isTitan
             );
+          }
+        } else if (!isChargeWindow || i % 2 === 0) {
+          if (u >= 0 && u <= 1) {
+            if (rp.hasTorrent && (rp.rangedKind === "torrent" || i % 2 === 0)) {
+              shotWasTorrent = true;
+              drawTorrentCone(
+                ctx,
+                src.x + src.tok.dir * src.tok.r * 0.5,
+                src.y,
+                dst.x + jitterX,
+                dst.y + jitterY,
+                u,
+                rp.torrentColor,
+                attacker.isBig ? 1.15 : 0.85
+              );
+            } else {
+              drawProjectileVfx(
+                ctx,
+                kind,
+                src.x + src.tok.dir * src.tok.r * 0.6,
+                src.y,
+                dst.x + jitterX,
+                dst.y + jitterY,
+                u,
+                src.tok.dir,
+                rotSeed,
+                attacker.accent
+              );
+            }
           }
         }
 
-        // Brief impact flash right as projectile or slash hits target
+        // Brief impact flash or AOE blast ring right as projectile or slash hits target
         const hitU = (roundFrac - (start + dur * 0.88)) / 0.18;
         if (hitU >= 0 && hitU <= 1) {
-          drawImpactFlash(
-            ctx,
-            dst.x,
-            dst.y,
-            hitU,
-            kind === "gauss" ? "#58C472" : kind === "plasma" || kind === "ion" ? "#60A5FA" : "#FFE066",
-            kind === "cannon" || kind === "titan_beam"
-          );
+          const isBlastImpact = !isMeleePhase && !shotWasTorrent && (rp.hasBlast || shotKind === "cannon" || shotKind === "titan_beam");
+          if (isBlastImpact) {
+            drawBlastRing(
+              ctx,
+              dst.x,
+              dst.y,
+              hitU,
+              shotKind === "titan_beam" ? "#ffe066" : "#ffae42",
+              attacker.isBig ? 1.15 : 0.85
+            );
+          } else if (isMeleePhase && !shotWasBgnt) {
+            const hx = mp.kind === "axe" || mp.kind === "shovel" ? dst.x : lerp(src.x, dst.x, 0.72);
+            const hy = mp.kind === "axe" || mp.kind === "shovel" ? dst.y : lerp(src.y, dst.y, 0.72);
+            drawImpactFlash(ctx, hx, hy, hitU, "#fff3c4", attacker.isBig);
+          } else {
+            drawImpactFlash(
+              ctx,
+              dst.x,
+              dst.y,
+              hitU,
+              shotWasTorrent ? rp.torrentColor : shotKind === "gauss" ? "#58C472" : shotKind === "plasma" || shotKind === "ion" ? "#60A5FA" : "#FFE066",
+              shotKind === "cannon" || shotKind === "titan_beam"
+            );
+          }
         }
       }
     };
@@ -1864,6 +1962,7 @@ export function createBattleMap(containerEl, opts = {}) {
       maxTurn,
       totalSec,
       mode,
+      twistLabel: matchup.twist?.label ? String(matchup.twist.label).trim() : "",
       hasCover,
       winner,
       endedByTime: Boolean(duel.endedByTime),
@@ -1874,11 +1973,13 @@ export function createBattleMap(containerEl, opts = {}) {
     playProg = 0;
     endPulsePhase = 0;
     lastRoundText = "";
+    lastPhaseKey = "";
     lastCountAText = "";
     lastCountBText = "";
     resetPlaybackFlags();
 
     phaseEl.textContent = getPhaseLabel(mode, matchup.twist);
+    phaseEl.className = `battlemap-phase font-display ${mode === "melee" ? "is-phase-charge" : "is-phase-shoot"}`;
     scrubber.min = "0";
     scrubber.max = String(maxTurn);
     scrubber.step = "0.05";

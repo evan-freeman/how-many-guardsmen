@@ -6,7 +6,6 @@ import {
   defaultMods,
   computeDuelEconomy,
   scoreDuelPick,
-  scoreSliderGuess,
   assignMemeCaptions,
   getTodayDateStr,
   dayNumberFromDate,
@@ -39,6 +38,13 @@ import {
   shareOrDownloadScorecardPNG,
 } from "./share.js";
 import { createBattleMap } from "./battlemap.js";
+import {
+  getRangedProfile,
+  getMeleeProfile,
+  drawTorrentCone,
+  drawBlastRing,
+  drawMeleeAttack,
+} from "./combatVfx.js";
 
 const $ = (id) => document.getElementById(id);
 const DAILY_SEED_VER = 3;
@@ -66,7 +72,7 @@ function saveMathMode(enabled) {
 }
 
 const state = {
-  mode: "daily", // "daily" | "endless" | "dollar" | "slider" | "challenge"
+  mode: "daily", // "daily" | "endless" | "challenge"
   todayStr: getTodayDateStr(),
   activeDateStr: getTodayDateStr(),
   isArchive: false,
@@ -79,16 +85,6 @@ const state = {
   endlessStreak: 0,
   endlessBest: loadBestEndless(),
   endlessPrevKey: "",
-
-  dollarMatch: null,
-  dollarStreak: 0,
-  dollarPrevKey: "",
-
-  sliderChallenge: null,
-  sliderGuess: 10,
-  sliderMatch: null,
-  sliderPrevKey: "",
-  sliderStreak: 0,
 
   challengePayload: null,
   challengeMatch: null,
@@ -124,6 +120,8 @@ const state = {
   clashStartMs: 0,
   clashSkipFn: null,
   particles: [],
+  impacts: [],
+  chargeLines: [],
   floatingTexts: [],
 };
 
@@ -277,6 +275,12 @@ function clearClashTimers() {
   if (clashShakeCleanup) {
     clashShakeCleanup();
   }
+  state.particles = [];
+  state.impacts = [];
+  state.chargeLines = [];
+  state.floatingTexts = [];
+  $("card-a")?.classList.remove("atk-recoil-a", "atk-lunge-a", "hit-shake");
+  $("card-b")?.classList.remove("atk-recoil-b", "atk-lunge-b", "hit-shake");
   const frame = $("arena-frame");
   if (frame) frame.classList.remove("shake-lg", "shake-sm");
 }
@@ -284,8 +288,6 @@ function clearClashTimers() {
 function currentMatch() {
   if (state.mode === "daily") return state.dailyStages[state.floorIdx] || null;
   if (state.mode === "endless") return state.endlessMatch;
-  if (state.mode === "dollar") return state.dollarMatch;
-  if (state.mode === "slider") return state.sliderMatch;
   if (state.mode === "challenge") return state.challengeMatch;
   return null;
 }
@@ -631,71 +633,6 @@ async function enterEndlessMode(forceNew = false) {
   renderMain();
 }
 
-async function enterDollarMode(forceNew = false) {
-  const mySeq = ++loadSeq;
-  clearClashTimers();
-  destroyInlineBattleMap();
-  destroyDrawerBattleMap();
-  state.mapSource = "arena";
-  if (diceTray) diceTray.hide();
-
-  state.mode = "dollar";
-  state.isArchive = false;
-  state.phase = "pick";
-  state.pickedSide = null;
-  state.lastResult = null;
-  if (!state.dollarMatch || forceNew) {
-    setLoading(true, "⚙ PRICING $150 ARMIES...");
-    renderChrome();
-    const match = await simClient.getNextDollar(150, state.dollarPrevKey);
-    if (mySeq !== loadSeq) return;
-    state.dollarMatch = match;
-    setLoading(false);
-  }
-  renderMain();
-}
-
-async function enterSliderMode(forceNew = false) {
-  const mySeq = ++loadSeq;
-  clearClashTimers();
-  destroyInlineBattleMap();
-  destroyDrawerBattleMap();
-  state.mapSource = "arena";
-  if (diceTray) diceTray.hide();
-
-  state.mode = "slider";
-  state.isArchive = false;
-  state.phase = "pick";
-  state.pickedSide = null;
-  state.lastResult = null;
-  if (!state.sliderChallenge || forceNew) {
-    setLoading(true, "⚙ CALIBRATING 50/50 LINE...");
-    renderChrome();
-    const ch = await simClient.getNextSlider(state.sliderPrevKey);
-    if (mySeq !== loadSeq) return;
-    state.sliderChallenge = ch;
-    state.sliderGuess = ch.startCount;
-    const sA = { unit: ch.unitA, count: ch.startCount };
-    const sB = { unit: ch.unitB, count: ch.countB };
-    state.sliderMatch = {
-      stage: { id: 0, roman: "?", name: "HOW MANY?", ptsLabel: "50/50 TEST", bounty: 1000, icon: "🎚️", isBoss: false, isSlider: true },
-      sideA: sA,
-      sideB: sB,
-      rules: ch.rules,
-      twist: null,
-      duel: {
-        totalWA: sA.count * sA.unit.wounds,
-        totalWB: sB.count * sB.unit.wounds,
-        endedByTime: false,
-        winner: "A",
-      },
-      captions: assignMemeCaptions(sA, sB, Math.random),
-    };
-    setLoading(false);
-  }
-  renderMain();
-}
-
 function returnToToday() {
   if (window.location.search.includes("duel=")) {
     const cleanUrl = window.location.origin + window.location.pathname;
@@ -727,7 +664,7 @@ function bindEvents() {
     });
   });
 
-  // 4 Mode pills
+  // 2 Mode pills (Daily & Endless)
   $("btn-mode-daily").addEventListener("click", () => {
     sound.playClick();
     if (state.mode === "daily" && !state.isArchive && state.phase !== "scorecard") return;
@@ -737,35 +674,10 @@ function bindEvents() {
     sound.playClick();
     enterEndlessMode(false);
   });
-  $("btn-mode-dollar").addEventListener("click", () => {
-    sound.playClick();
-    enterDollarMode(false);
-  });
-  $("btn-mode-slider").addEventListener("click", () => {
-    sound.playClick();
-    enterSliderMode(false);
-  });
 
   $("btn-return-today").addEventListener("click", () => {
     sound.playClick();
     returnToToday();
-  });
-
-  // Slider mode controls
-  $("slider-input").addEventListener("input", (e) => {
-    if (state.mode !== "slider" || state.phase !== "pick" || !state.sliderChallenge) return;
-    const val = clamp(Math.round(Number(e.target.value) || 1), state.sliderChallenge.minCount, state.sliderChallenge.maxCount);
-    state.sliderGuess = val;
-    if (state.sliderMatch) {
-      state.sliderMatch.sideA.count = val;
-      state.sliderMatch.duel.totalWA = val * state.sliderMatch.sideA.unit.wounds;
-      state.sliderMatch.captions = assignMemeCaptions(state.sliderMatch.sideA, state.sliderMatch.sideB, () => 0.5);
-      updateSliderCardPreview();
-    }
-  });
-  $("btn-slider-lock").addEventListener("click", () => {
-    sound.playPickPop();
-    submitSliderGuess();
   });
 
   // Mute, Stats quick button & 1-click Math Mode toggle
@@ -828,13 +740,13 @@ function bindEvents() {
     }
   });
   $("card-a").addEventListener("keydown", (e) => {
-    if (state.phase === "pick" && state.mode !== "slider" && (e.key === "Enter" || e.key === " ")) {
+    if (state.phase === "pick" && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
       pickAndFight("A");
     }
   });
   $("card-b").addEventListener("keydown", (e) => {
-    if (state.phase === "pick" && state.mode !== "slider" && (e.key === "Enter" || e.key === " ")) {
+    if (state.phase === "pick" && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
       pickAndFight("B");
     }
@@ -871,11 +783,6 @@ function bindEvents() {
     if (state.nerdOpen || state.loading) return;
     const tag = e.target?.tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
-      if (e.target?.id === "slider-input" && e.key === "Enter" && state.mode === "slider" && state.phase === "pick") {
-        e.preventDefault();
-        sound.playPickPop();
-        submitSliderGuess();
-      }
       return;
     }
 
@@ -896,13 +803,7 @@ function bindEvents() {
     }
 
     if (state.phase === "pick") {
-      if (state.mode === "slider") {
-        if (e.key === "Enter" && tag !== "BUTTON" && tag !== "A") {
-          e.preventDefault();
-          sound.playPickPop();
-          submitSliderGuess();
-        }
-      } else if (e.key === "ArrowLeft" || e.key === "1" || k === "a") {
+      if (e.key === "ArrowLeft" || e.key === "1" || k === "a") {
         e.preventDefault();
         pickAndFight("A");
       } else if (e.key === "ArrowRight" || e.key === "2" || k === "b") {
@@ -1073,46 +974,8 @@ function renderUnitBadges(el, unit, engagement, twist) {
     .join("");
 }
 
-function updateSliderCardPreview() {
-  const ch = state.sliderChallenge;
-  const m = state.sliderMatch;
-  if (!ch || !m) return;
-  const sA = m.sideA;
-  const ptsA = Math.round(sA.count * sA.unit.pts);
-  const unitLabel = sA.count === 1 ? sA.unit.shortName : (sA.unit.plural || sA.unit.shortName);
-  $("slider-readout").textContent = `${fmtNum(sA.count)}× ${unitLabel}`;
-  applyForceCountUI("A", sA.count, `${fmtNum(ptsA)} PTS`);
-  $("name-a").textContent = sA.count === 1 ? sA.unit.name : sA.unit.plural;
-  $("hp-text-a").textContent = state.mathMode
-    ? `${fmtNum(m.duel.totalWA)} / ${fmtNum(m.duel.totalWA)} W`
-    : `${fmtNum(m.duel.totalWA)} W`;
-  $("caption-a").textContent = m.captions.a;
-  $("caption-a").className = `meme-caption is-${m.captions.aStyle}`;
-}
-
-async function submitSliderGuess() {
-  if (state.loading || state.phase !== "pick" || state.mode !== "slider" || !state.sliderChallenge) return;
-  const mySeq = loadSeq;
-  const ch = state.sliderChallenge;
-  const guess = state.sliderGuess;
-  setLoading(true, `🎲 SIMULATING ${fmtNum(guess)}× ${ch.unitA.shortName.toUpperCase()}...`);
-  try {
-    const duel = await simClient.simulateDuelAsync(ch.unitA.id, guess, ch.unitB.id, ch.countB, ch.rules, { trials: 1200 });
-    if (mySeq !== loadSeq) return;
-    state.sliderMatch.duel = duel;
-    state.sliderPrevKey = `${ch.unitA.id}:${ch.unitB.id}`;
-    setLoading(false);
-    const res = scoreSliderGuess(guess, ch.exactCount, duel);
-    state.pickedSide = "A";
-    updateSelectionUI();
-    triggerDuelClash(res);
-  } catch {
-    if (mySeq === loadSeq) setLoading(false);
-  }
-}
-
 function pickAndFight(side) {
-  if (state.loading || state.phase !== "pick" || state.mode === "slider" || !currentMatch()) return;
+  if (state.loading || state.phase !== "pick" || !currentMatch()) return;
   sound.playPickPop();
   state.pickedSide = side;
   updateSelectionUI();
@@ -1128,7 +991,7 @@ function updateSelectionUI() {
   $("card-b").setAttribute("aria-pressed", String(pickB));
   const ribA = $("pick-ribbon-a");
   const ribB = $("pick-ribbon-b");
-  ribA.textContent = state.mode === "slider" ? "YOUR GUESS" : "MY PICK ✓";
+  ribA.textContent = "MY PICK ✓";
   ribB.textContent = "MY PICK ✓";
   ribA.classList.toggle("hidden", !pickA);
   ribB.classList.toggle("hidden", !pickB);
@@ -1136,23 +999,12 @@ function updateSelectionUI() {
 
 function updatePickPrompt() {
   const prompt = $("pick-prompt");
-  const sliderDeck = $("slider-deck");
   const textEl = $("pick-prompt-text");
   const keysEl = $("pick-prompt-keys");
   const m = currentMatch();
   const isBoss = Boolean(m?.stage?.isBoss);
 
-  const showSlider = state.mode === "slider" && state.phase === "pick" && !state.loading;
-  sliderDeck.classList.toggle("hidden", !showSlider);
-  if (showSlider && state.sliderChallenge) {
-    const sl = $("slider-input");
-    sl.min = String(state.sliderChallenge.minCount);
-    sl.max = String(state.sliderChallenge.maxCount);
-    sl.value = String(state.sliderGuess);
-    updateSliderCardPreview();
-  }
-
-  const showPrompt = !showSlider && (state.phase === "pick" || state.phase === "clashing");
+  const showPrompt = state.phase === "pick" || state.phase === "clashing";
   prompt.classList.toggle("hidden", !showPrompt);
   if (!showPrompt) return;
 
@@ -1165,9 +1017,6 @@ function updatePickPrompt() {
     keysEl.classList.add("hidden");
   } else if (state.mode === "challenge" && state.challengePayload?.senderPick) {
     textEl.textContent = "PICK YOUR WINNER";
-    keysEl.classList.remove("hidden");
-  } else if (state.mode === "dollar") {
-    textEl.textContent = "$150 BOXES — PICK YOUR WINNER";
     keysEl.classList.remove("hidden");
   } else {
     textEl.textContent = isBoss
@@ -1201,12 +1050,8 @@ function renderChrome() {
 
   $("btn-mode-daily").classList.toggle("active", isDaily && !state.isArchive);
   $("btn-mode-endless").classList.toggle("active", state.mode === "endless");
-  $("btn-mode-dollar").classList.toggle("active", state.mode === "dollar");
-  $("btn-mode-slider").classList.toggle("active", state.mode === "slider");
   $("btn-mode-daily").setAttribute("aria-selected", String(isDaily && !state.isArchive));
   $("btn-mode-endless").setAttribute("aria-selected", String(state.mode === "endless"));
-  $("btn-mode-dollar").setAttribute("aria-selected", String(state.mode === "dollar"));
-  $("btn-mode-slider").setAttribute("aria-selected", String(state.mode === "slider"));
 
   const meta = state.dungeonMeta;
   if (isDaily) {
@@ -1216,12 +1061,6 @@ function renderChrome() {
   } else if (state.mode === "endless") {
     $("score-plate").textContent = `STREAK: ${state.endlessStreak}`;
     $("score-plate").title = `Best streak: ${state.endlessBest}`;
-  } else if (state.mode === "dollar") {
-    $("score-plate").textContent = `STREAK: ${state.dollarStreak}`;
-    $("score-plate").title = "$150 box-duel streak";
-  } else if (state.mode === "slider") {
-    $("score-plate").textContent = `PTS: ${fmtNum(state.sliderStreak)}`;
-    $("score-plate").title = "Guess 50/50 points";
   } else {
     $("score-plate").textContent = "DUEL";
     $("score-plate").title = "Shared friend challenge";
@@ -1263,12 +1102,6 @@ function renderDungeonTrack() {
     if (state.mode === "endless") {
       $("endless-weight").textContent = `${m.stage.icon} ${m.stage.name}`;
       $("endless-streak-text").textContent = `BEST: ${state.endlessBest}`;
-    } else if (state.mode === "dollar") {
-      $("endless-weight").textContent = "💵 $150 BOX DUEL";
-      $("endless-streak-text").textContent = "NEAREST BOX";
-    } else if (state.mode === "slider") {
-      $("endless-weight").textContent = "🎚️ GUESS 50/50";
-      $("endless-streak-text").textContent = state.sliderChallenge ? `VS ${state.sliderChallenge.unitB.shortName.toUpperCase()}` : "";
     }
     return;
   }
@@ -1359,9 +1192,8 @@ function renderMain() {
   const cardA = $("card-a");
   const cardB = $("card-b");
   if (state.phase === "pick") {
-    const canPick = state.mode !== "slider";
-    cardA.className = canPick ? "fighter-card card-a selectable" : "fighter-card card-a";
-    cardB.className = canPick ? "fighter-card card-b selectable" : "fighter-card card-b";
+    cardA.className = "fighter-card card-a selectable";
+    cardB.className = "fighter-card card-b selectable";
   }
 
   // Bespoke Napkin / Flork Doodles: winner gets VICTORY crown/sparkles, KO loser gets KO doodle!
@@ -1381,16 +1213,11 @@ function renderMain() {
   renderFighterPortrait($("portrait-a"), sideA, "A", salt, moodA);
   renderFighterPortrait($("portrait-b"), sideB, "B", salt, moodB);
 
-  // Count crest + stacked deck + points strip (PTS hidden outside Math Mode; USD kept in $150 mode)
+  // Count crest + stacked deck + points strip (PTS shown in Math Mode)
   const ptsA = Math.round(sideA.count * sideA.unit.pts);
   const ptsB = Math.round(sideB.count * sideB.unit.pts);
-  if (state.mode === "dollar" && duel.economy) {
-    applyForceCountUI("A", sideA.count, fmtUSD(duel.economy.a.usd));
-    applyForceCountUI("B", sideB.count, fmtUSD(duel.economy.b.usd));
-  } else {
-    applyForceCountUI("A", sideA.count, `${fmtNum(ptsA)} PTS`);
-    applyForceCountUI("B", sideB.count, `${fmtNum(ptsB)} PTS`);
-  }
+  applyForceCountUI("A", sideA.count, `${fmtNum(ptsA)} PTS`);
+  applyForceCountUI("B", sideB.count, `${fmtNum(ptsB)} PTS`);
 
   $("name-a").textContent = sideA.count === 1 ? sideA.unit.name : sideA.unit.plural;
   $("name-b").textContent = sideB.count === 1 ? sideB.unit.name : sideB.unit.plural;
@@ -1409,7 +1236,7 @@ function renderMain() {
     bountyEl.textContent = `+${fmtNum(stage.bounty)} PTS`;
     bountyEl.classList.add("is-daily");
   } else {
-    bountyEl.textContent = state.mode === "dollar" ? "$150" : state.mode === "slider" ? "50/50" : state.mode === "challenge" ? "DUEL" : "STREAK +1";
+    bountyEl.textContent = state.mode === "challenge" ? "DUEL" : "STREAK +1";
     bountyEl.classList.remove("is-daily");
   }
 
@@ -1461,7 +1288,7 @@ function renderReveal(m, res) {
   // Short crisp stamp subtext in Arcade (removes duplicate winner name already crowned!)
   const maxT = duel.maxTurns || 40;
   const avgRd = Math.max(1, Math.min(maxT, Math.round(duel.avgTurns)));
-  if (state.mathMode || state.mode === "slider") {
+  if (state.mathMode) {
     $("stamp-sub").textContent = res.subtext;
   } else if (duel.endedByTime) {
     $("stamp-sub").textContent = `RD ${maxT} · CLOSEST ${Math.round(duel.favoritePct * 100)}%`;
@@ -1489,9 +1316,7 @@ function renderReveal(m, res) {
 
   if (state.mode === "daily") {
     $("pts-badge").textContent = res.correct ? `+${fmtNum(res.points)} PTS` : "+0 PTS";
-  } else if (state.mode === "slider") {
-    $("pts-badge").textContent = `+${fmtNum(res.points)} PTS`;
-  } else if (state.mode === "dollar" || state.mode === "endless") {
+  } else if (state.mode === "endless") {
     $("pts-badge").textContent = res.correct ? "✓ +1" : "✕ RESET";
   } else {
     $("pts-badge").textContent = res.correct ? "YOU WON!" : "MATH WON";
@@ -1503,7 +1328,7 @@ function renderReveal(m, res) {
   whyEl.textContent = headline ? `💡 ${headline}` : "";
   whyEl.title = headline;
 
-  // Concise 1-line plastic verdict (shown in body.math-mode or $150 mode)
+  // Concise 1-line plastic verdict (shown in body.math-mode)
   const econ = computeDuelEconomy(sideA, sideB, duel.winner, state.paintPace);
   const diffTxt = econ.usdDiff < 5
     ? "Virtually tied"
@@ -1511,11 +1336,8 @@ function renderReveal(m, res) {
         ? `Winner saves ${fmtUSD(econ.usdDiff)}`
         : `Winner +${fmtUSD(econ.usdDiff)} extra`);
   const verdictEl = $("wallet-verdict");
-  const boxNote = state.mode === "dollar" ? "Nearest box · " : "";
-  verdictEl.textContent = `💸 ${boxNote}${fmtUSD(econ.a.usd)} vs ${fmtUSD(econ.b.usd)} · ${diffTxt}`;
-  verdictEl.title = state.mode === "dollar"
-    ? `Nearest retail box rounding — ${econ.walletVerdict}`
-    : econ.walletVerdict;
+  verdictEl.textContent = `💸 ${fmtUSD(econ.a.usd)} vs ${fmtUSD(econ.b.usd)} · ${diffTxt}`;
+  verdictEl.title = econ.walletVerdict;
 
   // Hide pointless challenge link button while playing an incoming challenge
   const shareBtn = $("btn-challenge-link");
@@ -1537,10 +1359,6 @@ function renderReveal(m, res) {
     else nextLabel.textContent = `NEXT · FLOOR ${state.floorIdx + 2}`;
   } else if (state.mode === "challenge") {
     nextLabel.textContent = "PLAY DAILY";
-  } else if (state.mode === "slider") {
-    nextLabel.textContent = "NEXT GUESS";
-  } else if (state.mode === "dollar") {
-    nextLabel.textContent = "NEXT $150";
   } else {
     nextLabel.textContent = "NEXT DUEL";
   }
@@ -1567,7 +1385,63 @@ function sizeClashCanvas() {
   return { w: rect.width, h: rect.height };
 }
 
+function drawClashPhasePill(ctx, w, h, pillY, label, accentColor, alpha) {
+  if (!label || alpha <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = clamp(alpha, 0, 1);
+  ctx.font = "800 11px 'Oswald', 'Impact', 'Arial Narrow', sans-serif";
+  const padX = 11;
+  const tw = ctx.measureText(label).width;
+  const bw = tw + padX * 2;
+  const bh = 22;
+  const bx = (w - bw) * 0.5;
+  const by = clamp(pillY - bh * 0.5, 6, Math.max(6, h - bh - 6));
+
+  ctx.fillStyle = "rgba(12, 14, 18, 0.92)";
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(bx + 5, by);
+  ctx.lineTo(bx + bw - 5, by);
+  ctx.lineTo(bx + bw, by + 5);
+  ctx.lineTo(bx + bw, by + bh - 5);
+  ctx.lineTo(bx + bw - 5, by + bh);
+  ctx.lineTo(bx + 5, by + bh);
+  ctx.lineTo(bx, by + bh - 5);
+  ctx.lineTo(bx, by + 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = accentColor;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, w * 0.5, by + bh * 0.5 + 0.5);
+  ctx.restore();
+}
+
 function drawProjectile(ctx, p, u) {
+  if (p.phase === "melee") {
+    drawMeleeAttack(
+      ctx,
+      p.kind,
+      p.x0,
+      p.y0,
+      p.x1,
+      p.y1,
+      u,
+      p.dir,
+      p.rot,
+      p.color || "#e8c266",
+      p.scale || 1,
+      Boolean(p.isTitan)
+    );
+    return;
+  }
+  if (p.kind === "torrent") {
+    drawTorrentCone(ctx, p.x0, p.y0, p.x1, p.y1, u, p.color || "#ff7b2c", p.scale || 1.0);
+    return;
+  }
   const x = p.x0 + (p.x1 - p.x0) * u;
   const arc = p.kind === "shovel" ? -Math.sin(u * Math.PI) * 32 : p.kind === "cannon" ? -Math.sin(u * Math.PI) * 14 : 0;
   const y = p.y0 + (p.y1 - p.y0) * u + arc;
@@ -1669,27 +1543,40 @@ function drawProjectile(ctx, p, u) {
   ctx.restore();
 }
 
-function buildCalloutPool(m) {
+function buildCalloutPools(m) {
   const eng = m.rules?.engagement || "clash";
   const allowRanged = eng !== "melee";
-  const pool = new Set(["POW!", "ZAP!", "CLANG!", "KABOOM!", "CRIT!", "BONK!"]);
+  const ranged = new Set(["ZAP!", "DAKKA!", "KABOOM!", "POW!"]);
+  const melee = new Set(["CLANG!", "CHOP!", "SLASH!", "SMASH!", "BONK!", "CRUNCH!"]);
   const aw = m.duel?.activeWeapons || {};
-  const list = [
+  const rList = [
     ...(allowRanged && Array.isArray(aw.aRanged) ? aw.aRanged : []),
     ...(allowRanged && Array.isArray(aw.bRanged) ? aw.bRanged : []),
-    aw.aMelee,
-    aw.bMelee,
   ].filter(Boolean);
+  const mList = [aw.aMelee, aw.bMelee].filter(Boolean);
   const sA = m.duel?.insights?.statsA || {};
   const sB = m.duel?.insights?.statsB || {};
-  if (list.some((e) => e.lethal) || (sA.lethalWounds || 0) + (sB.lethalWounds || 0) > 0.2) pool.add("LETHAL!");
-  if (list.some((e) => e.sustained) || (sA.sustainedHits || 0) + (sB.sustainedHits || 0) > 0.2) pool.add("SUSTAINED!");
-  if (list.some((e) => e.devWounds) || (sA.devWounds || 0) + (sB.devWounds || 0) > 0.2) pool.add("DEV WOUNDS!");
-  if (allowRanged && (list.some((e) => e.weapon?.blast) || (sA.blastAttacks || 0) + (sB.blastAttacks || 0) > 0.2)) pool.add("BLAST!");
-  if (allowRanged && list.some((e) => e.weapon?.torrent)) pool.add("AUTO-HIT!");
-  if (m.sideA.unit.fnp > 0 || m.sideB.unit.fnp > 0 || (sA.fnpSoaked || 0) + (sB.fnpSoaked || 0) > 0.2) pool.add("FNP!");
-  if (((m.sideA.unit.invuln > 0 || m.sideB.unit.invuln > 0) && !m.rules?.modsA?.noInvuln) || (sA.invulnSoaked || 0) + (sB.invulnSoaked || 0) > 0.2) pool.add("SAVED!");
-  return [...pool];
+  const hasLethal = (sA.lethalWounds || 0) + (sB.lethalWounds || 0) > 0.2;
+  const hasSust = (sA.sustainedHits || 0) + (sB.sustainedHits || 0) > 0.2;
+  const hasDev = (sA.devWounds || 0) + (sB.devWounds || 0) > 0.2;
+  const hasFnp = m.sideA.unit.fnp > 0 || m.sideB.unit.fnp > 0 || (sA.fnpSoaked || 0) + (sB.fnpSoaked || 0) > 0.2;
+  const hasInv = ((m.sideA.unit.invuln > 0 || m.sideB.unit.invuln > 0) && !m.rules?.modsA?.noInvuln) || (sA.invulnSoaked || 0) + (sB.invulnSoaked || 0) > 0.2;
+
+  if (rList.some((e) => e.lethal) || hasLethal) ranged.add("LETHAL!");
+  if (rList.some((e) => e.sustained) || hasSust) ranged.add("SUSTAINED!");
+  if (rList.some((e) => e.devWounds) || hasDev) ranged.add("DEV WOUNDS!");
+  if (allowRanged && (rList.some((e) => e.weapon?.blast) || (sA.blastAttacks || 0) + (sB.blastAttacks || 0) > 0.2)) ranged.add("BLAST!");
+  if (allowRanged && rList.some((e) => e.weapon?.torrent)) ranged.add("AUTO-HIT!");
+  if (hasFnp) ranged.add("FNP!");
+  if (hasInv) ranged.add("SAVED!");
+
+  if (mList.some((e) => e.lethal) || hasLethal) melee.add("LETHAL!");
+  if (mList.some((e) => e.sustained) || hasSust) melee.add("SUSTAINED!");
+  if (mList.some((e) => e.devWounds) || hasDev) melee.add("DEV WOUNDS!");
+  if (hasFnp) melee.add("FNP!");
+  if (hasInv) melee.add("SAVED!");
+
+  return { ranged: [...ranged], melee: [...melee] };
 }
 
 function triggerDuelClash(overrideResult = null) {
@@ -1716,7 +1603,7 @@ function triggerDuelClash(overrideResult = null) {
     mode: state.mode,
     dateStr: state.activeDateStr,
     isArchive: state.mode === "daily" && state.isArchive,
-    correct: state.mode === "slider" ? false : Boolean(res.correct),
+    correct: Boolean(res.correct),
     favoritePct: duel.favoritePct,
     isBoss: Boolean(stage.isBoss),
     usdTotal: (econ.a.usd || 0) + (econ.b.usd || 0),
@@ -1770,13 +1657,6 @@ function triggerDuelClash(overrideResult = null) {
       state.endlessStreak = 0;
     }
     simClient.prewarmEndless(state.endlessPrevKey);
-  } else if (state.mode === "dollar") {
-    state.dollarPrevKey = [sideA.unit.id, sideB.unit.id].sort().join(":");
-    state.dollarStreak = res.correct ? state.dollarStreak + 1 : 0;
-    simClient.prewarmDollar(150, state.dollarPrevKey);
-  } else if (state.mode === "slider") {
-    state.sliderStreak += res.points || 0;
-    simClient.prewarmSlider(state.sliderPrevKey);
   }
 
   // Launch tumbling felt dice tray
@@ -1797,12 +1677,18 @@ function triggerDuelClash(overrideResult = null) {
   const bMidX = bRect.left - wrapRect.left + bRect.width * 0.5;
   const bMidY = bRect.top - wrapRect.top + bRect.height * 0.44;
 
+  const vsRect = document.querySelector(".vs-emblem-wrap")?.getBoundingClientRect();
+  const phasePillY = vsRect ? Math.max(20, vsRect.top - wrapRect.top - 18) : Math.max(20, h * 0.14);
+
   const t0 = performance.now() + 30;
   state.clashStartMs = performance.now();
   const clashDur = 1000;
-  const projA = sideA.unit.projectile || "bolt";
-  const projB = sideB.unit.projectile || "bolt";
-  const calloutPool = buildCalloutPool(m);
+  const eng = rules?.engagement || "clash";
+  const rpA = getRangedProfile(sideA.unit);
+  const rpB = getRangedProfile(sideB.unit);
+  const mpA = getMeleeProfile(sideA.unit);
+  const mpB = getMeleeProfile(sideB.unit);
+  const calloutPools = buildCalloutPools(m);
   const burstsA = clamp(Math.round(4 + Math.log10(Math.max(1, sideA.count)) * 2 + (sideA.unit.isBig ? 2 : 0) + (stage.isBoss ? 1 : 0)), 4, 9);
   const burstsB = clamp(Math.round(4 + Math.log10(Math.max(1, sideB.count)) * 2 + (sideB.unit.isBig ? 2 : 0) + (stage.isBoss ? 1 : 0)), 4, 9);
 
@@ -1810,60 +1696,178 @@ function triggerDuelClash(overrideResult = null) {
   const countProjB = clamp(Math.round(12 + Math.log10(Math.max(5, sideB.count)) * 8), 12, 26);
 
   state.particles = [];
+  state.impacts = [];
+  state.chargeLines = [];
   state.floatingTexts = [];
 
-  for (let i = 0; i < countProjA; i++) {
+  const pushRanged = (dir, rp, srcX, srcY, dstX, dstY, srcH, dstW, dstH, startMs, durMs, forceKind = null) => {
+    let kind = forceKind || rp.rangedKind || "bolt";
+    if (!forceKind && rp.hasTorrent && kind !== "torrent" && Math.random() < 0.5) {
+      kind = "torrent";
+    }
+    const isTorrent = kind === "torrent";
+    const isBlast = Boolean(rp.hasBlast && !isTorrent);
     state.particles.push({
-      dir: 1,
-      kind: projA,
-      x0: aOutX - Math.random() * 12,
-      y0: aMidY + (Math.random() - 0.5) * (aRect.height * 0.5),
-      x1: bMidX + (Math.random() - 0.5) * (bRect.width * 0.48),
-      y1: bMidY + (Math.random() - 0.5) * (bRect.height * 0.44),
-      start: t0 + Math.random() * (clashDur - 240),
-      dur: 160 + Math.random() * 100,
+      phase: "ranged",
+      dir,
+      kind,
+      color: isTorrent ? rp.torrentColor : kind === "cannon" ? "#ffae42" : "#ffe066",
+      isBlast,
+      scale: isTorrent ? 0.95 : 1,
+      x0: srcX - dir * Math.random() * 10,
+      y0: srcY + (Math.random() - 0.5) * (srcH * 0.48),
+      x1: dstX + (Math.random() - 0.5) * (dstW * 0.46),
+      y1: dstY + (Math.random() - 0.5) * (dstH * 0.42),
+      start: startMs,
+      dur: isTorrent ? Math.max(210, durMs + 50) : durMs,
       rot: Math.random() * Math.PI * 2,
       hitDone: false,
     });
-  }
-  for (let i = 0; i < countProjB; i++) {
-    state.particles.push({
-      dir: -1,
-      kind: projB,
-      x0: bOutX + Math.random() * 12,
-      y0: bMidY + (Math.random() - 0.5) * (bRect.height * 0.5),
-      x1: aMidX + (Math.random() - 0.5) * (aRect.width * 0.48),
-      y1: aMidY + (Math.random() - 0.5) * (aRect.height * 0.44),
-      start: t0 + 60 + Math.random() * (clashDur - 300),
-      dur: 160 + Math.random() * 100,
-      rot: Math.random() * Math.PI * 2,
-      hitDone: false,
-    });
-  }
+  };
 
-  state.clashTimers.push(setTimeout(() => {
-    if (state.phase !== "clashing") return;
-    $("card-a").classList.add("atk-lunge-a");
-    sound.playVolley(projA, burstsA);
-  }, 60));
-  state.clashTimers.push(setTimeout(() => {
-    if (state.phase !== "clashing") return;
-    $("card-b").classList.add("atk-lunge-b");
-    sound.playVolley(projB, burstsB);
-  }, 320));
-  if (rules?.engagement !== "shootout") {
+  const pushMelee = (dir, mp, srcX, srcY, dstX, dstY, srcH, dstW, dstH, startMs, durMs) => {
+    state.particles.push({
+      phase: "melee",
+      dir,
+      kind: mp.kind,
+      color: mp.color,
+      isBlast: false,
+      isTitan: mp.isTitan,
+      scale: mp.isBig ? 1.25 : 1.0,
+      x0: srcX - dir * Math.random() * 8,
+      y0: srcY + (Math.random() - 0.5) * (srcH * 0.46),
+      x1: dstX + (Math.random() - 0.5) * (dstW * 0.42),
+      y1: dstY + (Math.random() - 0.5) * (dstH * 0.4),
+      start: startMs,
+      dur: durMs,
+      rot: Math.random() * Math.PI * 2,
+      hitDone: false,
+    });
+  };
+
+  const pushChargeLines = (dir, edgeX, midY, cardH) => {
+    for (let i = 0; i < 6; i++) {
+      state.chargeLines.push({
+        dir,
+        x: edgeX + dir * (6 + Math.random() * 26),
+        y: midY + (Math.random() - 0.5) * (cardH * 0.62),
+        len: 18 + Math.random() * 22,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+  };
+
+  if (eng === "shootout") {
+    for (let i = 0; i < countProjA; i++) {
+      pushRanged(1, rpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + Math.random() * 760, 150 + Math.random() * 90);
+    }
+    for (let i = 0; i < countProjB; i++) {
+      pushRanged(-1, rpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 40 + Math.random() * 720, 150 + Math.random() * 90);
+    }
+    state.clashTimers.push(setTimeout(() => {
+      if (state.phase !== "clashing") return;
+      $("card-a").classList.add("atk-recoil-a");
+      sound.playVolley(rpA.rangedKind || "bolt", burstsA);
+    }, 60));
+    state.clashTimers.push(setTimeout(() => {
+      if (state.phase !== "clashing") return;
+      $("card-b").classList.add("atk-recoil-b");
+      sound.playVolley(rpB.rangedKind || "bolt", burstsB);
+    }, 260));
+  } else if (eng === "melee") {
+    const mCountA = clamp(Math.round(countProjA * 0.68), 8, 16);
+    const mCountB = clamp(Math.round(countProjB * 0.68), 8, 16);
+    for (let i = 0; i < mCountA; i++) {
+      pushMelee(1, mpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + Math.random() * 760, 190 + Math.random() * 90);
+    }
+    for (let i = 0; i < mCountB; i++) {
+      pushMelee(-1, mpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 40 + Math.random() * 720, 190 + Math.random() * 90);
+    }
+    state.clashTimers.push(setTimeout(() => {
+      if (state.phase !== "clashing") return;
+      $("card-a").classList.add("atk-lunge-a");
+    }, 60));
     state.clashTimers.push(setTimeout(() => {
       if (state.phase !== "clashing") return;
       sound.playCounterSwipe();
-    }, 560));
+    }, 110));
+    state.clashTimers.push(setTimeout(() => {
+      if (state.phase !== "clashing") return;
+      $("card-b").classList.add("atk-lunge-b");
+    }, 250));
+    state.clashTimers.push(setTimeout(() => {
+      if (state.phase !== "clashing") return;
+      sound.playCounterSwipe();
+    }, 440));
+  } else {
+    // Full Battle ("clash"): Beat 1 (0–410ms) T1 Ranged, Beat 2 (430–840ms) T2+ Melee (+ BGNT)
+    const rCountA = Math.max(6, Math.round(countProjA * 0.55));
+    const rCountB = Math.max(6, Math.round(countProjB * 0.55));
+    const mCountA = Math.max(7, Math.round(countProjA * 0.52));
+    const mCountB = Math.max(7, Math.round(countProjB * 0.52));
+
+    if (rpA.hasRanged) {
+      for (let i = 0; i < rCountA; i++) {
+        pushRanged(1, rpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + Math.random() * 260, 140 + Math.random() * 70);
+      }
+      state.clashTimers.push(setTimeout(() => {
+        if (state.phase !== "clashing") return;
+        $("card-a").classList.add("atk-recoil-a");
+        sound.playVolley(rpA.rangedKind || "bolt", Math.max(3, Math.round(burstsA * 0.7)));
+      }, 45));
+    } else {
+      pushChargeLines(1, aOutX, aMidY, aRect.height);
+    }
+
+    if (rpB.hasRanged) {
+      for (let i = 0; i < rCountB; i++) {
+        pushRanged(-1, rpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 30 + Math.random() * 230, 140 + Math.random() * 70);
+      }
+      state.clashTimers.push(setTimeout(() => {
+        if (state.phase !== "clashing") return;
+        $("card-b").classList.add("atk-recoil-b");
+        sound.playVolley(rpB.rangedKind || "bolt", Math.max(3, Math.round(burstsB * 0.7)));
+      }, 150));
+    } else {
+      pushChargeLines(-1, bOutX, bMidY, bRect.height);
+    }
+
+    for (let i = 0; i < mCountA; i++) {
+      if (rpA.hasBgnt && i % 4 === 0) {
+        pushRanged(1, rpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + 430 + Math.random() * 250, 150 + Math.random() * 70, rpA.bgntKind);
+      } else {
+        pushMelee(1, mpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + 430 + Math.random() * 250, 170 + Math.random() * 80);
+      }
+    }
+    for (let i = 0; i < mCountB; i++) {
+      if (rpB.hasBgnt && i % 4 === 0) {
+        pushRanged(-1, rpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 450 + Math.random() * 230, 150 + Math.random() * 70, rpB.bgntKind);
+      } else {
+        pushMelee(-1, mpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 450 + Math.random() * 230, 170 + Math.random() * 80);
+      }
+    }
+
+    state.clashTimers.push(setTimeout(() => {
+      if (state.phase !== "clashing") return;
+      $("card-a").classList.remove("atk-recoil-a");
+      $("card-b").classList.remove("atk-recoil-b");
+      $("card-a").classList.add("atk-lunge-a");
+      $("card-b").classList.add("atk-lunge-b");
+      sound.playCounterSwipe();
+      if (rpA.hasBgnt || rpB.hasBgnt) {
+        const bp = rpA.hasBgnt ? rpA.bgntKind : rpB.bgntKind;
+        sound.playVolley(bp || "bolt", 3);
+      }
+    }, 430));
   }
+
   state.clashTimers.push(setTimeout(() => {
     if (state.phase !== "clashing") return;
-    $("card-a").classList.remove("atk-lunge-a");
-    $("card-b").classList.remove("atk-lunge-b");
+    $("card-a").classList.remove("atk-recoil-a", "atk-lunge-a");
+    $("card-b").classList.remove("atk-recoil-b", "atk-lunge-b");
     $("card-a").classList.add("hit-shake");
     $("card-b").classList.add("hit-shake");
-  }, 620));
+  }, 660));
 
   const tl = duel.winnerTimeline || duel.turnTimeline;
   const lastPt = tl[tl.length - 1];
@@ -1879,8 +1883,8 @@ function triggerDuelClash(overrideResult = null) {
   const ctx = canvas.getContext("2d");
 
   const applyFinalCardsAndHP = () => {
-    $("card-a").classList.remove("atk-lunge-a", "hit-shake", "selectable", "selected");
-    $("card-b").classList.remove("atk-lunge-b", "hit-shake", "selectable", "selected");
+    $("card-a").classList.remove("atk-recoil-a", "atk-lunge-a", "hit-shake", "selectable", "selected");
+    $("card-b").classList.remove("atk-recoil-b", "atk-lunge-b", "hit-shake", "selectable", "selected");
 
     const endWA = Math.round(finalPctA * duel.totalWA);
     const endWB = Math.round(finalPctB * duel.totalWB);
@@ -1929,7 +1933,7 @@ function triggerDuelClash(overrideResult = null) {
       sound.playBullseyeFanfare(0.07);
     }
     renderMain();
-    if (res.correct || (state.mode === "slider" && res.points >= 650)) bumpScorePlate();
+    if (res.correct) bumpScorePlate();
   };
 
   const runShakeAndReveal = () => {
@@ -1963,6 +1967,9 @@ function triggerDuelClash(overrideResult = null) {
       state.animId = null;
     }
     ctx.clearRect(0, 0, w, h);
+    state.particles = [];
+    state.impacts = [];
+    state.chargeLines = [];
     if (!climaxDone) {
       climaxDone = true;
       applyFinalCardsAndHP();
@@ -1977,6 +1984,24 @@ function triggerDuelClash(overrideResult = null) {
     const elapsed = now - t0;
     ctx.clearRect(0, 0, w, h);
 
+    // Beat 1 rush/charge speed-lines for melee-only units in Full Battle
+    if (eng === "clash" && elapsed >= 0 && elapsed < 420 && state.chargeLines.length > 0) {
+      const ca = 1 - Math.abs(elapsed - 210) / 230;
+      ctx.save();
+      ctx.globalAlpha = clamp(ca * 0.72, 0, 0.72);
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      for (const cl of state.chargeLines) {
+        const shift = ((elapsed * 0.11 + cl.phase * 12) % 30) * cl.dir;
+        ctx.strokeStyle = cl.dir > 0 ? "#e8c266" : "#ff7b72";
+        ctx.beginPath();
+        ctx.moveTo(cl.x + shift, cl.y);
+        ctx.lineTo(cl.x + shift + cl.len * cl.dir, cl.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     for (const p of state.particles) {
       const u = (now - p.start) / p.dur;
       if (u < 0) continue;
@@ -1984,8 +2009,9 @@ function triggerDuelClash(overrideResult = null) {
         drawProjectile(ctx, p, u);
       } else if (!p.hitDone) {
         p.hitDone = true;
-        if (Math.random() < 0.28 && state.floatingTexts.length < 8) {
-          const word = calloutPool[Math.floor(Math.random() * calloutPool.length)];
+        const pool = p.phase === "melee" ? calloutPools.melee : calloutPools.ranged;
+        if (Math.random() < 0.28 && state.floatingTexts.length < 8 && pool.length > 0) {
+          const word = pool[Math.floor(Math.random() * pool.length)];
           const active = state.floatingTexts.filter((ft) => now - ft.start < ft.dur);
           const MIN_DY = 20;
           const padX = Math.max(38, word.length * 3.6 + 6);
@@ -2024,11 +2050,81 @@ function triggerDuelClash(overrideResult = null) {
             });
           }
         }
+        const isBlastHit = p.phase === "ranged" && (p.isBlast || p.kind === "cannon" || p.kind === "titan_beam");
+        const impX = p.phase === "melee" && p.kind !== "axe" && p.kind !== "shovel" ? p.x0 + (p.x1 - p.x0) * 0.72 : p.x1;
+        const impY = p.phase === "melee" && p.kind !== "axe" && p.kind !== "shovel" ? p.y0 + (p.y1 - p.y0) * 0.72 : p.y1;
+        state.impacts.push({
+          kind: isBlastHit ? "blast" : p.phase === "melee" ? "melee" : "hit",
+          x: impX,
+          y: impY,
+          color: p.kind === "titan_beam" ? "#ffe066" : p.color || "#ffae42",
+          scale: p.kind === "titan_beam" ? 1.2 : 0.9,
+          start: now,
+          dur: 180,
+        });
+      }
+    }
+
+    // Active impact effects (AOE blast rings, melee clash sparks, hit flashes)
+    for (let i = state.impacts.length - 1; i >= 0; i--) {
+      const imp = state.impacts[i];
+      const iu = (now - imp.start) / imp.dur;
+      if (iu < 0) continue;
+      if (iu > 1) {
+        state.impacts.splice(i, 1);
+        continue;
+      }
+      if (imp.kind === "blast") {
+        drawBlastRing(ctx, imp.x, imp.y, iu, imp.color, imp.scale || 1);
+      } else if (imp.kind === "melee") {
+        ctx.save();
+        ctx.globalAlpha = 1 - iu;
+        ctx.translate(imp.x, imp.y);
+        ctx.strokeStyle = "#fff8d6";
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        for (let k = 0; k < 4; k++) {
+          const a = k * (Math.PI / 2) + 0.35;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (3 + iu * 4), Math.sin(a) * (3 + iu * 4));
+          ctx.lineTo(Math.cos(a) * (9 + iu * 10), Math.sin(a) * (9 + iu * 10));
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#ffe066";
         ctx.beginPath();
-        ctx.arc(p.x1, p.y1, 8, 0, Math.PI * 2);
+        ctx.arc(0, 0, Math.max(1, 5 * (1 - iu)), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.globalAlpha = 1 - iu;
+        ctx.beginPath();
+        ctx.arc(imp.x, imp.y, 7 + iu * 4, 0, Math.PI * 2);
         ctx.fillStyle = "#FFE066";
         ctx.fill();
+        ctx.restore();
       }
+    }
+
+    // Live phase indicator pill right above the VS emblem
+    if (elapsed >= 0 && elapsed < 860) {
+      let label = "";
+      let accent = "#48c9e8";
+      if (eng === "shootout") {
+        label = "🎯 SHOOTOUT";
+        accent = "#48c9e8";
+      } else if (eng === "melee") {
+        label = "🪓 MELEE PIT";
+        accent = "#ff6b63";
+      } else if (elapsed < 420) {
+        label = "🎯 T1 SHOOTING";
+        accent = "#48c9e8";
+      } else {
+        label = "⚔️ T2+ MELEE!";
+        accent = "#ff6b63";
+      }
+      const alpha = elapsed < 60 ? elapsed / 60 : elapsed > 720 ? (860 - elapsed) / 140 : 1;
+      drawClashPhasePill(ctx, w, h, phasePillY, label, accent, alpha);
     }
 
     if (!climaxDone && elapsed >= 0) {
@@ -2133,10 +2229,6 @@ async function advanceFloor() {
     returnToToday();
   } else if (state.mode === "endless") {
     await enterEndlessMode(true);
-  } else if (state.mode === "dollar") {
-    await enterDollarMode(true);
-  } else if (state.mode === "slider") {
-    await enterSliderMode(true);
   }
 }
 

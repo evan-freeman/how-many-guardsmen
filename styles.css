@@ -109,10 +109,10 @@ kbd {
 body:not(.math-mode) .math-only {
   display: none !important;
 }
-body:not(.math-mode):not([data-mode="dollar"]) .count-pill {
+body:not(.math-mode) .count-pill {
   display: none !important;
 }
-body:not(.math-mode):not([data-mode="dollar"]) #wallet-verdict {
+body:not(.math-mode) #wallet-verdict {
   display: none !important;
 }
 body:not(.math-mode) #vs-bounty:not(.is-daily) {
@@ -1103,6 +1103,12 @@ body[data-phase="clashing"] .hp-fill {
 }
 
 /* Portrait Combat Animations */
+.fighter-card.atk-recoil-a {
+  animation: atkRecoilA 0.18s ease-out;
+}
+.fighter-card.atk-recoil-b {
+  animation: atkRecoilB 0.18s ease-out;
+}
 .fighter-card.atk-lunge-a {
   animation: atkLungeA 0.24s ease-out;
 }
@@ -1113,13 +1119,23 @@ body[data-phase="clashing"] .hp-fill {
   animation: hitShake 0.12s linear 2;
 }
 
+@keyframes atkRecoilA {
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translateX(-8px) rotate(-0.8deg); }
+  70% { transform: translateX(2px); }
+}
+@keyframes atkRecoilB {
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translateX(8px) rotate(0.8deg); }
+  70% { transform: translateX(-2px); }
+}
 @keyframes atkLungeA {
   0%, 100% { transform: translateX(0); }
-  40% { transform: translateX(16px) rotate(1.8deg); }
+  40% { transform: translateX(20px) rotate(2.4deg); }
 }
 @keyframes atkLungeB {
   0%, 100% { transform: translateX(0); }
-  40% { transform: translateX(-16px) rotate(-1.8deg); }
+  40% { transform: translateX(-20px) rotate(-2.4deg); }
 }
 @keyframes hitShake {
   0%, 100% { transform: translateX(0); filter: brightness(1); }
@@ -3292,9 +3308,6 @@ body[data-phase="clashing"] .hp-fill {
   body.math-mode .tray-ratio-side {
     display: inline;
   }
-  .slider-readout {
-    font-size: 0.8rem;
-  }
 }
 
 /* ==================== WAVE 3+ ADDITIONS (MODES, INSIGHTS, MAP, STATS, SHARE) ==================== */
@@ -3363,100 +3376,6 @@ body[data-phase="clashing"] .hp-fill {
 .challenge-pill:hover {
   border-color: var(--brass-bright);
   color: var(--brass-bright);
-}
-
-/* Slider Bonus Mode Deck */
-.slider-deck {
-  background: var(--iron-deep);
-  border: 2px solid var(--brass-dim);
-  border-radius: 9px;
-  padding: 7px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.slider-deck-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.slider-deck-lbl {
-  font-size: 0.82rem;
-  color: var(--brass-bright);
-  letter-spacing: 0.05em;
-  flex-shrink: 0;
-}
-
-.slider-readout {
-  font-size: 0.95rem;
-  font-weight: 800;
-  color: var(--parchment);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-  text-align: right;
-}
-
-.slider-deck-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.slider-input {
-  flex: 1;
-  min-width: 0;
-  height: 36px;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.slider-input::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--iron-line);
-  border: 1px solid var(--ink);
-}
-
-.slider-input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 22px;
-  height: 22px;
-  margin-top: -9px;
-  border-radius: 50%;
-  background: linear-gradient(180deg, #ffe380 0%, #c9941d 100%);
-  border: 2px solid var(--ink);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-}
-
-.slider-input::-moz-range-track {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--iron-line);
-  border: 1px solid var(--ink);
-}
-
-.slider-input::-moz-range-thumb {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: linear-gradient(180deg, #ffe380 0%, #c9941d 100%);
-  border: 2px solid var(--ink);
-}
-
-.slider-lock-btn {
-  flex: 0 0 auto;
-  max-width: none;
-  min-height: 40px;
-  padding: 6px 16px;
-  font-size: 0.96rem;
 }
 
 /* Insight Telemetry Box inside Math tab */
@@ -3620,6 +3539,53 @@ body[data-phase="clashing"] .hp-fill {
   font-weight: 700;
   letter-spacing: 0.04em;
   white-space: nowrap;
+}
+
+.battlemap-phase {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--iron-line);
+  background: var(--iron-plate);
+  font-size: 0.62rem;
+  line-height: 1.2;
+}
+
+.battlemap-phase.is-phase-shoot {
+  background: #0e2630;
+  border-color: #48c9e8;
+  color: #7de4ff;
+}
+
+.battlemap-phase.is-phase-charge {
+  background: #33240d;
+  border-color: #f0b429;
+  color: #ffe082;
+}
+
+.battlemap-phase.is-phase-melee {
+  background: #381210;
+  border-color: #e0423a;
+  color: #ff9288;
+}
+
+body.math-mode .battlemap-phase.is-phase-shoot {
+  background: #05161c;
+  border-color: #4ce8ff;
+  color: #8af0ff;
+}
+
+body.math-mode .battlemap-phase.is-phase-charge {
+  background: #1a1204;
+  border-color: #ffbe42;
+  color: #ffd97d;
+}
+
+body.math-mode .battlemap-phase.is-phase-melee {
+  background: #1c0807;
+  border-color: #ff6b4a;
+  color: #ff9b85;
 }
 
 .battlemap-counts {

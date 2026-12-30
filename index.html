@@ -33,8 +33,6 @@
         <div class="mode-switch" role="tablist" aria-label="Game mode">
           <button id="btn-mode-daily" class="mode-pill active" type="button" role="tab" aria-selected="true">DAILY</button>
           <button id="btn-mode-endless" class="mode-pill" type="button" role="tab" aria-selected="false">ENDLESS</button>
-          <button id="btn-mode-dollar" class="mode-pill" type="button" role="tab" aria-selected="false">$150</button>
-          <button id="btn-mode-slider" class="mode-pill" type="button" role="tab" aria-selected="false">GUESS</button>
         </div>
       </div>
 
@@ -198,18 +196,6 @@
       <div id="pick-prompt" class="pick-prompt font-display" role="status" aria-live="polite">
         <span id="pick-prompt-text">PICK YOUR WINNER</span>
         <span id="pick-prompt-keys" class="prompt-keys" aria-hidden="true"><kbd>A</kbd> / <kbd>B</kbd></span>
-      </div>
-
-      <!-- Compact Slider Mode Controls (hidden outside Slider pick phase) -->
-      <div id="slider-deck" class="slider-deck hidden" aria-label="How Many estimation controls">
-        <div class="slider-deck-meta">
-          <span class="slider-deck-lbl font-display">HOW MANY FOR 50/50?</span>
-          <strong id="slider-readout" class="slider-readout font-mono-num">20×</strong>
-        </div>
-        <div class="slider-deck-row">
-          <input id="slider-input" type="range" min="1" max="100" value="20" class="slider-input" aria-label="Guess model count" />
-          <button id="btn-slider-lock" type="button" class="arcade-btn next-cta slider-lock-btn">FIGHT ⚔</button>
-        </div>
       </div>
 
       <!-- Ultra-Compact Bottom Deck: Reveal State -->
