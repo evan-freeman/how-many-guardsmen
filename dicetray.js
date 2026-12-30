@@ -89,7 +89,8 @@ export function createDiceTray(els) {
     if (!parent) return;
     const rect = parent.getBoundingClientRect();
     W = Math.max(260, Math.floor(rect.width));
-    H = W < 460 ? 62 : 74;
+    const mathOn = typeof document !== "undefined" && document.body?.classList.contains("math-mode");
+    H = W < 460 ? (mathOn ? 62 : 58) : (mathOn && window.innerHeight > 780 ? 74 : 64);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
@@ -133,7 +134,7 @@ export function createDiceTray(els) {
     return out;
   }
 
-  function cancel() {
+  function clearAnim() {
     rollToken += 1;
     if (animId) {
       cancelAnimationFrame(animId);
@@ -141,8 +142,19 @@ export function createDiceTray(els) {
     }
   }
 
+  function cancel() {
+    clearAnim();
+    if (phase !== "done") {
+      phase = "idle";
+      phaseWatermark = "";
+      if (panel && !panel.classList.contains("hidden") && dice.length > 0) {
+        draw();
+      }
+    }
+  }
+
   function hide() {
-    cancel();
+    clearAnim();
     dice = [];
     phase = "idle";
     phaseWatermark = "";
@@ -177,10 +189,11 @@ export function createDiceTray(els) {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Subtle felt phase watermark while rolling/resolving (clear once settled for max pip contrast)
-    if (phaseWatermark && phase !== "done") {
+    // Subtle felt phase watermark while actively rolling/resolving (hidden once settled/cancelled for max pip contrast)
+    if (phaseWatermark && phase !== "done" && phase !== "idle") {
       ctx.save();
-      ctx.fillStyle = "rgba(242,234,215,0.08)";
+      const wmAlpha = phase === "rolling" ? 0.055 : 0.04;
+      ctx.fillStyle = `rgba(242,234,215,${wmAlpha})`;
       ctx.font = `800 ${Math.max(13, Math.min(20, Math.floor(H * 0.28)))}px 'Oswald', Impact, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -267,9 +280,13 @@ export function createDiceTray(els) {
     }
   }
 
+  function escHtml(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
   function rollForSide(matchup, sideKey = "A", onDone = null) {
     if (!matchup) return;
-    cancel();
+    clearAnim();
     const myToken = rollToken;
 
     currentMatch = matchup;
@@ -281,14 +298,27 @@ export function createDiceTray(els) {
     panel.classList.remove("hidden");
     rawDiceTotal = Math.max(1, Math.round(side.count * evalW.attacksPerModel));
     const visibleCount = Math.min(20, rawDiceTotal);
-    const sampleNote = rawDiceTotal > 20 ? ` · 20/${rawDiceTotal} D6` : ` · ${visibleCount} D6`;
+    const ratioTxt = rawDiceTotal > 20 ? `20/${rawDiceTotal} D6` : `${visibleCount} D6`;
+    const sampleNote = ` · ${ratioTxt}`;
 
-    titleEl.textContent = `${side.unit.shortName.toUpperCase()} · ${evalW.weapon.name.toUpperCase()}${sampleNote}`;
+    titleEl.innerHTML = `<span class="tray-title-unit">${escHtml(side.unit.shortName.toUpperCase())}</span><span class="tray-title-weapon hide-sm"> · ${escHtml(evalW.weapon.name.toUpperCase())}</span><span class="tray-title-ratio math-only"><span class="tray-ratio-sep"> · </span><span class="tray-ratio-side">${currentSideKey} · </span>${escHtml(ratioTxt)}</span>`;
+    titleEl.title = `${side.unit.shortName} · ${evalW.weapon.name}${sampleNote}`;
+    if (btnReroll) {
+      btnReroll.textContent = "🎲 ROLL";
+      btnReroll.setAttribute("aria-label", `Re-roll ${side.unit.shortName} dice`);
+    }
+    if (btnFlip) {
+      const otherKey = currentSideKey === "A" ? "B" : "A";
+      btnFlip.textContent = `⇄ ${otherKey}`;
+      const otherName = otherKey === "A" ? matchup.sideA.unit.shortName : matchup.sideB.unit.shortName;
+      btnFlip.setAttribute("aria-label", `Roll side ${otherKey}: ${otherName}`);
+      btnFlip.title = `Roll ${otherName} (F)`;
+    }
     phaseEl.textContent = evalW.hitReq === 0 ? "AUTO-HIT!" : `HITS ON ${evalW.hitReq}+`;
-    hitsEl.textContent = "…";
-    woundsEl.textContent = "…";
-    savesEl.textContent = "…";
-    dmgEl.textContent = "…";
+    hitsEl.textContent = "—";
+    woundsEl.textContent = "—";
+    savesEl.textContent = "—";
+    dmgEl.textContent = "—";
 
     sizeCanvas();
     const targets = layoutGrid(visibleCount);
@@ -298,7 +328,7 @@ export function createDiceTray(els) {
 
     dice = targets.map((t, idx) => {
       const fromLeft = idx % 2 === 0;
-      const hitRoll = d6();
+      const hitRoll = evalW.hitReq === 0 ? 6 : d6();
       let wRoll = d6();
       if (evalW.twinLinked && wRoll < evalW.woundReq) wRoll = d6();
       const svRoll = d6();
@@ -329,6 +359,7 @@ export function createDiceTray(els) {
     let woundDone = false;
     let saveDone = false;
     let sustainedExtra = 0;
+    let sustainedWounds = [];
 
     // Timings synced to 1000ms total 3-beat clash animation
     const T_SETTLE = 220;
@@ -357,7 +388,7 @@ export function createDiceTray(els) {
           if (elapsed < T_SETTLE && Math.random() < 0.45) {
             d.face = d6();
           } else if (elapsed >= T_SETTLE) {
-            d.face = evalW.hitReq === 0 ? 6 : d.hitRoll;
+            d.face = d.hitRoll;
             d.angle *= 0.72;
           }
         }
@@ -372,6 +403,7 @@ export function createDiceTray(els) {
       if (!hitDone && elapsed >= T_HIT) {
         hitDone = true;
         phase = "hit";
+        sound.playDiceTap();
         let hits = 0;
         let lethals = 0;
         sustainedExtra = 0;
@@ -381,7 +413,7 @@ export function createDiceTray(els) {
           d.angle = (Math.random() - 0.5) * 0.08;
           if (evalW.hitReq === 0) {
             d.state = "hit";
-            d.face = d.hitRoll;
+            d.face = 6;
             d.pop = 1.0;
             hits++;
           } else if (d.hitRoll >= evalW.hitReq) {
@@ -399,8 +431,8 @@ export function createDiceTray(els) {
             d.state = "miss";
           }
         }
-        hitsEl.textContent = `${hits}/${visibleCount}${sustainedExtra > 0 ? `+${sustainedExtra}S` : lethals > 0 ? ` (${lethals}L)` : ""}`;
-        phaseEl.textContent = `WOUNDS ON ${evalW.woundReq}+${evalW.twinLinked ? " (TL)" : ""}`;
+        hitsEl.textContent = `${hits}/${visibleCount}${sustainedExtra > 0 ? `+${sustainedExtra}S` : ""}${lethals > 0 ? ` (${lethals}L)` : ""}`;
+        phaseEl.textContent = `WOUNDS ${evalW.woundReq}+${evalW.twinLinked ? " TL" : ""}`;
         phaseWatermark = `WOUNDING ${evalW.woundReq}+`;
       }
 
@@ -412,6 +444,7 @@ export function createDiceTray(els) {
         let wounds = 0;
         let crits = 0;
         let devs = 0;
+        sustainedWounds = [];
         for (const d of dice) {
           if (d.state === "lethal") {
             wounds++;
@@ -439,18 +472,26 @@ export function createDiceTray(els) {
             }
           }
         }
-        // Account probabilistically for sustained bonus hits in summary readout only
+        // Track sustained bonus hit wounds so Beat 3 saves & DMG reconcile cleanly
         if (sustainedExtra > 0) {
           for (let k = 0; k < sustainedExtra; k++) {
             let wr = d6();
             if (evalW.twinLinked && wr < evalW.woundReq) wr = d6();
-            if (wr >= evalW.woundReq) wounds++;
+            if (wr >= evalW.woundReq) {
+              wounds++;
+              const isCrit = wr >= evalW.critWoundReq;
+              const isDev = isCrit && Boolean(evalW.devWounds);
+              if (isCrit) crits++;
+              if (isDev) devs++;
+              sustainedWounds.push({ isCrit, isDev, saveRoll: d6() });
+            }
           }
         }
-        woundsEl.textContent = `${wounds}${devs > 0 ? ` (${devs}D)` : crits > 0 ? ` (${crits}×6)` : ""}`;
+        const critReq = Number.isFinite(evalW.critWoundReq) ? evalW.critWoundReq : 6;
+        woundsEl.textContent = `${wounds}${devs > 0 ? ` (${devs}D)` : crits > 0 ? ` (${crits}×${critReq}+)` : ""}`;
         phaseEl.textContent = evalW.effSv > 6
           ? "NO SAVE!"
-          : `SAVES ON ${evalW.effSv}+${evalW.usedInvuln ? " INV" : ""}`;
+          : `SAVES ${evalW.effSv}+${evalW.usedInvuln ? " INV" : ""}`;
         phaseWatermark = evalW.effSv > 6 ? "NO SAVE" : `SAVING ${evalW.effSv}+`;
       }
 
@@ -483,14 +524,23 @@ export function createDiceTray(els) {
             }
           }
         }
+        for (const sw of sustainedWounds) {
+          if (sw.isDev || evalW.effSv > 6) {
+            failed++;
+          } else if (sw.saveRoll >= evalW.effSv) {
+            saved++;
+          } else {
+            failed++;
+          }
+        }
         const dmgVal = Math.round(failed * evalW.evDmgPerUnsaved);
         const scaled = rawDiceTotal > visibleCount
           ? Math.round((dmgVal / visibleCount) * rawDiceTotal)
           : dmgVal;
         savesEl.textContent = evalW.effSv > 6 ? "NONE" : `${saved} sv`;
         dmgEl.textContent = `${dmgVal}${rawDiceTotal > visibleCount ? ` (~${scaled})` : ""}`;
-        phaseEl.textContent = `DONE · ${failed} UNSAVED`;
-        phaseWatermark = failed > 0 ? `${dmgVal} DMG` : "0 DMG";
+        phaseEl.textContent = `${failed} UNSAVED`;
+        phaseWatermark = "";
         draw();
         animId = null;
         if (typeof onDone === "function") onDone();

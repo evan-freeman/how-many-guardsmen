@@ -60,6 +60,19 @@ function baseRadius(unit) {
   return clamp(Math.sqrt(mm) * 1.65, 5, 29);
 }
 
+const TITAN_IDS = new Set([
+  "warlord", "chaos_reaver", "gargant", "phantom_titan",
+  "hierophant", "warhound", "lord_of_skulls", "manta",
+]);
+
+function isTitanSilhouette(unit) {
+  const id = String(unit?.id || "");
+  if (TITAN_IDS.has(id)) return true;
+  const mm = Number(unit?.baseMm) || 0;
+  const label = `${unit?.name || ""} ${unit?.shortName || ""}`.toLowerCase();
+  return mm >= 160 && /\b(titan|gargant|stompa|lord of skulls|manta|monolith)\b/.test(label);
+}
+
 function hexToRgba(hex, alpha) {
   if (typeof hex !== "string" || !hex.startsWith("#")) {
     return `rgba(212,168,67,${alpha})`;
@@ -199,13 +212,15 @@ function generateFormation(side, unit, count, timeline, rngSeed) {
   const zone = isA ? ZONE_A : ZONE_B;
   const dir = isA ? 1 : -1;
   const rng = mulberry32(rngSeed);
-  const r = baseRadius(unit);
   const weights = buildTokenWeights(count);
   const k = weights.length;
   const isClustered = k < count;
-  const accent = unit?.accent || (isA ? "#C8322B" : "#60A5FA");
+  const r = isClustered ? Math.max(baseRadius(unit), 9.6) : baseRadius(unit);
+  const accent = unit?.accent || (isA ? "#D4A843" : "#C8322B");
   const projectile = unit?.projectile || "bolt";
+  const hasRanged = Array.isArray(unit?.ranged) ? unit.ranged.length > 0 : true;
   const isBig = Boolean(unit?.isBig) || (unit?.baseMm || 0) >= 80;
+  const isTitan = isBig && isTitanSilhouette(unit);
 
   const zoneW = zone.maxX - zone.minX;
   const zoneH = zone.maxY - zone.minY;
@@ -320,6 +335,7 @@ function generateFormation(side, unit, count, timeline, rngSeed) {
       deathTurn,
       isClustered,
       isBig,
+      isTitan,
       accent,
       projectile,
       jitterPhase: rng() * Math.PI * 2,
@@ -336,6 +352,7 @@ function generateFormation(side, unit, count, timeline, rngSeed) {
     isBig,
     accent,
     projectile,
+    hasRanged,
     tokens,
   };
 }
@@ -434,28 +451,28 @@ function computeTokenState(tok, liveModels, totalCount, pctFallback) {
 function drawBattlefield(ctx, hasCover, mode, endState) {
   // Deep felt/slate mat with subtle tactical vignette
   const bg = ctx.createRadialGradient(CENTER_X, CENTER_Y, 24, CENTER_X, CENTER_Y, 310);
-  bg.addColorStop(0, "#19221f");
-  bg.addColorStop(0.68, "#121816");
-  bg.addColorStop(1, "#0b0f0e");
+  bg.addColorStop(0, "#283732");
+  bg.addColorStop(0.68, "#1e2925");
+  bg.addColorStop(1, "#141c1a");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-  // Subtle deployment zone washes
+  // Subtle deployment zone washes (Brass Side A vs Crimson Side B)
   const washA = ctx.createLinearGradient(0, 0, 208, 0);
-  washA.addColorStop(0, "rgba(200,50,43,0.12)");
-  washA.addColorStop(1, "rgba(200,50,43,0.02)");
+  washA.addColorStop(0, "rgba(212,168,67,0.16)");
+  washA.addColorStop(1, "rgba(212,168,67,0.03)");
   ctx.fillStyle = washA;
   ctx.fillRect(0, 0, 206, LOGICAL_H);
 
   const washB = ctx.createLinearGradient(LOGICAL_W, 0, 272, 0);
-  washB.addColorStop(0, "rgba(96,165,250,0.12)");
-  washB.addColorStop(1, "rgba(96,165,250,0.02)");
+  washB.addColorStop(0, "rgba(200,50,43,0.16)");
+  washB.addColorStop(1, "rgba(200,50,43,0.03)");
   ctx.fillStyle = washB;
   ctx.fillRect(274, 0, 206, LOGICAL_H);
 
-  // 6" tabletop grid (#1c2623)
+  // 6" tabletop grid
   ctx.save();
-  ctx.strokeStyle = "#1c2623";
+  ctx.strokeStyle = "#2f403a";
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let x = GRID_STEP; x < LOGICAL_W; x += GRID_STEP) {
@@ -470,7 +487,7 @@ function drawBattlefield(ctx, hasCover, mode, endState) {
   ctx.stroke();
 
   // Faint ruler tick marks along top & bottom rails
-  ctx.strokeStyle = "rgba(212,168,67,0.18)";
+  ctx.strokeStyle = "rgba(212,168,67,0.26)";
   ctx.beginPath();
   for (let x = GRID_STEP / 2; x < LOGICAL_W; x += GRID_STEP / 2) {
     const h = x % GRID_STEP === 0 ? 5 : 2.5;
@@ -483,13 +500,13 @@ function drawBattlefield(ctx, hasCover, mode, endState) {
 
   // Deployment boundary ticks
   ctx.setLineDash([4, 5]);
-  ctx.strokeStyle = "rgba(200,50,43,0.22)";
+  ctx.strokeStyle = "rgba(212,168,67,0.42)";
   ctx.beginPath();
   ctx.moveTo(204, 14);
   ctx.lineTo(204, LOGICAL_H - 14);
   ctx.stroke();
 
-  ctx.strokeStyle = "rgba(96,165,250,0.22)";
+  ctx.strokeStyle = "rgba(200,50,43,0.42)";
   ctx.beginPath();
   ctx.moveTo(276, 14);
   ctx.lineTo(276, LOGICAL_H - 14);
@@ -497,7 +514,7 @@ function drawBattlefield(ctx, hasCover, mode, endState) {
 
   // Center engagement line + faint tactical center circle
   ctx.setLineDash([6, 6]);
-  ctx.strokeStyle = mode === "melee" ? "rgba(224,123,44,0.42)" : "rgba(212,168,67,0.34)";
+  ctx.strokeStyle = mode === "melee" ? "rgba(224,123,44,0.55)" : "rgba(212,168,67,0.46)";
   ctx.lineWidth = 1.25;
   ctx.beginPath();
   ctx.moveTo(CENTER_X, 8);
@@ -505,7 +522,7 @@ function drawBattlefield(ctx, hasCover, mode, endState) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  ctx.strokeStyle = "rgba(212,168,67,0.14)";
+  ctx.strokeStyle = "rgba(212,168,67,0.24)";
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.arc(CENTER_X, CENTER_Y, 34, 0, Math.PI * 2);
@@ -528,7 +545,7 @@ function drawBattlefield(ctx, hasCover, mode, endState) {
   }
 
   // Subtle corner brackets
-  ctx.strokeStyle = "rgba(212,168,67,0.28)";
+  ctx.strokeStyle = "rgba(212,168,67,0.42)";
   ctx.lineWidth = 1.5;
   const br = 12;
   ctx.beginPath();
@@ -541,10 +558,10 @@ function drawBattlefield(ctx, hasCover, mode, endState) {
   // Subtle side-wipe dim overlay after battle finishes
   if (endState.finished) {
     if (endState.winner === "A") {
-      ctx.fillStyle = "rgba(18,12,12,0.26)";
+      ctx.fillStyle = "rgba(18,12,12,0.30)";
       ctx.fillRect(CENTER_X, 0, CENTER_X, LOGICAL_H);
     } else if (endState.winner === "B") {
-      ctx.fillStyle = "rgba(18,12,12,0.26)";
+      ctx.fillStyle = "rgba(18,12,12,0.30)";
       ctx.fillRect(0, 0, CENTER_X, LOGICAL_H);
     }
   }
@@ -554,11 +571,11 @@ function drawBattlefield(ctx, hasCover, mode, endState) {
 
 function drawGroundCrater(ctx, x, y, r) {
   ctx.save();
-  ctx.fillStyle = "rgba(6,8,7,0.34)";
+  ctx.fillStyle = "rgba(10,14,12,0.46)";
   ctx.beginPath();
   ctx.ellipse(x, y, r, r * 0.72, 0.25, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = "rgba(74,82,76,0.28)";
+  ctx.strokeStyle = "rgba(116,128,120,0.42)";
   ctx.lineWidth = 1.2;
   ctx.stroke();
   ctx.restore();
@@ -569,14 +586,14 @@ function drawRuinL(ctx, x, y, fx, fy) {
   ctx.translate(x, y);
   ctx.scale(fx, fy);
   // Concrete base slab
-  ctx.fillStyle = "rgba(52,58,55,0.48)";
-  ctx.strokeStyle = "rgba(166,160,148,0.28)";
+  ctx.fillStyle = "rgba(74,84,79,0.62)";
+  ctx.strokeStyle = "rgba(204,196,180,0.42)";
   ctx.lineWidth = 1;
   ctx.fillRect(-16, -6, 32, 24);
   ctx.strokeRect(-16, -6, 32, 24);
   // L-shaped broken wall top-down
-  ctx.fillStyle = "#5c605c";
-  ctx.strokeStyle = "#222422";
+  ctx.fillStyle = "#79807a";
+  ctx.strokeStyle = "#1d201e";
   ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(-16, -6);
@@ -589,7 +606,7 @@ function drawRuinL(ctx, x, y, fx, fy) {
   ctx.fill();
   ctx.stroke();
   // Top highlight bevel
-  ctx.fillStyle = "rgba(242,234,215,0.22)";
+  ctx.fillStyle = "rgba(242,234,215,0.36)";
   ctx.fillRect(-15, -5, 28, 2);
   ctx.restore();
 }
@@ -597,7 +614,7 @@ function drawRuinL(ctx, x, y, fx, fy) {
 function drawBarricade(ctx, x, y, fx) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = "rgba(120,104,76,0.72)";
+  ctx.fillStyle = "rgba(150,130,96,0.88)";
   ctx.strokeStyle = "#252018";
   ctx.lineWidth = 1.2;
   for (let i = -1; i <= 1; i++) {
@@ -605,7 +622,7 @@ function drawBarricade(ctx, x, y, fx) {
     ctx.fill();
     ctx.stroke();
   }
-  ctx.strokeStyle = "rgba(232,194,102,0.3)";
+  ctx.strokeStyle = "rgba(232,194,102,0.46)";
   ctx.beginPath();
   ctx.moveTo(fx * 6, -13);
   ctx.lineTo(fx * 6, 13);
@@ -734,8 +751,63 @@ function drawAliveToken(ctx, tok, x, y, st, isWinnerHighlight, endPulse) {
   }
 
   // Interior top-down miniature glyph
-  if (tok.isBig) {
-    // Heavy armor / titan / monster centerpiece silhouette
+  if (tok.isBig && tok.isTitan) {
+    // Distinct octagonal armored chassis + twin shoulder/arm weapon pods for Titans/Walkers
+    ctx.strokeStyle = "rgba(232,194,102,0.72)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI / 8 + (i * Math.PI) / 4;
+      const px = x + Math.cos(a) * r * 0.8;
+      const py = y + Math.sin(a) * r * 0.8;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(tok.dir, 1);
+
+    // Twin shoulder / arm weapon cannons
+    ctx.fillStyle = tok.accent;
+    ctx.strokeStyle = "#171614";
+    ctx.lineWidth = 1.15;
+    ctx.fillRect(-r * 0.08, -r * 0.56, r * 0.66, r * 0.21);
+    ctx.strokeRect(-r * 0.08, -r * 0.56, r * 0.66, r * 0.21);
+    ctx.fillRect(-r * 0.08, r * 0.35, r * 0.66, r * 0.21);
+    ctx.strokeRect(-r * 0.08, r * 0.35, r * 0.66, r * 0.21);
+    // Muzzle highlights
+    ctx.fillStyle = "#ffe066";
+    ctx.fillRect(r * 0.52, -r * 0.52, r * 0.09, r * 0.13);
+    ctx.fillRect(r * 0.52, r * 0.39, r * 0.09, r * 0.13);
+
+    // Chamfered carapace hull
+    ctx.fillStyle = "#f2ead7";
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.44, -r * 0.34);
+    ctx.lineTo(-r * 0.12, -r * 0.5);
+    ctx.lineTo(r * 0.22, -r * 0.34);
+    ctx.lineTo(r * 0.28, 0);
+    ctx.lineTo(r * 0.22, r * 0.34);
+    ctx.lineTo(-r * 0.12, r * 0.5);
+    ctx.lineTo(-r * 0.44, r * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Command head dome + visor slit
+    ctx.fillStyle = tok.accent;
+    ctx.beginPath();
+    ctx.arc(r * 0.04, 0, r * 0.19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffe066";
+    ctx.fillRect(r * 0.13, -r * 0.08, r * 0.08, r * 0.16);
+    ctx.restore();
+  } else if (tok.isBig) {
+    // Heavy armor / tank / monster centerpiece silhouette
     ctx.strokeStyle = "rgba(212,168,67,0.58)";
     ctx.lineWidth = 1.25;
     ctx.beginPath();
@@ -761,16 +833,20 @@ function drawAliveToken(ctx, tok, x, y, st, isWinnerHighlight, endPulse) {
     ctx.stroke();
     ctx.restore();
   } else if (tok.isClustered) {
-    // Crisp numeric badge pip for clustered squad tokens (e.g. x10)
+    // Crisp padded numeric badge inside clustered swarm tokens (e.g. ×100)
     const label = `×${st.liveInToken}`;
-    const fontSize = label.length >= 4 ? 7 : label.length >= 3 ? 7.8 : 8.5;
+    const fontSize = label.length >= 5 ? 5.2 : label.length >= 4 ? 5.8 : label.length >= 3 ? 6.8 : 7.8;
     ctx.font = `800 ${fontSize}px 'JetBrains Mono', ui-monospace, monospace`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#121418";
-    ctx.fillText(label, x + 0.7, y + 0.8);
+    const tw = ctx.measureText(label).width;
+    const pw = Math.min(r * 1.92, tw + 3.6);
+    const ph = fontSize + 2.8;
+    ctx.fillStyle = "rgba(16,18,22,0.76)";
+    drawRoundRect(ctx, x - pw / 2, y - ph / 2, pw, ph, 2.5);
+    ctx.fill();
     ctx.fillStyle = "#f2ead7";
-    ctx.fillText(label, x, y + 0.1);
+    ctx.fillText(label, x, y + 0.25);
   } else {
     // Classic top-down miniature shoulders + helmet dot
     ctx.fillStyle = tok.accent;
@@ -1058,7 +1134,7 @@ function drawImpactFlash(ctx, x, y, progress, color, big = false) {
 // =========================================================================
 // MAIN FACTORY
 // =========================================================================
-export function createBattleMap(containerEl) {
+export function createBattleMap(containerEl, opts = {}) {
   if (!containerEl) {
     return {
       load() {},
@@ -1066,12 +1142,21 @@ export function createBattleMap(containerEl) {
       pause() {},
       isPlaying: () => false,
       seek() {},
+      setSpeed() {},
+      skipToEnd() {},
       destroy() {},
     };
   }
 
+  const options = opts && typeof opts === "object" ? opts : {};
+  const soundApi = options.sound || null;
+  const isCompact = Boolean(options.compact);
+
   // Build compact tactical DOM once
   containerEl.innerHTML = "";
+  const rootEl = document.createElement("div");
+  rootEl.className = isCompact ? "battlemap-root is-compact" : "battlemap-root";
+
   const headEl = document.createElement("div");
   headEl.className = "battlemap-head";
 
@@ -1087,13 +1172,13 @@ export function createBattleMap(containerEl) {
   countsEl.className = "battlemap-counts font-mono-num";
   const countAEl = document.createElement("span");
   countAEl.className = "battlemap-count-a";
-  countAEl.textContent = "A: 0/0";
+  countAEl.textContent = "A 0/0";
   const vsSpan = document.createElement("span");
   vsSpan.className = "battlemap-count-sep";
   vsSpan.textContent = " vs ";
   const countBEl = document.createElement("span");
   countBEl.className = "battlemap-count-b";
-  countBEl.textContent = "B: 0/0";
+  countBEl.textContent = "B 0/0";
   countsEl.append(countAEl, vsSpan, countBEl);
 
   headEl.append(roundEl, phaseEl, countsEl);
@@ -1118,16 +1203,28 @@ export function createBattleMap(containerEl) {
   btnPlay.type = "button";
   btnPlay.className = "battlemap-btn battlemap-btn-play";
   btnPlay.textContent = "▶ PLAY";
+  btnPlay.setAttribute("aria-label", "Play battle replay");
 
   const btnReplay = document.createElement("button");
   btnReplay.type = "button";
   btnReplay.className = "battlemap-btn battlemap-btn-replay";
-  btnReplay.textContent = "↺ REPLAY";
+  btnReplay.textContent = isCompact ? "↺" : "↺ REPLAY";
+  btnReplay.setAttribute("aria-label", "Replay battle from start");
+  btnReplay.title = "Replay from start";
 
   const btnSpeed = document.createElement("button");
   btnSpeed.type = "button";
   btnSpeed.className = "battlemap-btn battlemap-btn-speed";
   btnSpeed.textContent = "1×";
+  btnSpeed.setAttribute("aria-label", "Playback speed 1x");
+  btnSpeed.title = "Cycle playback speed (1x, 2x, 4x)";
+
+  const btnSkip = document.createElement("button");
+  btnSkip.type = "button";
+  btnSkip.className = "battlemap-btn battlemap-btn-skip";
+  btnSkip.textContent = "⏭";
+  btnSkip.setAttribute("aria-label", "Skip to end of battle");
+  btnSkip.title = "Skip to end";
 
   const scrubber = document.createElement("input");
   scrubber.type = "range";
@@ -1138,28 +1235,125 @@ export function createBattleMap(containerEl) {
   scrubber.value = "0";
   scrubber.setAttribute("aria-label", "Battle round scrubber");
 
-  controlsEl.append(btnPlay, btnReplay, btnSpeed, scrubber);
-  containerEl.append(headEl, canvasWrap, controlsEl);
+  controlsEl.append(btnPlay, btnReplay, btnSpeed, btnSkip, scrubber);
+  rootEl.append(headEl, canvasWrap, controlsEl);
+  containerEl.append(rootEl);
 
   const ctx = canvas.getContext("2d");
 
   let sim = null;
   let currentTurn = 0;
+  let playProg = 0; // Normalized 0..1 playback progress with proportional intro pacing
   let playing = false;
   let speed = 1;
   let rafId = null;
+  let pulseRafId = null;
+  let pulseTimerId = null;
   let lastFrameMs = 0;
+  let lastPulseMs = 0;
   let destroyed = false;
   let endPulsePhase = 0;
   let lastRoundText = "";
   let lastCountAText = "";
   let lastCountBText = "";
+  let lastSoundRound = -1;
+  let meleeSfxDone = false;
+  let bigKillCount = 0;
+  let finishFired = false;
+  let shakeAmp = 0;
+  let shakeUntil = 0;
+  let lastShakeRound = -1;
   let resizeObs = null;
+
+  const PULSE_INTERVAL_MS = 75;
+
+  function truncateLabel(raw, maxLen) {
+    return raw.length > maxLen ? raw.slice(0, maxLen - 1) + "…" : raw;
+  }
+
+  function computeHeaderLabelCap(widthPx) {
+    if (widthPx >= 460) return 18;
+    if (widthPx >= 310) return 14;
+    return 11;
+  }
+
+  function resetPlaybackFlags() {
+    lastSoundRound = -1;
+    lastShakeRound = -1;
+    meleeSfxDone = false;
+    bigKillCount = 0;
+    finishFired = false;
+  }
+
+  function countDeadBigAt(t) {
+    if (!sim) return 0;
+    const s = sampleTimeline(sim.timeline, t);
+    let n = 0;
+    const addSide = (force, liveModels, pct) => {
+      for (const tok of force.tokens) {
+        if (tok.isBig && !computeTokenState(tok, liveModels, force.count, pct).alive) n++;
+      }
+    };
+    addSide(sim.forceA, s.modelsA, s.pctA);
+    addSide(sim.forceB, s.modelsB, s.pctB);
+    return n;
+  }
+
+  function triggerShake(amp = 2.6, durMs = 200) {
+    const now = performance.now();
+    if (amp >= shakeAmp || now > shakeUntil) {
+      shakeAmp = amp;
+      shakeUntil = now + durMs;
+    }
+  }
+
+  function canPlaySfx() {
+    return Boolean(soundApi && typeof soundApi.isMuted === "function" ? !soundApi.isMuted() : soundApi);
+  }
+
+  // Piecewise time-warp so Turn 0-2 shooting/charge always reads crisply even on 20-turn duels.
+  function turnFromProgress(p) {
+    if (!sim) return 0;
+    const u = clamp(p, 0, 1);
+    const maxT = sim.maxTurn;
+    if (sim.mode === "clash" && maxT > 4) {
+      const introFrac = Math.min(0.38, Math.max(0.28, 2.2 / maxT));
+      if (u <= introFrac) {
+        return (u / introFrac) * 2.0;
+      }
+      return 2.0 + ((u - introFrac) / (1 - introFrac)) * (maxT - 2.0);
+    }
+    return u * maxT;
+  }
+
+  function progressFromTurn(t) {
+    if (!sim) return 0;
+    const maxT = sim.maxTurn;
+    const ct = clamp(t, 0, maxT);
+    if (sim.mode === "clash" && maxT > 4) {
+      const introFrac = Math.min(0.38, Math.max(0.28, 2.2 / maxT));
+      if (ct <= 2.0) {
+        return (ct / 2.0) * introFrac;
+      }
+      return introFrac + ((ct - 2.0) / (maxT - 2.0)) * (1 - introFrac);
+    }
+    return maxT > 0 ? ct / maxT : 1;
+  }
 
   function sizeCanvas() {
     if (destroyed || !ctx) return;
     const rect = canvasWrap.getBoundingClientRect();
     const w = Math.max(240, Math.round(rect.width || LOGICAL_W));
+    if (sim) {
+      const cap = computeHeaderLabelCap(w);
+      if (cap !== sim.maxLabelLen) {
+        sim.maxLabelLen = cap;
+        sim.nameA = truncateLabel(sim.rawNameA, cap);
+        sim.nameB = truncateLabel(sim.rawNameB, cap);
+        lastCountAText = "";
+        lastCountBText = "";
+      }
+    }
     const h = Math.max(150, Math.round(w * (LOGICAL_H / LOGICAL_W)));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const pw = Math.round(w * dpr);
@@ -1172,8 +1366,21 @@ export function createBattleMap(containerEl) {
     render();
   }
 
+  const ICON_PLAY = `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style="vertical-align:middle;"><polygon points="2,1 9,5 2,9" fill="currentColor"/></svg>`;
+  const ICON_PAUSE = `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style="vertical-align:middle;"><rect x="1.5" y="1" width="2.6" height="8" fill="currentColor"/><rect x="5.9" y="1" width="2.6" height="8" fill="currentColor"/></svg>`;
+
   function updatePlayLabel() {
-    btnPlay.textContent = playing ? "⏸ PAUSE" : "▶ PLAY";
+    if (playing) {
+      btnPlay.innerHTML = isCompact ? ICON_PAUSE : `${ICON_PAUSE} PAUSE`;
+    } else {
+      btnPlay.innerHTML = isCompact ? ICON_PLAY : `${ICON_PLAY} PLAY`;
+    }
+    btnPlay.setAttribute("aria-label", playing ? "Pause battle replay" : "Play battle replay");
+  }
+
+  function updateSpeedLabel() {
+    btnSpeed.textContent = `${speed}×`;
+    btnSpeed.setAttribute("aria-label", `Playback speed ${speed}x`);
   }
 
   function updateHeader(sample) {
@@ -1185,10 +1392,11 @@ export function createBattleMap(containerEl) {
         : currentTurn >= sim.maxTurn - 0.001
           ? maxR
           : Math.min(maxR, Math.ceil(currentTurn));
-    const rText = `RD ${dispR} / ${maxR}`;
+    const rText = `RD ${dispR}/${maxR}`;
     if (rText !== lastRoundText) {
       roundEl.textContent = rText;
       lastRoundText = rText;
+      if (typeof options.onRound === "function") options.onRound(dispR, maxR);
     }
     const finished = currentTurn >= sim.maxTurn - 0.001;
     const calcLiveCount = (force, models, pct, otherSide) => {
@@ -1198,8 +1406,8 @@ export function createBattleMap(containerEl) {
     };
     const liveA = calcLiveCount(sim.forceA, sample.modelsA, sample.pctA, "B");
     const liveB = calcLiveCount(sim.forceB, sample.modelsB, sample.pctB, "A");
-    const aText = `A: ${fmtCount(liveA)}/${fmtCount(sim.forceA.count)}`;
-    const bText = `B: ${fmtCount(liveB)}/${fmtCount(sim.forceB.count)}`;
+    const aText = `${sim.nameA} ${fmtCount(liveA)}/${fmtCount(sim.forceA.count)}`;
+    const bText = `${sim.nameB} ${fmtCount(liveB)}/${fmtCount(sim.forceB.count)}`;
     if (aText !== lastCountAText) {
       countAEl.textContent = aText;
       lastCountAText = aText;
@@ -1229,6 +1437,30 @@ export function createBattleMap(containerEl) {
       const kind = attacker.projectile || "bolt";
       const rng = mulberry32((sim.seed ^ sideSeed ^ (roundIdx * 2654435761)) >>> 0);
 
+      // Melee-only units (and Melee Pit charge-in before 0.72) do not fire ranged tracers
+      if (!isMeleePhase && (!attacker.hasRanged || mode === "melee")) {
+        if (isChargeWindow || mode === "melee") {
+          for (let i = 0; i < Math.min(4, liveAtkPos.length); i++) {
+            const src = liveAtkPos[i];
+            ctx.save();
+            ctx.strokeStyle = attacker.side === "B" ? "rgba(224,66,58,0.28)" : "rgba(212,168,67,0.22)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(src.x - src.tok.dir * 8, src.y);
+            ctx.lineTo(src.x - src.tok.dir * 2, src.y);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+        return;
+      }
+
+      // Micro screen-shake on super-heavy railgun/volcano lance fire once per round while playing
+      if (playing && !isMeleePhase && (kind === "titan_beam" || kind === "railgun") && roundIdx !== lastShakeRound && roundFrac > 0.1) {
+        lastShakeRound = roundIdx;
+        triggerShake(kind === "titan_beam" ? 3.2 : 2.1, 210);
+      }
+
       // Keep canvas silky-smooth at 60fps by capping volley sprites per round per side.
       const shotCount = clamp(
         Math.round(Math.min(18, Math.max(attacker.isBig ? 5 : 4, Math.sqrt(liveAtkPos.length) * 3.4))),
@@ -1247,8 +1479,8 @@ export function createBattleMap(containerEl) {
         const jitterY = (rng() - 0.5) * dst.tok.r * 0.7;
 
         if (isMeleePhase) {
-          // Close-quarters melee slash arcs at contact edge + occasional pistol/sidearm tracer
-          if (i % 3 === 0) {
+          // Close-quarters melee slash arcs at contact edge + sidearm tracer only if hasRanged outside Melee Pit
+          if (i % 3 === 0 && attacker.hasRanged && mode !== "melee") {
             if (u >= 0 && u <= 1) {
               drawProjectileVfx(ctx, kind, src.x, src.y, dst.x, dst.y, u, src.tok.dir, rotSeed, attacker.accent);
             }
@@ -1293,7 +1525,7 @@ export function createBattleMap(containerEl) {
     drawSideFire(sim.forceB, sim.forceA, activeB, activeA, 0x7f4a7c15);
   }
 
-  function render() {
+  function render(checkBigKills = playing) {
     if (destroyed || !ctx) return;
     if (!sim) {
       drawBattlefield(ctx, false, "clash", { finished: false, winner: "draw" });
@@ -1304,6 +1536,19 @@ export function createBattleMap(containerEl) {
     const sample = sampleTimeline(sim.timeline, t);
     const finished = t >= sim.maxTurn - 0.001;
     const endState = { finished, winner: sim.winner, endedByTime: sim.endedByTime };
+
+    const now = typeof performance !== "undefined" ? performance.now() : 0;
+    let sx = 0;
+    let sy = 0;
+    if (now < shakeUntil && shakeAmp > 0) {
+      const fade = (shakeUntil - now) / 220;
+      const amp = shakeAmp * clamp(fade, 0, 1);
+      sx = (Math.random() - 0.5) * amp * 2;
+      sy = (Math.random() - 0.5) * amp * 2;
+    }
+
+    ctx.save();
+    if (sx || sy) ctx.translate(sx, sy);
 
     drawBattlefield(ctx, sim.hasCover, sim.mode, endState);
 
@@ -1331,6 +1576,17 @@ export function createBattleMap(containerEl) {
     collectForce(sim.forceA, sample.modelsA, sample.pctA, aliveListA);
     collectForce(sim.forceB, sample.modelsB, sample.pctB, aliveListB);
 
+    // Trigger big-unit kill shake & explosion SFX once during live playback (including final tick frame)
+    if (checkBigKills) {
+      const bigDead = deadList.filter((d) => d.tok.isBig).length;
+      if (bigDead > bigKillCount) {
+        bigKillCount = bigDead;
+        triggerShake(4.2, 260);
+        if (canPlaySfx()) soundApi.playExplosion?.();
+        if (typeof options.onBigKill === "function") options.onBigKill();
+      }
+    }
+
     // Draw dead craters/scars underneath live miniatures
     for (const d of deadList) {
       drawDeadToken(ctx, d.tok, d.x, d.y, d.age);
@@ -1350,32 +1606,34 @@ export function createBattleMap(containerEl) {
     // Draw volleys / slash arcs / impact flashes on top
     drawVolleysAndClashes(t, aliveListA, aliveListB);
 
-    // Subtle canvas end badge when finished
+    // Subtle canvas end badge when finished (uses real unit name!)
     if (finished) {
+      const winName = sim.winner === "A" ? sim.nameA : sim.winner === "B" ? sim.nameB : "";
       const badge =
         sim.winner === "draw"
           ? "DRAW"
           : sim.endedByTime
-            ? `SIDE ${sim.winner} · DECISION`
-            : `SIDE ${sim.winner} VICTORY`;
+            ? `${winName} · DECISION`
+            : `${winName} WINS!`;
       ctx.save();
       ctx.font = "800 10px 'JetBrains Mono', ui-monospace, monospace";
       const tw = ctx.measureText(badge).width + 18;
       const bx = CENTER_X - tw / 2;
       const by = 10;
-      ctx.fillStyle = "rgba(18,20,24,0.84)";
-      ctx.strokeStyle = "#d4a843";
-      ctx.lineWidth = 1.4;
+      ctx.fillStyle = "rgba(18,20,24,0.88)";
+      ctx.strokeStyle = sim.winner === "B" ? "#e0423a" : "#d4a843";
+      ctx.lineWidth = 1.6;
       drawRoundRect(ctx, bx, by, tw, 20, 4);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#ffe066";
+      ctx.fillStyle = sim.winner === "B" ? "#ff9d96" : "#ffe066";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(badge, CENTER_X, by + 10.5);
       ctx.restore();
     }
 
+    ctx.restore();
     updateHeader(sample);
   }
 
@@ -1386,6 +1644,53 @@ export function createBattleMap(containerEl) {
     }
   }
 
+  function isContainerVisible() {
+    if (typeof document !== "undefined" && document.hidden) return false;
+    if (typeof containerEl.getBoundingClientRect === "function") {
+      const r = containerEl.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    }
+    return Boolean(containerEl.offsetParent);
+  }
+
+  function stopPulse() {
+    if (pulseTimerId !== null) {
+      clearTimeout(pulseTimerId);
+      pulseTimerId = null;
+    }
+    if (pulseRafId !== null) {
+      cancelAnimationFrame(pulseRafId);
+      pulseRafId = null;
+    }
+  }
+
+  function scheduleNextPulse() {
+    if (destroyed || playing || !sim || currentTurn < sim.maxTurn - 0.001 || !isContainerVisible()) return;
+    if (pulseTimerId !== null || pulseRafId !== null) return;
+    pulseTimerId = setTimeout(() => {
+      pulseTimerId = null;
+      if (destroyed || playing || !sim || currentTurn < sim.maxTurn - 0.001 || !isContainerVisible()) return;
+      pulseRafId = requestAnimationFrame(pulseTick);
+    }, PULSE_INTERVAL_MS);
+  }
+
+  function pulseTick(now) {
+    pulseRafId = null;
+    if (destroyed || playing || !sim || currentTurn < sim.maxTurn - 0.001 || !isContainerVisible()) return;
+    const dtSec = Math.min(0.25, Math.max(0, (now - lastPulseMs) / 1000));
+    lastPulseMs = now;
+    endPulsePhase += dtSec;
+    render();
+    scheduleNextPulse();
+  }
+
+  function startPulse() {
+    if (destroyed || playing || !sim || currentTurn < sim.maxTurn - 0.001) return;
+    if (pulseTimerId !== null || pulseRafId !== null || !isContainerVisible()) return;
+    lastPulseMs = performance.now();
+    scheduleNextPulse();
+  }
+
   function tick(now) {
     if (destroyed || !playing || !sim) {
       rafId = null;
@@ -1393,16 +1698,38 @@ export function createBattleMap(containerEl) {
     }
     const dtSec = Math.min(0.1, Math.max(0, (now - lastFrameMs) / 1000));
     lastFrameMs = now;
-    const turnsPerSec = sim.maxTurn / sim.totalSec;
-    currentTurn += dtSec * turnsPerSec * speed;
+    playProg += (dtSec / sim.totalSec) * speed;
+    currentTurn = turnFromProgress(playProg);
     endPulsePhase += dtSec;
 
-    if (currentTurn >= sim.maxTurn) {
+    const rIdx = Math.floor(currentTurn);
+    const inMelee = sim.mode === "melee" ? currentTurn >= 0.72 : sim.mode === "clash" ? currentTurn >= 2.0 : false;
+    if (inMelee && !meleeSfxDone) {
+      meleeSfxDone = true;
+      if (canPlaySfx()) soundApi.playCounterSwipe?.();
+      if (typeof options.onPhase === "function") options.onPhase("melee");
+    } else if (!inMelee && sim.mode !== "melee" && rIdx !== lastSoundRound && currentTurn < sim.maxTurn - 0.05) {
+      lastSoundRound = rIdx;
+      if (canPlaySfx()) {
+        const proj = sim.forceA.hasRanged ? sim.forceA.projectile : sim.forceB.hasRanged ? sim.forceB.projectile : null;
+        if (proj) soundApi.playVolley?.(proj, 3);
+      }
+    }
+
+    if (playProg >= 1 || currentTurn >= sim.maxTurn) {
+      playProg = 1;
       currentTurn = sim.maxTurn;
       playing = false;
       updatePlayLabel();
-      render();
+      render(true);
       stopLoop();
+      if (!finishFired) {
+        finishFired = true;
+        if (typeof options.onFinish === "function") {
+          options.onFinish({ winner: sim.winner, endedByTime: sim.endedByTime });
+        }
+      }
+      startPulse();
       return;
     }
 
@@ -1412,8 +1739,11 @@ export function createBattleMap(containerEl) {
 
   function play() {
     if (destroyed || !sim) return;
+    stopPulse();
     if (currentTurn >= sim.maxTurn - 0.001) {
       currentTurn = 0;
+      playProg = 0;
+      resetPlaybackFlags();
     }
     if (playing) return;
     playing = true;
@@ -1424,6 +1754,7 @@ export function createBattleMap(containerEl) {
   }
 
   function pause() {
+    stopPulse();
     if (!playing && rafId === null) return;
     playing = false;
     stopLoop();
@@ -1433,18 +1764,60 @@ export function createBattleMap(containerEl) {
 
   function seek(turnFloat) {
     if (destroyed || !sim) return;
+    stopPulse();
+    const prevTurn = currentTurn;
     const val = Number(turnFloat);
     currentTurn = Number.isFinite(val) ? clamp(val, 0, sim.maxTurn) : 0;
+    playProg = progressFromTurn(currentTurn);
+
+    const meleeThreshold = sim.mode === "melee" ? 0.72 : sim.mode === "clash" ? 2.0 : Infinity;
+    if (currentTurn <= 0.001) {
+      resetPlaybackFlags();
+    } else if (currentTurn < prevTurn) {
+      lastSoundRound = Math.floor(currentTurn) - 1;
+      lastShakeRound = Math.floor(currentTurn) - 1;
+      if (currentTurn < meleeThreshold) meleeSfxDone = false;
+      bigKillCount = countDeadBigAt(currentTurn);
+      if (currentTurn < sim.maxTurn - 0.001) finishFired = false;
+    }
+
     render();
+    if (currentTurn >= sim.maxTurn - 0.001 && !playing) startPulse();
+  }
+
+  function setSpeed(mult) {
+    if (destroyed) return;
+    speed = mult === 4 ? 4 : mult === 2 ? 2 : 1;
+    updateSpeedLabel();
+  }
+
+  function skipToEnd() {
+    if (destroyed || !sim) return;
+    playing = false;
+    stopLoop();
+    stopPulse();
+    playProg = 1;
+    currentTurn = sim.maxTurn;
+    updatePlayLabel();
+    render();
+    if (!finishFired) {
+      finishFired = true;
+      if (typeof options.onFinish === "function") {
+        options.onFinish({ winner: sim.winner, endedByTime: sim.endedByTime });
+      }
+    }
+    startPulse();
   }
 
   function load(matchup) {
     pause();
+    stopPulse();
     if (!matchup) {
       sim = null;
       currentTurn = 0;
-      roundEl.textContent = "RD 0 / 0";
-      lastRoundText = "RD 0 / 0";
+      playProg = 0;
+      roundEl.textContent = "RD 0/0";
+      lastRoundText = "RD 0/0";
       render();
       return;
     }
@@ -1458,7 +1831,7 @@ export function createBattleMap(containerEl) {
     const hasCover = getHasCover(matchup);
     const timeline = normalizeTimeline(duel, countA, countB);
     const maxTurn = Math.max(1, timeline[timeline.length - 1].turn);
-    const totalSec = Math.min(7.5, Math.max(2.6, maxTurn * 0.85));
+    const totalSec = Math.min(8.2, Math.max(2.8, maxTurn * 0.78));
     const lastPt = timeline[timeline.length - 1];
     const winner =
       duel.winner === "A" || duel.winner === "B" || duel.winner === "draw"
@@ -1476,9 +1849,17 @@ export function createBattleMap(containerEl) {
     const forceA = generateFormation("A", sideA.unit, countA, timeline, seed ^ 0x11111111);
     const forceB = generateFormation("B", sideB.unit, countB, timeline, seed ^ 0x22222222);
 
+    const rawNameA = String(sideA.unit?.shortName || sideA.unit?.name || "A").trim().toUpperCase();
+    const rawNameB = String(sideB.unit?.shortName || sideB.unit?.name || "B").trim().toUpperCase();
+
     sim = {
       forceA,
       forceB,
+      rawNameA,
+      rawNameB,
+      maxLabelLen: 14,
+      nameA: truncateLabel(rawNameA, 14),
+      nameB: truncateLabel(rawNameB, 14),
       timeline,
       maxTurn,
       totalSec,
@@ -1490,10 +1871,12 @@ export function createBattleMap(containerEl) {
     };
 
     currentTurn = 0;
+    playProg = 0;
     endPulsePhase = 0;
     lastRoundText = "";
     lastCountAText = "";
     lastCountBText = "";
+    resetPlaybackFlags();
 
     phaseEl.textContent = getPhaseLabel(mode, matchup.twist);
     scrubber.min = "0";
@@ -1501,6 +1884,7 @@ export function createBattleMap(containerEl) {
     scrubber.step = "0.05";
     scrubber.value = "0";
     updatePlayLabel();
+    updateSpeedLabel();
     sizeCanvas();
   }
 
@@ -1512,23 +1896,40 @@ export function createBattleMap(containerEl) {
   const onReplayClick = () => {
     if (!sim) return;
     currentTurn = 0;
+    playProg = 0;
+    resetPlaybackFlags();
     playing = false;
     play();
   };
   const onSpeedClick = () => {
-    speed = speed === 1 ? 2 : 1;
-    btnSpeed.textContent = `${speed}×`;
+    const next = speed === 1 ? 2 : speed === 2 ? 4 : 1;
+    setSpeed(next);
+  };
+  const onSkipClick = () => {
+    skipToEnd();
   };
   const onScrub = () => {
     if (playing) pause();
     seek(parseFloat(scrubber.value));
   };
   const onWinResize = () => sizeCanvas();
+  const onVisChange = () => {
+    if (destroyed) return;
+    if (typeof document !== "undefined" && document.hidden) {
+      stopPulse();
+    } else if (!playing && sim && currentTurn >= sim.maxTurn - 0.001) {
+      startPulse();
+    }
+  };
 
   btnPlay.addEventListener("click", onPlayClick);
   btnReplay.addEventListener("click", onReplayClick);
   btnSpeed.addEventListener("click", onSpeedClick);
+  btnSkip.addEventListener("click", onSkipClick);
   scrubber.addEventListener("input", onScrub);
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", onVisChange);
+  }
 
   if (typeof ResizeObserver !== "undefined") {
     resizeObs = new ResizeObserver(() => sizeCanvas());
@@ -1543,11 +1944,16 @@ export function createBattleMap(containerEl) {
     if (destroyed) return;
     destroyed = true;
     stopLoop();
+    stopPulse();
     playing = false;
     btnPlay.removeEventListener("click", onPlayClick);
     btnReplay.removeEventListener("click", onReplayClick);
     btnSpeed.removeEventListener("click", onSpeedClick);
+    btnSkip.removeEventListener("click", onSkipClick);
     scrubber.removeEventListener("input", onScrub);
+    if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+      document.removeEventListener("visibilitychange", onVisChange);
+    }
     if (resizeObs) {
       resizeObs.disconnect();
       resizeObs = null;
@@ -1563,6 +1969,8 @@ export function createBattleMap(containerEl) {
     pause,
     isPlaying: () => playing,
     seek,
+    setSpeed,
+    skipToEnd,
     destroy,
   };
 }

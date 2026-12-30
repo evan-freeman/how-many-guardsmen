@@ -95,6 +95,10 @@ function parseUtcDateMs(dateStr) {
   return normalized === dateStr ? ms : NaN;
 }
 
+function isValidDateStr(dateStr) {
+  return Number.isFinite(parseUtcDateMs(dateStr));
+}
+
 function formatUtcDate(ms) {
   return new Date(ms).toISOString().slice(0, 10);
 }
@@ -215,7 +219,7 @@ function normalizeCareerStats(raw) {
   const completedDates = [];
   if (Array.isArray(raw.completedDates)) {
     for (const d of raw.completedDates) {
-      if (typeof d === "string" && DATE_RE.test(d) && !seen.has(d)) {
+      if (isValidDateStr(d) && !seen.has(d)) {
         seen.add(d);
         completedDates.push(d);
       }
@@ -238,10 +242,7 @@ function normalizeCareerStats(raw) {
     dailyCompleted: Math.max(toNonNegInt(raw.dailyCompleted), completedDates.length),
     currentDailyStreak,
     bestDailyStreak,
-    lastCompletedDate:
-      typeof raw.lastCompletedDate === "string" && DATE_RE.test(raw.lastCompletedDate)
-        ? raw.lastCompletedDate
-        : null,
+    lastCompletedDate: isValidDateStr(raw.lastCompletedDate) ? raw.lastCompletedDate : null,
     completedDates,
   };
 }
@@ -251,6 +252,8 @@ export function loadCareerStats() {
 }
 
 export function recordDuelResult({
+  mode = "daily",
+  isArchive = false,
   correct = false,
   favoritePct,
   isBoss = false,
@@ -258,18 +261,22 @@ export function recordDuelResult({
   nulnTotal = 0,
 } = {}) {
   const stats = loadCareerStats();
-  stats.duels += 1;
-  if (correct) stats.correct += 1;
+  if (isArchive || mode === "challenge") return stats;
 
-  const fav = Number(favoritePct);
-  if (Number.isFinite(fav) && fav < 0.65) {
-    stats.upsetAttempts += 1;
-    if (correct) stats.upsetHits += 1;
-  }
+  if (mode !== "slider") {
+    stats.duels += 1;
+    if (correct) stats.correct += 1;
 
-  if (isBoss) {
-    stats.bossAttempts += 1;
-    if (correct) stats.bossClears += 1;
+    const fav = Number(favoritePct);
+    if (Number.isFinite(fav) && fav < 0.65) {
+      stats.upsetAttempts += 1;
+      if (correct) stats.upsetHits += 1;
+    }
+
+    if (isBoss) {
+      stats.bossAttempts += 1;
+      if (correct) stats.bossClears += 1;
+    }
   }
 
   stats.totalUsd += toNonNegNum(usdTotal);
@@ -284,7 +291,9 @@ export function recordDailyCompletion(
   { isArchive = false, todayStr } = {}
 ) {
   const stats = loadCareerStats();
-  if (typeof dateStr === "string" && DATE_RE.test(dateStr)) {
+  if (isArchive) return stats;
+
+  if (isValidDateStr(dateStr)) {
     if (!stats.completedDates.includes(dateStr)) {
       stats.completedDates.push(dateStr);
       stats.completedDates.sort();
@@ -292,7 +301,7 @@ export function recordDailyCompletion(
     stats.dailyCompleted = stats.completedDates.length;
   }
 
-  if (!isArchive && dateStr && todayStr && dateStr === todayStr) {
+  if (isValidDateStr(dateStr) && isValidDateStr(todayStr) && dateStr === todayStr) {
     const yesterday = prevDateStr(todayStr);
     if (stats.lastCompletedDate === yesterday) {
       stats.currentDailyStreak = (stats.currentDailyStreak || 0) + 1;

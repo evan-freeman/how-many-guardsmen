@@ -20,32 +20,44 @@
         <h1 class="app-title font-display">THERE IS ONLY WAR</h1>
         <div class="mode-switch" role="tablist" aria-label="Game mode">
           <button id="btn-mode-daily" class="mode-pill active" type="button" role="tab" aria-selected="true">DAILY</button>
-          <button id="btn-mode-endless" class="mode-pill" type="button" role="tab" aria-selected="false"><span class="hide-sm">ENDLESS</span><span class="show-sm" aria-label="Endless">∞</span></button>
+          <button id="btn-mode-endless" class="mode-pill" type="button" role="tab" aria-selected="false">ENDLESS</button>
           <button id="btn-mode-dollar" class="mode-pill" type="button" role="tab" aria-selected="false">$150</button>
-          <button id="btn-mode-slider" class="mode-pill" type="button" role="tab" aria-selected="false"><span class="hide-sm">SLIDER</span><span class="show-sm" aria-label="Slider">HOW?</span></button>
+          <button id="btn-mode-slider" class="mode-pill" type="button" role="tab" aria-selected="false">GUESS</button>
         </div>
       </div>
 
       <div id="score-plate" class="score-plate font-mono-num">SCORE: 0</div>
 
       <div class="topbar-right">
-        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle sound">
-          <span id="mute-icon" aria-hidden="true">🔊</span>
+        <button id="btn-stats-quick" class="icon-btn" type="button" aria-label="Stats and Past Days Archive" title="Stats &amp; Archive">
+          <span aria-hidden="true">🏆</span>
         </button>
-        <button id="btn-nerd-open" class="icon-btn nerd-btn font-display" type="button" aria-label="Open details and MathHammer drawer">
-          <span aria-hidden="true">⚙</span>
-          <span>DETAILS</span>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false" title="Toggle sound">
+          <span id="mute-icon" class="mute-icon-wrap" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></span>
+        </button>
+        <button id="btn-math-mode" class="icon-btn math-toggle-btn font-display" type="button" aria-pressed="false" aria-label="Toggle Math Mode (M)" title="Toggle Math Mode (M)">
+          <span aria-hidden="true">📊</span>
+          <span>MATH</span>
         </button>
       </div>
     </header>
 
+    <!-- Slim Quick-Access Math Bar (visible only in body.math-mode) -->
+    <nav id="math-bar" class="math-bar math-only" aria-label="MathHammer tools">
+      <button id="btn-math-open-round" type="button" class="math-bar-btn font-display">RECEIPT &amp; MATH</button>
+      <button id="btn-math-open-map" type="button" class="math-bar-btn font-display">🗺 MAP</button>
+      <button id="btn-math-open-stats" type="button" class="math-bar-btn font-display">STATS &amp; ARCHIVE</button>
+      <button id="btn-math-open-sandbox" type="button" class="math-bar-btn font-display">SANDBOX</button>
+      <a href="?gallery=1" class="math-bar-btn math-bar-link font-display">🎨 GALLERY</a>
+    </nav>
+
     <!-- Slim 5-Floor Dungeon Stepper (Daily Mode) -->
     <nav id="dungeon-track" class="dungeon-track" aria-label="Dungeon floor progress"></nav>
 
-    <!-- Slim Endless / Dollar / Slider / Challenge Strip -->
+    <!-- Slim Endless / Dollar / Slider Strip (suppressed in Challenge mode) -->
     <div id="endless-strip" class="endless-strip hidden">
       <span id="endless-weight" class="twist-chip font-display">SKIRMISH</span>
-      <span id="endless-streak-text" class="font-mono-num">STREAK: 0 &bull; BEST: 0</span>
+      <span id="endless-streak-text" class="font-mono-num">BEST: 0</span>
     </div>
 
     <!-- Slim Archive / Friend Challenge Banner -->
@@ -61,8 +73,10 @@
       <section id="arena-frame" class="arena-frame" aria-label="Duel stage">
         <!-- Engagement & Twist Banner -->
         <div id="encounter-banner" class="encounter-banner">
-          <span id="encounter-pill" class="encounter-pill font-display">⚔️ FULL BATTLE</span>
-          <span id="encounter-desc" class="encounter-desc">Shoot T1 &rarr; Melee T2+</span>
+          <div class="encounter-main">
+            <span id="encounter-pill" class="encounter-pill font-display">⚔️ FULL BATTLE</span>
+            <span id="encounter-desc" class="encounter-desc">Shoot T1 &rarr; Brawl T2+</span>
+          </div>
         </div>
 
         <div id="vs-stage-wrap" class="vs-stage-wrap">
@@ -75,19 +89,20 @@
                 <span class="rivet bl"></span><span class="rivet br"></span>
                 <div id="pick-ribbon-a" class="pick-ribbon hidden font-display">MY PICK ✓</div>
                 <div class="portrait-wrap">
-                  <div id="count-pill-a" class="count-pill font-mono-num">132 PTS</div>
                   <div id="portrait-a" class="portrait-slot"></div>
-                  <div class="card-cta font-display" aria-hidden="true">FIGHT ⚔ <kbd class="cta-key">A</kbd></div>
+                  <div id="count-pill-a" class="count-pill font-mono-num">132 PTS</div>
                 </div>
                 <div class="fighter-meta">
                   <h2 id="name-a" class="fighter-name font-display">CONTENDER A</h2>
                   <p id="caption-a" class="meme-caption"></p>
                   <div class="hp-wrap">
                     <div class="hp-track">
+                      <div id="hp-ghost-a" class="hp-ghost"></div>
                       <div id="hp-fill-a" class="hp-fill hp-fill-a"></div>
                     </div>
                     <div id="hp-text-a" class="hp-text font-mono-num"></div>
                   </div>
+                  <div class="card-cta font-display" aria-hidden="true">FIGHT ⚔ <kbd class="cta-key">A</kbd></div>
                 </div>
               </article>
             </div>
@@ -95,7 +110,7 @@
             <!-- Center VS Emblem -->
             <div class="vs-emblem-wrap" aria-hidden="true">
               <div class="vs-emblem">VS</div>
-              <div id="vs-bounty" class="vs-bounty font-mono-num">+600</div>
+              <div id="vs-bounty" class="vs-bounty font-mono-num">+600 PTS</div>
             </div>
 
             <!-- Contender B Card Stack -->
@@ -106,19 +121,20 @@
                 <span class="rivet bl"></span><span class="rivet br"></span>
                 <div id="pick-ribbon-b" class="pick-ribbon hidden font-display">MY PICK ✓</div>
                 <div class="portrait-wrap">
-                  <div id="count-pill-b" class="count-pill font-mono-num">380 PTS</div>
                   <div id="portrait-b" class="portrait-slot"></div>
-                  <div class="card-cta font-display" aria-hidden="true">FIGHT ⚔ <kbd class="cta-key">B</kbd></div>
+                  <div id="count-pill-b" class="count-pill font-mono-num">380 PTS</div>
                 </div>
                 <div class="fighter-meta">
                   <h2 id="name-b" class="fighter-name font-display">CONTENDER B</h2>
                   <p id="caption-b" class="meme-caption"></p>
                   <div class="hp-wrap">
                     <div class="hp-track">
+                      <div id="hp-ghost-b" class="hp-ghost"></div>
                       <div id="hp-fill-b" class="hp-fill hp-fill-b"></div>
                     </div>
                     <div id="hp-text-b" class="hp-text font-mono-num"></div>
                   </div>
+                  <div class="card-cta font-display" aria-hidden="true">FIGHT ⚔ <kbd class="cta-key">B</kbd></div>
                 </div>
               </article>
             </div>
@@ -136,6 +152,9 @@
           </div>
         </div>
 
+        <!-- Inline Mini-RTS Battle Stage (swaps cleanly inside #arena-frame on Reveal) -->
+        <div id="inline-battle-wrap" class="inline-battle-wrap hidden" aria-label="Top-down Mini-RTS battle replay"></div>
+
         <!-- Compact Live 10th-Ed Tumbling Felt Dice Tray -->
         <div id="dice-tray-panel" class="dice-tray-panel hidden" aria-live="polite">
           <div class="dice-tray-head">
@@ -144,14 +163,14 @@
               <span id="tray-phase" class="dice-tray-phase font-display">READY</span>
             </div>
             <div class="dice-tray-actions">
-              <button id="btn-tray-reroll" type="button" class="tray-btn font-display" title="Re-roll dice" aria-label="Re-roll dice" disabled>🎲</button>
-              <button id="btn-tray-flip" type="button" class="tray-btn font-display" title="Roll other side" aria-label="Roll other side" disabled>⇄</button>
+              <button id="btn-tray-reroll" type="button" class="tray-btn font-display" title="Re-roll dice (R)" aria-label="Re-roll dice" disabled>🎲 ROLL</button>
+              <button id="btn-tray-flip" type="button" class="tray-btn font-display" title="Roll other side (F)" aria-label="Roll other side" disabled>⇄ B</button>
             </div>
           </div>
           <div class="dice-canvas-wrap">
             <canvas id="dice-tray-canvas"></canvas>
           </div>
-          <div class="dice-telemetry font-mono-num">
+          <div class="dice-telemetry math-only font-mono-num">
             <div class="dice-stat"><span class="dice-stat-lbl">HIT</span><strong id="tray-hits">—</strong></div>
             <div class="dice-stat"><span class="dice-stat-lbl">WND</span><strong id="tray-wounds" class="is-wound">—</strong></div>
             <div class="dice-stat"><span class="dice-stat-lbl">SV</span><strong id="tray-saves" class="is-save">—</strong></div>
@@ -162,7 +181,7 @@
 
       <!-- Single-Line Pick / Clashing Prompt Strip -->
       <div id="pick-prompt" class="pick-prompt font-display" role="status" aria-live="polite">
-        <span id="pick-prompt-text">⚔ CLICK A CHAMPION TO FIGHT</span>
+        <span id="pick-prompt-text">PICK YOUR WINNER</span>
         <span id="pick-prompt-keys" class="prompt-keys" aria-hidden="true"><kbd>A</kbd> / <kbd>B</kbd></span>
       </div>
 
@@ -183,7 +202,7 @@
         <div class="winprob-header">
           <div class="winprob-meta">
             <span id="winprob-label-a" class="winprob-side side-a font-mono-num">A: 50%</span>
-            <span id="winprob-summary" class="winprob-center font-mono-num">AVG 3.2 TURNS</span>
+            <span id="winprob-summary" class="winprob-center math-only font-mono-num">AVG 3.2 RDS</span>
             <span id="winprob-label-b" class="winprob-side side-b font-mono-num">B: 50%</span>
           </div>
           <div id="pts-badge" class="pts-badge">+0 PTS</div>
@@ -193,15 +212,14 @@
           <div id="win-bar-b" class="win-bar-b" style="width:50%;"></div>
         </div>
 
-        <div id="why-verdict" class="why-verdict font-mono-num"></div>
+        <div id="why-verdict" class="why-verdict math-only font-mono-num"></div>
         <div id="wallet-verdict" class="wallet-verdict font-mono-num"></div>
 
         <div class="reveal-footer">
-          <button id="btn-show-math" type="button" class="details-pill font-display" aria-label="Open math details and plastic cost receipt">⚙ MATH<span class="hide-sm"> &amp; RECEIPT</span></button>
+          <button id="btn-watch-battle" type="button" class="details-pill battle-pill font-display" aria-label="Watch top-down Mini-RTS battle replay (W)">🗺 BATTLE</button>
           <button id="btn-challenge-link" type="button" class="details-pill challenge-pill font-display" title="Copy challenge link for a friend" aria-label="Copy challenge link for a friend">🔗</button>
           <button id="btn-next" type="button" class="arcade-btn next-cta">
-            <span id="btn-next-label">NEXT · FLOOR 2</span>
-            <span class="next-arrow" aria-hidden="true">→</span>
+            <span class="next-main"><span id="btn-next-label">NEXT · FLOOR 2</span><span class="next-arrow" aria-hidden="true">→</span></span>
             <kbd class="next-key hide-sm" aria-hidden="true">ENTER</kbd>
           </button>
         </div>
@@ -211,31 +229,36 @@
     <!-- 5-Floor Dungeon Clear Scorecard View -->
     <section id="scorecard-view" class="scorecard-panel hidden" aria-label="Dungeon scorecard">
       <div class="app-sub font-mono-num" id="sc-header">DUNGEON RUN COMPLETE</div>
+      <div id="sc-boss-showcase" class="sc-boss-showcase"></div>
       <div class="scorecard-total font-display" id="sc-total">0 / 5,000</div>
       <div class="scorecard-floors font-mono-num" id="sc-floors">0 / 5 FLOORS CLEARED</div>
       <div class="scorecard-rank font-display" id="sc-rank"></div>
-      <p class="receipt-quip" style="color: var(--muted); margin-top:-4px;" id="sc-rank-quip"></p>
+      <p class="receipt-quip scorecard-quip" id="sc-rank-quip"></p>
+      <div id="sc-plastic-bar" class="sc-plastic-bar font-mono-num"></div>
       <div class="emoji-strip" id="sc-emojis"></div>
       <div class="scorecard-list" id="sc-list"></div>
       <div class="scorecard-actions">
+        <button id="btn-share-png" type="button" class="arcade-btn next-cta sc-primary-cta">📸 SHARE CARD</button>
         <button id="btn-copy-score" type="button" class="arcade-btn brass-btn">COPY SCORECARD</button>
-        <button id="btn-share-png" type="button" class="arcade-btn">📸 SHARE CARD</button>
         <button id="btn-sc-endless" type="button" class="arcade-btn">PLAY ENDLESS &rarr;</button>
       </div>
-      <button id="btn-replay-daily" type="button" class="nerd-link">Replay Today's Dungeon</button>
+      <div class="scorecard-links">
+        <button id="btn-sc-stats" type="button" class="nerd-link">Stats &amp; Past Days Archive</button>
+        <button id="btn-replay-daily" type="button" class="nerd-link">Replay Today's Dungeon</button>
+      </div>
     </section>
 
-    <footer class="site-footer">
-      Unofficial satirical MathHammer toy &bull; Approximate 10th-ed profiles &amp; retail prices &bull; Bespoke napkin doodles
+    <footer class="site-footer math-only">
+      Unofficial satirical MathHammer toy &bull; Approximate 10th-ed profiles &amp; retail prices &bull; <a href="?gallery=1" class="footer-link">🎨 Bespoke Napkin Doodle Gallery</a>
     </footer>
   </div>
 
-  <!-- Details / Nerd Mode Slide-Over Drawer -->
+  <!-- MathHammer Cogitator Slide-Over Drawer -->
   <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
-  <aside id="nerd-drawer" class="nerd-drawer hidden" role="dialog" aria-modal="true" aria-label="Details and MathHammer Inspector">
+  <aside id="nerd-drawer" class="nerd-drawer hidden" role="dialog" aria-modal="true" aria-label="MathHammer Cogitator drawer">
     <div class="drawer-header">
-      <span class="font-display" style="font-size:1.15rem; color:var(--brass);">⚙ DETAILS // DUEL COGITATOR</span>
-      <button id="btn-nerd-close" class="icon-btn" type="button" aria-label="Close Details">CLOSE ✕</button>
+      <span class="font-display" style="font-size:1.15rem; color:var(--brass);">📊 MATHHAMMER COGITATOR</span>
+      <button id="btn-nerd-close" class="icon-btn" type="button" aria-label="Close MathHammer Cogitator">CLOSE ✕</button>
     </div>
     <div class="drawer-tabs" role="tablist">
       <button id="tab-round-math" class="drawer-tab active" type="button" role="tab" aria-selected="true">Math</button>

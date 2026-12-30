@@ -16,9 +16,13 @@ class ArcadeSound {
   ensureCtx() {
     if (this.muted) return null;
     if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      this.ctx = new AC();
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        this.ctx = new AC();
+      } catch {
+        return null;
+      }
     }
     if (this.ctx.state === "suspended") {
       this.ctx.resume().catch(() => {});
@@ -135,8 +139,11 @@ class ArcadeSound {
   playNoiseBurst(duration, freq = 900, volume = 0.08) {
     const ctx = this.ensureCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const bufSize = Math.floor(ctx.sampleRate * duration);
+    this.playNoiseBurstAt(ctx, ctx.currentTime, duration, freq, volume);
+  }
+
+  playNoiseBurstAt(ctx, startTime, duration, freq = 900, volume = 0.08) {
+    const bufSize = Math.max(1, Math.floor(ctx.sampleRate * duration));
     const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
@@ -144,15 +151,15 @@ class ArcadeSound {
     src.buffer = buffer;
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.setValueAtTime(freq, now);
-    filter.Q.setValueAtTime(0.8, now);
+    filter.frequency.setValueAtTime(freq, startTime);
+    filter.Q.setValueAtTime(0.8, startTime);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    gain.gain.setValueAtTime(volume, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
     src.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
-    src.start(now);
+    src.start(startTime);
   }
 
   playVolley(projectile = "lasbeam", bursts = 8) {
@@ -216,13 +223,63 @@ class ArcadeSound {
         gain.connect(ctx.destination);
         osc.start(t);
         osc.stop(t + 0.06);
+      } else if (projectile === "slug") {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(340 + Math.random() * 90, t);
+        osc.frequency.exponentialRampToValueAtTime(105, t + 0.055);
+        gain.gain.setValueAtTime(0.036, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.065);
+        this.playNoiseBurstAt(ctx, t, 0.05, 880, 0.045);
+      } else if (projectile === "bio") {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(520 + Math.random() * 140, t);
+        osc.frequency.exponentialRampToValueAtTime(175, t + 0.08);
+        gain.gain.setValueAtTime(0.032, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.09);
+      } else if (projectile === "spear") {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(1120 + Math.random() * 200, t);
+        osc.frequency.exponentialRampToValueAtTime(320, t + 0.085);
+        gain.gain.setValueAtTime(0.048, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.095);
+      } else if (projectile === "cleave") {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(320 + Math.random() * 80, t);
+        osc.frequency.exponentialRampToValueAtTime(88, t + 0.09);
+        gain.gain.setValueAtTime(0.046, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.1);
+        this.playNoiseBurstAt(ctx, t, 0.06, 540, 0.042);
       } else {
         const freq =
           projectile === "cannon" ? 240 :
           projectile === "bolt" ? 420 :
           projectile === "rot" ? 520 :
           projectile === "void_slash" ? 960 : 720;
-        setTimeout(() => this.playNoiseBurst(0.075, freq, 0.06), (t - now) * 1000);
+        this.playNoiseBurstAt(ctx, t, 0.075, freq, 0.06);
       }
     }
   }
@@ -242,7 +299,7 @@ class ArcadeSound {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.31);
-    this.playNoiseBurst(0.22, 320, 0.11);
+    this.playNoiseBurstAt(ctx, now, 0.22, 320, 0.11);
   }
 
   playExplosion() {
@@ -260,72 +317,84 @@ class ArcadeSound {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.32);
-    this.playNoiseBurst(0.26, 220, 0.15);
+    this.playNoiseBurstAt(ctx, now, 0.26, 220, 0.15);
   }
 
-  playStamp(verdict = "wiped") {
+  playStamp(verdict = "wiped", { skipFanfare = false } = {}) {
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
+    const isFail = verdict === "wiped" || verdict === "off" || verdict === "disastrous";
+    const isWin = verdict === "victory" || verdict === "bullseye";
+    const isMid = verdict === "close_call" || verdict === "sharp" || verdict === "solid";
+
     // Heavy wax/rubber stamp THUNK
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(verdict === "wiped" ? 120 : 155, now);
-    osc.frequency.exponentialRampToValueAtTime(verdict === "wiped" ? 32 : 42, now + 0.16);
+    osc.frequency.setValueAtTime(isFail ? 120 : 155, now);
+    osc.frequency.exponentialRampToValueAtTime(isFail ? 32 : 42, now + 0.16);
     gain.gain.setValueAtTime(0.26, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.19);
-    this.playNoiseBurst(0.09, verdict === "wiped" ? 320 : 500, 0.1);
+    this.playNoiseBurstAt(ctx, now, 0.09, isFail ? 320 : 500, 0.1);
+    if (skipFanfare) return;
 
-    if (verdict === "victory") {
-      setTimeout(() => this.playBullseyeFanfare(), 70);
-    } else if (verdict === "close_call") {
-      setTimeout(() => {
-        const c = this.ensureCtx();
-        if (!c) return;
-        const t = c.currentTime;
-        [523.25, 659.25].forEach((freq, idx) => {
-          const o = c.createOscillator();
-          const g = c.createGain();
-          o.type = "triangle";
-          o.frequency.setValueAtTime(freq, t + idx * 0.08);
-          g.gain.setValueAtTime(0.09, t + idx * 0.08);
-          g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + 0.25);
-          o.connect(g);
-          g.connect(c.destination);
-          o.start(t + idx * 0.08);
-          o.stop(t + idx * 0.08 + 0.27);
-        });
-      }, 70);
-    } else if (verdict === "wiped") {
-      setTimeout(() => {
-        const c = this.ensureCtx();
-        if (!c) return;
-        const t = c.currentTime;
-        [240, 168].forEach((freq, idx) => {
-          const o = c.createOscillator();
-          const g = c.createGain();
-          o.type = "sawtooth";
-          o.frequency.setValueAtTime(freq, t + idx * 0.12);
-          g.gain.setValueAtTime(0.075, t + idx * 0.12);
-          g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.12 + 0.22);
-          o.connect(g);
-          g.connect(c.destination);
-          o.start(t + idx * 0.12);
-          o.stop(t + idx * 0.12 + 0.24);
-        });
-      }, 70);
+    if (isWin) {
+      this.playBullseyeFanfare(0.07);
+    } else if (isMid) {
+      const freqs = verdict === "sharp" ? [523.25, 659.25, 783.99] : [523.25, 659.25];
+      const base = now + 0.07;
+      freqs.forEach((freq, idx) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(freq, base + idx * 0.075);
+        g.gain.setValueAtTime(0.09, base + idx * 0.075);
+        g.gain.exponentialRampToValueAtTime(0.001, base + idx * 0.075 + 0.25);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(base + idx * 0.075);
+        o.stop(base + idx * 0.075 + 0.27);
+      });
+    } else if (verdict === "close") {
+      const base = now + 0.07;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(392, base);
+      o.frequency.exponentialRampToValueAtTime(349.23, base + 0.18);
+      g.gain.setValueAtTime(0.085, base);
+      g.gain.exponentialRampToValueAtTime(0.001, base + 0.2);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(base);
+      o.stop(base + 0.22);
+    } else if (isFail) {
+      const base = now + 0.07;
+      const freqs = verdict === "disastrous" ? [220, 146.83] : [240, 168];
+      freqs.forEach((freq, idx) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(freq, base + idx * 0.12);
+        g.gain.setValueAtTime(0.075, base + idx * 0.12);
+        g.gain.exponentialRampToValueAtTime(0.001, base + idx * 0.12 + 0.22);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(base + idx * 0.12);
+        o.stop(base + idx * 0.12 + 0.24);
+      });
     }
   }
 
-  playBullseyeFanfare() {
+  playBullseyeFanfare(delaySec = 0) {
     const ctx = this.ensureCtx();
     if (!ctx) return;
-    const now = ctx.currentTime;
+    const now = ctx.currentTime + Math.max(0, delaySec);
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, i) => {
       const t = now + i * 0.065;

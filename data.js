@@ -373,7 +373,7 @@ export const UNITS = [
     id: "guilliman",
     name: "Roboute Guilliman",
     shortName: "Guilliman",
-    plural: "Guillimans",
+    plural: "Roboute Guilliman",
     faction: "Ultramarines",
     tier: "primarch",
     isBig: true,
@@ -403,7 +403,7 @@ export const UNITS = [
     id: "mortarion",
     name: "Mortarion",
     shortName: "Mortarion",
-    plural: "Mortarions",
+    plural: "Mortarion",
     faction: "Death Guard",
     tier: "primarch",
     isBig: true,
@@ -434,7 +434,7 @@ export const UNITS = [
     id: "angron",
     name: "Angron",
     shortName: "Angron",
-    plural: "Angrons",
+    plural: "Angron",
     faction: "World Eaters",
     tier: "primarch",
     isBig: true,
@@ -889,7 +889,7 @@ export const UNITS = [
     id: "lion",
     name: "Lion El'Jonson",
     shortName: "The Lion",
-    plural: "Lions El'Jonson",
+    plural: "Lion El'Jonson",
     faction: "Dark Angels",
     tier: "hero",
     isBig: false,
@@ -2177,18 +2177,21 @@ export const ENGAGEMENTS = {
     id: "clash",
     label: "FULL BATTLE",
     icon: "⚔️",
+    shortSummary: "Shoot T1 → Brawl T2+",
     summary: "Shoot Turn 1, then melee brawl Turn 2+ (Big Guns Never Tire on non-Blast guns at -1 BS).",
   },
   shootout: {
     id: "shootout",
     label: "SHOOTOUT AT 24\"",
     icon: "🎯",
+    shortSummary: "Guns only, no melee",
     summary: "Pure ranged gunline every turn — zero bayonets, zero melee charges.",
   },
   melee: {
     id: "melee",
     label: "MELEE PIT",
     icon: "🪓",
+    shortSummary: "Melee brawl only",
     summary: "No guns, no ranged-only invulnerable shields — straight into the grinder!",
   },
 };
@@ -2197,6 +2200,7 @@ export const TWISTS = {
   melee_pit: {
     id: "melee_pit",
     label: "MELEE PIT",
+    shortDesc: "Melee brawl only!",
     desc: "No guns, no ranged-only invulns — straight into close combat!",
     engagement: "melee",
     mods: {},
@@ -2204,6 +2208,7 @@ export const TWISTS = {
   rf_ambush: {
     id: "rf_ambush",
     label: "RAPID FIRE AMBUSH",
+    shortDesc: "Rapid Fire from T1!",
     desc: "Rapid Fire weapons double-tap at half range from Turn 1!",
     engagement: "clash",
     mods: { rf: true },
@@ -2211,6 +2216,7 @@ export const TWISTS = {
   lethal_surge: {
     id: "lethal_surge",
     label: "LETHAL HITS SURGE",
+    shortDesc: "6s to hit auto-wound!",
     desc: "Natural 6s to hit auto-wound for BOTH contenders!",
     engagement: "clash",
     mods: { lethal: true },
@@ -2218,6 +2224,7 @@ export const TWISTS = {
   fortified_cover: {
     id: "fortified_cover",
     label: "FORTIFIED COVER",
+    shortDesc: "+1 save in cover!",
     desc: "Both forces gain Benefit of Cover (+1 save vs AP>0 & Sv4+).",
     engagement: "clash",
     mods: { cover: true },
@@ -2225,6 +2232,7 @@ export const TWISTS = {
   shootout_24: {
     id: "shootout_24",
     label: "GUNLINE DUEL",
+    shortDesc: "Guns only, no melee",
     desc: "Pure ranged shootout — guns blazing every single turn!",
     engagement: "shootout",
     mods: {},
@@ -2232,6 +2240,7 @@ export const TWISTS = {
   fishing_sixes: {
     id: "fishing_sixes",
     label: "FISHING FOR 6s",
+    shortDesc: "6s spawn bonus hits!",
     desc: "Both sides get Sustained Hits 1 — every 6 spawns a bonus hit!",
     engagement: "clash",
     mods: { sustained: true },
@@ -2239,6 +2248,7 @@ export const TWISTS = {
   railgun_day: {
     id: "railgun_day",
     label: "RAILGUN DAY",
+    shortDesc: "No invulns!",
     desc: "Invulnerable saves are OFF! Pure armor & toughness only.",
     engagement: "clash",
     mods: { noInvuln: true },
@@ -2246,6 +2256,7 @@ export const TWISTS = {
   warp_shield: {
     id: "warp_shield",
     label: "4++ WARP SHIELD",
+    shortDesc: "Both get 4++ shield!",
     desc: "Warp interference grants BOTH forces a 4+ invulnerable save!",
     engagement: "clash",
     mods: { grantInvuln: 4 },
@@ -2253,6 +2264,7 @@ export const TWISTS = {
   glass_cannon: {
     id: "glass_cannon",
     label: "GLASS CANNON",
+    shortDesc: "+1 to ALL wounds!",
     desc: "+1 to ALL Wound rolls for both sides — pure lethality!",
     engagement: "clash",
     mods: { woundBonus: 1 },
@@ -2260,6 +2272,7 @@ export const TWISTS = {
   take_aim_orders: {
     id: "take_aim_orders",
     label: "TAKE AIM! ORDERS",
+    shortDesc: "Guns only, +1 Hit!",
     desc: "Pure gunline shootout with +1 to Hit for both forces!",
     engagement: "shootout",
     mods: { takeAim: true },
@@ -2267,6 +2280,7 @@ export const TWISTS = {
   devastating_storm: {
     id: "devastating_storm",
     label: "DEVASTATING STORM",
+    shortDesc: "6s bypass ALL saves!",
     desc: "Critical 6s to wound bypass ALL saves for both contenders!",
     engagement: "clash",
     mods: { devWounds: true },
@@ -2274,6 +2288,7 @@ export const TWISTS = {
   fog_of_war: {
     id: "fog_of_war",
     label: "TRENCH FOG",
+    shortDesc: "-1 Hit + Cover!",
     desc: "-1 to Hit and Cover for both sides — brutal for gunlines!",
     engagement: "clash",
     mods: { hitPenalty: 1, cover: true },
