@@ -2381,11 +2381,11 @@ export const UNITS = [
 export const BOSS_IDS = ["warlord", "chaos_reaver", "manta", "hierophant", "phantom_titan", "warhound", "lord_of_skulls", "gargant"];
 
 export const DUNGEON_STAGES = [
-  { id: 1, roman: "I", name: "SKIRMISH", ptsLabel: "~40–170 PTS", bounty: 600, icon: "⚔️", isBoss: false },
-  { id: 2, roman: "II", name: "ELITE TRIAL", ptsLabel: "~170–315 PTS", bounty: 800, icon: "🛡️", isBoss: false },
-  { id: 3, roman: "III", name: "WARP TWIST", ptsLabel: "~235–440 PTS", bounty: 1000, icon: "🔥", isBoss: false },
-  { id: 4, roman: "IV", name: "SUPER-HEAVY", ptsLabel: "~400–800 PTS", bounty: 1200, icon: "⚙️", isBoss: false },
-  { id: 5, roman: "V", name: "COLOSSAL BOSS", ptsLabel: "BOSS PTS", bounty: 1400, icon: "👑", isBoss: true },
+  { id: 1, roman: "I", name: "SKIRMISH", ptsLabel: "~40–170 PTS", bounty: 1, icon: "⚔️", isBoss: false },
+  { id: 2, roman: "II", name: "ELITE TRIAL", ptsLabel: "~170–315 PTS", bounty: 1, icon: "🛡️", isBoss: false },
+  { id: 3, roman: "III", name: "WARP TWIST", ptsLabel: "~235–440 PTS", bounty: 1, icon: "🔥", isBoss: false },
+  { id: 4, roman: "IV", name: "SUPER-HEAVY", ptsLabel: "~400–800 PTS", bounty: 1, icon: "⚙️", isBoss: false },
+  { id: 5, roman: "V", name: "COLOSSAL BOSS", ptsLabel: "BOSS PTS", bounty: 1, icon: "👑", isBoss: true },
 ];
 
 export const ENGAGEMENTS = {

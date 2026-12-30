@@ -637,17 +637,17 @@ export async function renderScorecardPNG({
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   ctx.font = `700 46px ${FONT_DISPLAY}`;
-  const scoreMain = fmtNum(total);
+  const scoreMain = String(cleared);
   ctx.fillStyle = PALETTE.brassBright;
   ctx.fillText(scoreMain, LX, 138);
   const scoreW = ctx.measureText(scoreMain).width;
 
   ctx.font = `600 22px ${FONT_DISPLAY}`;
   ctx.fillStyle = PALETTE.muted;
-  ctx.fillText(" / 5,000", LX + scoreW + 2, 138);
+  ctx.fillText(" / 5", LX + scoreW + 2, 138);
 
   // Floors cleared badge on top right of left panel.
-  const badgeText = `${cleared}/5 FLOORS CLEARED`;
+  const badgeText = cleared >= 5 ? "PERFECT CLEAR" : "FLOORS CLEARED";
   ctx.font = `700 11.5px ${FONT_MONO}`;
   const badgeW = ctx.measureText(badgeText).width + 22;
   const badgeX = LX + LW - badgeW;
@@ -719,11 +719,11 @@ export async function renderScorecardPNG({
       ctx.fillText(truncateText(ctx, row.meta, LW - 132), LX + 44, rowY + 29);
     }
 
-    // Points right-aligned.
+    // Outcome right-aligned.
     ctx.textAlign = "right";
-    ctx.font = `700 14px ${FONT_MONO}`;
+    ctx.font = `700 13px ${FONT_MONO}`;
     ctx.fillStyle = row.correct ? PALETTE.auspex : PALETTE.crimsonBright;
-    ctx.fillText(`+${fmtNum(row.points)}`, LX + LW - 14, rowY + rowH / 2 + 0.5);
+    ctx.fillText(row.correct ? "WIN" : "MISS", LX + LW - 14, rowY + rowH / 2 + 0.5);
 
     rowY += rowH + rowGap;
   }
@@ -884,7 +884,7 @@ export async function shareOrDownloadScorecardPNG(opts = {}) {
   const day = opts.dayNumber ?? 1;
   const filename = `dakkle-daily-${day}.png`;
   const title = `Dakkle — Daily #${day}`;
-  const text = `${opts.cleared ?? 0}/5 Floors Cleared · ${fmtNum(opts.total ?? 0)} / 5,000`;
+  const text = `${opts.cleared ?? 0}/5 Floors Cleared`;
 
   if (
     typeof File === "function" &&

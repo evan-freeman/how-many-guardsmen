@@ -1220,7 +1220,7 @@ export function computeDuelEconomy(sideA, sideB, winner = "A", paintPace = "tabl
 // =========================================================================
 // SCORING & RANKS
 // =========================================================================
-export function scoreDuelPick(pickedSide, duel, bounty = 1000) {
+export function scoreDuelPick(pickedSide, duel, bounty = 1) {
   const correct = pickedSide === duel.winner;
   const favPct = Math.round(duel.favoritePct * 100);
   const winUnit = duel.winner === "A" ? duel.sideA.unit : duel.sideB.unit;
@@ -1256,7 +1256,7 @@ export function scoreDuelPick(pickedSide, duel, bounty = 1000) {
   };
 }
 
-export function getRankForScore(score, maxScore = 5000) {
+export function getRankForScore(score, maxScore = 5) {
   const pct = maxScore > 0 ? score / maxScore : 0;
   return RANKS.find((r) => pct >= r.minPct) || RANKS[RANKS.length - 1];
 }

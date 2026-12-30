@@ -1703,8 +1703,8 @@ function renderChrome() {
 
   const meta = state.dungeonMeta;
   if (isDaily) {
-    const score = state.dailyResults.reduce((s, r) => s + (r?.result?.points || 0), 0);
-    $("score-plate").textContent = `SCORE: ${fmtNum(score)}`;
+    const cleared = state.dailyResults.slice(0, 5).filter((r) => r?.result?.correct).length;
+    $("score-plate").textContent = `SCORE: ${cleared} / 5`;
     $("score-plate").title = `Daily #${meta.dayNumber} · ${meta.dateStr}`;
   } else if (state.mode === "endless") {
     $("score-plate").textContent = `STREAK: ${state.endlessStreak}`;
@@ -1950,12 +1950,10 @@ function renderMain() {
   renderCardImpact($("impact-b"), sideB.unit, engagementId, twist);
 
   const bountyEl = $("vs-bounty");
-  if (state.mode === "daily") {
-    bountyEl.textContent = `+${fmtNum(stage.bounty)} PTS`;
-    bountyEl.classList.add("is-daily");
-  } else {
-    bountyEl.textContent = state.mode === "challenge" ? "CUSTOM" : "STREAK +1";
+  if (bountyEl) {
     bountyEl.classList.remove("is-daily");
+    bountyEl.classList.toggle("hidden", state.mode !== "challenge");
+    if (state.mode === "challenge") bountyEl.textContent = "CUSTOM";
   }
 
   if (state.phase === "pick") {
@@ -2033,7 +2031,7 @@ function renderReveal(m, res) {
   }
 
   if (state.mode === "daily") {
-    $("pts-badge").textContent = res.correct ? `+${fmtNum(res.points)} PTS` : "+0 PTS";
+    $("pts-badge").textContent = res.correct ? "✓ +1" : "✕ MISS";
   } else if (state.mode === "endless") {
     $("pts-badge").textContent = res.correct ? "✓ +1" : "✕ RESET";
   } else {
@@ -2304,7 +2302,7 @@ function triggerDuelClash(overrideResult = null) {
 
   const m = currentMatch();
   const { sideA, sideB, duel, stage, rules } = m;
-  const bounty = state.mode === "daily" ? stage.bounty : 1;
+  const bounty = 1;
   const res = overrideResult || scoreDuelPick(state.pickedSide, duel, bounty);
 
   state.phase = "clashing";
@@ -2341,8 +2339,8 @@ function triggerDuelClash(overrideResult = null) {
         item ? serializeCompactPick(idx, item.matchup || m, item.result) : null
       );
       const completed = compactPicks.filter(Boolean).length >= 5;
-      const totalScore = compactPicks.reduce((s, p) => s + (p?.points || 0), 0);
       const cleared = compactPicks.filter((p) => p?.correct).length;
+      const totalScore = cleared;
       saveDailyProgress(state.activeDateStr, {
         floorIdx: state.floorIdx,
         picks: compactPicks,
@@ -2986,9 +2984,9 @@ function replayCurrentDaily() {
 // =========================================================================
 function getScorecardSummary() {
   const results = state.dailyResults.slice(0, 5).filter(Boolean);
-  const total = results.reduce((s, r) => s + r.result.points, 0);
   const cleared = results.filter((r) => r.result.correct).length;
-  const rank = getRankForScore(total, 5000);
+  const total = cleared;
+  const rank = getRankForScore(cleared, 5);
   const emojis = results.map((r, i) => (i === 4 && r.result.correct ? "👑" : r.result.emoji)).join("");
   const totalUsd = results.reduce((s, item) => {
     const econ = item.matchup?.duel?.economy;
@@ -3010,7 +3008,7 @@ function getScorecardSummary() {
 }
 
 function renderScorecard() {
-  const { results, total, cleared, rank, emojis, totalUsd, bossUnit, bossCleared, bossWon } = getScorecardSummary();
+  const { results, cleared, rank, emojis, totalUsd, bossUnit, bossCleared, bossWon } = getScorecardSummary();
   const meta = state.dungeonMeta;
 
   const scHeader = $("sc-header");
@@ -3019,8 +3017,10 @@ function renderScorecard() {
   scDate.className = "sc-date";
   scDate.textContent = meta.dateStr;
   scHeader.appendChild(scDate);
-  $("sc-total").textContent = `${fmtNum(total)} / 5,000`;
-  $("sc-floors").textContent = `${cleared} / 5 FLOORS CLEARED`;
+  $("sc-total").textContent = `${cleared} / 5`;
+  $("sc-floors").textContent = cleared === 5
+    ? "PERFECT DUNGEON CLEAR!"
+    : `${cleared} ${cleared === 1 ? "FLOOR" : "FLOORS"} CLEARED`;
   $("sc-rank").textContent = rank.title;
   $("sc-rank-quip").textContent = `"${rank.quip}"`;
   $("sc-emojis").textContent = emojis;
@@ -3061,7 +3061,7 @@ function renderScorecard() {
           <div style="color:var(--muted); font-size:0.68rem;">${m.twist ? `Twist: ${m.twist.label} · ` : ""}Fav: ${(m.duel.winner === "A" ? m.sideA : m.sideB).unit.shortName} (${favPct}%)</div>
         </div>
         <span class="scorecard-cost-col font-mono-num" style="color:var(--muted); font-size:0.7rem;">${fmtUSD(econ.a.usd)} vs ${fmtUSD(econ.b.usd)}</span>
-        <span class="font-mono-num" style="color:${item.result.correct ? "var(--auspex)" : "var(--crimson-bright)"}; font-weight:700;">+${fmtNum(item.result.points)}</span>
+        <span class="font-mono-num" style="color:${item.result.correct ? "var(--auspex)" : "var(--crimson-bright)"}; font-weight:700;">${item.result.correct ? "WIN" : "MISS"}</span>
       </div>`;
   }).join("");
 }
@@ -3092,10 +3092,10 @@ function fallbackCopy(text, cb) {
 }
 
 function copyDailyScore() {
-  const { total, cleared, rank, emojis } = getScorecardSummary();
+  const { cleared, rank, emojis } = getScorecardSummary();
   const text = [
     `Dakkle — Daily #${state.dungeonMeta.dayNumber}`,
-    `${emojis}  ${cleared}/5 Cleared · ${fmtNum(total)} / 5,000`,
+    `${emojis}  ${cleared}/5 Cleared`,
     `Rank: ${rank.title}`,
     `${window.location.origin}${window.location.pathname}`,
   ].join("\n");
@@ -3608,7 +3608,7 @@ function renderStatsTab() {
         ${entries.map((ent) => {
           const isCurrent = state.mode === "daily" && state.activeDateStr === ent.dateStr;
           const status = ent.run?.completed
-            ? `✅ ${ent.run.cleared}/5 · ${fmtNum(ent.run.totalScore)}`
+            ? `✅ ${ent.run.cleared}/5`
             : ent.run?.picks?.filter(Boolean).length
               ? `In progress (${ent.run.picks.filter(Boolean).length}/5)`
               : ent.isVault ? "Vault Seed" : "Unplayed";
