@@ -1059,11 +1059,14 @@ body[data-phase="clashing"] .hp-fill {
 }
 
 .vs-emblem {
+  display: inline-block;
   font-family: "Oswald", "Impact", "Arial Narrow", sans-serif;
   font-size: clamp(2rem, 4.5vw, 3.4rem);
   font-weight: 900;
-  line-height: 0.9;
+  line-height: 1.05;
   font-style: italic;
+  padding: 0.08em 0.24em;
+  margin: -0.08em -0.14em;
   background: linear-gradient(180deg, #ffe380 0%, #d4a843 52%, #c8322b 100%);
   -webkit-background-clip: text;
   background-clip: text;
