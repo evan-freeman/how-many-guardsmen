@@ -28,7 +28,10 @@
             <circle cx="40.5" cy="24.5" r="1.5" fill="currentColor"/>
             <circle cx="47.5" cy="24.5" r="1.5" fill="currentColor"/>
           </svg>
-          <h1 class="app-title font-display">THERE IS ONLY WAR</h1>
+          <div class="brand-text">
+            <h1 class="app-title font-display">THERE IS ONLY WAR</h1>
+            <span class="app-tagline font-display">ROLL FOR WOUNDS</span>
+          </div>
         </div>
         <div class="mode-switch" role="tablist" aria-label="Game mode">
           <button id="btn-mode-daily" class="mode-pill active" type="button" role="tab" aria-selected="true">DAILY</button>
@@ -39,6 +42,9 @@
       <div id="score-plate" class="score-plate font-mono-num">SCORE: 0</div>
 
       <div class="topbar-right">
+        <a href="?roster=1" id="btn-roster-quick" class="icon-btn icon-link" aria-label="Unit Roster" title="Unit Roster (72 units)">
+          <span aria-hidden="true">📖</span>
+        </a>
         <button id="btn-stats-quick" class="icon-btn" type="button" aria-label="Stats and Past Days Archive" title="Stats &amp; Archive">
           <span aria-hidden="true">🏆</span>
         </button>
@@ -58,7 +64,7 @@
       <button id="btn-math-open-map" type="button" class="math-bar-btn font-display">🗺 MAP</button>
       <button id="btn-math-open-stats" type="button" class="math-bar-btn font-display">STATS &amp; ARCHIVE</button>
       <button id="btn-math-open-sandbox" type="button" class="math-bar-btn font-display">SANDBOX</button>
-      <a href="?gallery=1" class="math-bar-btn math-bar-link font-display">🎨 GALLERY</a>
+      <a href="?roster=1" class="math-bar-btn math-bar-link font-display">📖 ROSTER</a>
     </nav>
 
     <!-- Slim 5-Floor Dungeon Stepper (Daily Mode) -->
@@ -255,8 +261,8 @@
       </div>
     </section>
 
-    <footer class="site-footer math-only">
-      Unofficial satirical MathHammer toy &bull; Approximate 10th-ed profiles &amp; retail prices &bull; <a href="?gallery=1" class="footer-link">🎨 Bespoke Napkin Doodle Gallery</a>
+    <footer class="site-footer">
+      Unofficial fan parody &amp; MathHammer toy &middot; Approximate 10th-ed profiles &middot; Not affiliated with Games Workshop &middot; <a href="?roster=1" class="footer-link">📖 Unit Roster</a>
     </footer>
   </div>
 

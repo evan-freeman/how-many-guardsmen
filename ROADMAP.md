@@ -145,6 +145,7 @@ flowchart LR
 - **Roster Expansion (`72 → 100+`):** Add more affordable `60–160 pt` solo Characters and Light Walkers (e.g., Commissar, Chaplain, Callidus, Sentinel, Helbrute, Killa Kan, Wraithlord, Deff Dread) to enrich Stage 1 `1v1` / `1vFew` / `1vMany` variety.
 - **Audio Stingers (`DIY Original-Melody A Cappella`):** Best safe path is a user-recorded DIY a cappella Broadway stinger using an **original 4-note showtune cadence** (or pre-1929 public-domain cadence) so the creator owns both master and composition — avoid ripped GW audio or copying an existing melody.
 - **Hook Visual Staging Revisit:** Shipped with Stage 1 (borderless Color-Split Poster Headline); revisit **Stage 3 (Medium-Shifting Strip)** (gold poster ribbon for DUEL · gunmetal stencil for RAID · tilted cream notebook slip for HORDE · steel plate for tanks) after live playtesting.
+- **Tagline Ideation:** Started with **"Roll for Wounds"**; workshop punchier alternatives once the final app name is locked in.
 
 ---
 
