@@ -1,4 +1,4 @@
-// "There Is Only War" — Doodle-first, single-click 40k MathHammer Dungeon controller.
+// "Doodlehammer" — Doodle-first, single-click grimdark tabletop MathHammer Dungeon controller.
 // Runs Cage Match simulations lazily via an ES module Web Worker (simClient.js / sim.worker.js).
 import { UNITS, BOSS_IDS, DUNGEON_STAGES, ENGAGEMENTS, TWISTS, PAINT_PACES } from "./data.js";
 import {
@@ -341,7 +341,7 @@ function unitSearchBlob(u) {
 function renderRoster(initialUnitId = null) {
   const shell = document.querySelector(".app-shell");
   if (!shell) return;
-  document.title = "Unit Roster — There Is Only War";
+  document.title = "Unit Roster — Doodlehammer";
   document.body.dataset.view = "roster";
 
   const factionCounts = new Map();
@@ -2994,10 +2994,10 @@ function fallbackCopy(text, cb) {
 function copyDailyScore() {
   const { total, cleared, rank, emojis } = getScorecardSummary();
   const text = [
-    `There Is Only War — Daily #${state.dungeonMeta.dayNumber}`,
+    `Doodlehammer — Daily #${state.dungeonMeta.dayNumber}`,
     `${emojis}  ${cleared}/5 Cleared · ${fmtNum(total)} / 5,000`,
     `Rank: ${rank.title}`,
-    `https://evan-freeman.github.io/there-is-only-war/`,
+    `${window.location.origin}${window.location.pathname}`,
   ].join("\n");
   copyText(text, $("btn-copy-score"), "COPY SCORECARD");
 }

@@ -1,9 +1,9 @@
-# There Is Only War — 40k MathHammer Dungeon
+# Doodlehammer — Roll for Wounds
 
-**Live app:** https://evan-freeman.github.io/there-is-only-war/  
-**Doodle contact sheet:** https://evan-freeman.github.io/there-is-only-war/?gallery=1
+**Live app:** https://doodlehammer-g4xqwxa5qq-ue.a.run.app/  
+**Unit Roster:** https://doodlehammer-g4xqwxa5qq-ue.a.run.app/?roster=1
 
-A fast, punchy, 100% static Warhammer 40,000 MathHammer **Cage Match** duel game with zero AI art, zero backend, and zero build step — built for instant single-click play on desktop and mobile.
+A fast, punchy, zero-AI-art grimdark tabletop MathHammer **Cage Match** duel game — zero build step, zero database, served via a tiny allowlisted static Node.js server (`server.js`) on Google Cloud Run.
 
 ## What's Inside
 
@@ -43,7 +43,7 @@ A fast, punchy, 100% static Warhammer 40,000 MathHammer **Cage Match** duel game
 
 ```bash
 python3 -m http.server 8767 --bind 127.0.0.1
-# Open http://127.0.0.1:8767/ or http://127.0.0.1:8767/?gallery=1
+# Open http://127.0.0.1:8767/ or http://127.0.0.1:8767/?roster=1
 ```
 
 *Unofficial satirical MathHammer toy. Approximate 10th-edition profiles and rounded US retail prices.*
