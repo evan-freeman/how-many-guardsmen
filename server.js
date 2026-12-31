@@ -22,6 +22,11 @@ const ALLOWED_FILES = new Set([
   "sim.worker.js",
   "simClient.js",
   "storage.js",
+  "roster.js",
+  "v2/workbench.html",
+  "v2/workbench.js",
+  "v2/engine-v2.js",
+  "v2/roster-v2.json",
 ]);
 
 const DOODLE_FILE_RE = /^doodles\/[A-Za-z0-9_-]+\.js$/;
@@ -36,14 +41,19 @@ const MIME_TYPES = {
   ".ico": "image/x-icon",
 };
 
-function resolvePublicFile(rawPathname) {
+function resolvePublicFile(rawPathname, searchParams = null) {
   let pathname = rawPathname;
   try {
     pathname = decodeURIComponent(rawPathname);
   } catch {
     return null;
   }
-  if (pathname === "/") return path.join(ROOT, "index.html");
+  if (pathname === "/") {
+    if (searchParams && searchParams.get("v2") === "1") {
+      return path.join(ROOT, "v2", "workbench.html");
+    }
+    return path.join(ROOT, "index.html");
+  }
   const rel = pathname.replace(/^\/+/, "");
   if (!ALLOWED_FILES.has(rel) && !DOODLE_FILE_RE.test(rel)) {
     return null;
@@ -76,7 +86,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const filePath = resolvePublicFile(parsedUrl.pathname);
+  const filePath = resolvePublicFile(parsedUrl.pathname, parsedUrl.searchParams);
   if (!filePath) {
     res.writeHead(404, {
       "Content-Type": "text/plain; charset=utf-8",

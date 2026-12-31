@@ -69,7 +69,7 @@ function baseRadius(unit) {
 }
 
 const TITAN_IDS = new Set([
-  "warlord", "chaos_reaver", "gargant", "phantom_titan",
+  "warlord", "chaos_reaver", "gargantuan_squiggoth", "phantom_titan",
   "hierophant", "warhound", "lord_of_skulls", "manta",
 ]);
 
@@ -78,7 +78,7 @@ function isTitanSilhouette(unit) {
   if (TITAN_IDS.has(id)) return true;
   const mm = Number(unit?.baseMm) || 0;
   const label = `${unit?.name || ""} ${unit?.shortName || ""}`.toLowerCase();
-  return mm >= 160 && /\b(titan|gargant|stompa|lord of skulls|manta|monolith)\b/.test(label);
+  return mm >= 160 && /\b(titan|squiggoth|stompa|lord of skulls|manta|monolith)\b/.test(label);
 }
 
 function hexToRgba(hex, alpha) {
@@ -1529,7 +1529,7 @@ export function createBattleMap(containerEl, opts = {}) {
         let shotWasTorrent = false;
         let shotKind = kind;
         if (isMeleePhase) {
-          // Close-quarters melee archetype swings; point-blank ranged only for Big Guns Never Tire (matches engine.js!)
+          // Close-quarters melee archetype swings; point-blank ranged only for Close-Quarters guns (11th Ed, matches engine.js)
           if (i % 3 === 0 && attacker.hasBgnt && mode !== "melee") {
             shotWasBgnt = true;
             shotKind = rp.bgntKind || kind;

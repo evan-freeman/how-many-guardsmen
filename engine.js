@@ -1,6 +1,7 @@
-// Exact 40k weapon evaluator, Monte Carlo head-to-head duel simulator, economy calculator,
+// 11th-Ed (Core Rules v1.7) weapon evaluator adapter, Monte Carlo Cage Match duel simulator, economy calculator,
 // and seeded 5-stage escalating Daily Dungeon / Endless Arena generator.
 import { UNITS, BOSS_IDS, DUNGEON_STAGES, ENGAGEMENTS, TWISTS, PAINT_PACES, RANKS, DAY_ONE_STR } from "./data.js";
+import { evaluateWeaponV2, selectActiveWeaponsV2, resolveVolleyV2, applyDamageV2 } from "./v2/engine-v2.js";
 
 const GRAMS_PER_DIE = 4.2;
 const ML_PER_DIE_LOOSE = 6.3;
@@ -26,7 +27,7 @@ export function defaultMods() {
     twinLinked: false,
     devWounds: false,
     cover: false,
-    hitPenalty: 0, // e.g., 1 for Big Guns Never Tire
+    hitPenalty: 0, // generic hit-roll modifier
     noInvuln: false,
     grantInvuln: 0,
     woundBonus: 0,
@@ -207,191 +208,160 @@ export function sampleBinomial(n, p, rng) {
 }
 
 // =========================================================================
-// EXACT SINGLE-WEAPON EVALUATOR
+// 11TH-ED v1.7 WEAPON EVALUATOR (adapter over v2/engine-v2.js)
+// Returns the legacy evaluator shape consumed by funnels, dice tray & dossiers.
 // =========================================================================
-export function evaluateWeapon(weapon, targetUnit, phase = "ranged", rawMods = {}, targetModelCount = 1) {
-  const innate = weapon.innate || [];
-  const mods = { ...defaultMods(), ...rawMods };
-  const lethal = Boolean(mods.lethal || innate.includes("lethal"));
-  const sustained = Boolean(mods.sustained || innate.includes("sustained"));
-  const twinLinked = Boolean(mods.twinLinked || innate.includes("twinLinked"));
-  const devWounds = Boolean(mods.devWounds || innate.includes("devWounds"));
-  const rfActive = phase === "ranged" && weapon.rf > 0 && Boolean(mods.rf);
+export function toRulesMods(rawMods = {}) {
+  const m = { ...defaultMods(), ...rawMods };
+  return {
+    halfRange: Boolean(m.rf),
+    takeAim: Boolean(m.takeAim),
+    lethal: Boolean(m.lethal),
+    sustained: Boolean(m.sustained),
+    rerollHit: m.rerollHit && m.rerollHit !== "none" ? m.rerollHit : undefined,
+    devWounds: Boolean(m.devWounds),
+    cover: Boolean(m.cover),
+    hitPenalty: Number(m.hitPenalty || 0),
+    noInvuln: Boolean(m.noInvuln),
+    grantInvuln: Number(m.grantInvuln || 0),
+    woundBonus: Number(m.woundBonus || 0),
+  };
+}
 
+// Battlefield context per engagement step (distance, engaged, stationary, charge turn).
+export function engagementCtx(engagement = "clash", step = "ranged", turn = 1) {
+  if (step === "melee") {
+    const isChargeTurn = engagement === "melee" ? turn === 1 : turn === 2;
+    return { phase: "melee", distance: 1, isEngaged: true, stationary: false, isChargeTurn };
+  }
+  if (engagement === "shootout") return { phase: "ranged", distance: 24, isEngaged: false, stationary: true, isChargeTurn: false };
+  if (step === "engagedRanged") return { phase: "ranged", distance: 1, isEngaged: true, stationary: false, isChargeTurn: false };
+  return { phase: "ranged", distance: 18, isEngaged: false, stationary: false, isChargeTurn: false };
+}
+
+function legacyEvalFromV2(ev, weapon, targetUnit, phase) {
   const atkParsed = parseDiceSpec(weapon.attacks);
-  const blastBonus = phase === "ranged" && weapon.blast
-    ? Math.floor(Math.min(Math.max(0, targetModelCount), targetUnit.maxSquadSize || 1) / 5)
-    : 0;
-  const attacksPerModel = atkParsed.mean + (rfActive ? weapon.rf : 0) + blastBonus;
-
-  // Hit Roll
-  let hitReq = 0;
-  let pCritHit = 0;
-  let pNormHit = 0;
-  if (weapon.torrent && phase === "ranged") {
-    hitReq = 0;
-    pCritHit = 0;
-    pNormHit = 1;
-  } else {
-    const netMod = (mods.takeAim ? 1 : 0) - (mods.hitPenalty || 0);
-    hitReq = clamp(weapon.skill - netMod, 2, 6);
-    pCritHit = 1 / 6;
-    pNormHit = Math.max(0, (6 - hitReq) / 6);
-    const pMiss = 1 - pCritHit - pNormHit;
-    if (mods.rerollHit === "ones") {
-      const f = 7 / 6;
-      pCritHit *= f;
-      pNormHit *= f;
-    } else if (mods.rerollHit === "all") {
-      const f = 1 + pMiss;
-      pCritHit *= f;
-      pNormHit *= f;
-    }
-  }
-  const pAnyHit = Math.min(1, pCritHit + pNormHit);
-
-  // Wound Roll (with Wound Bonus & Anti-Monster/Vehicle support)
-  let woundReq = clamp(baseWoundReq(weapon.s, targetUnit.t) - (mods.woundBonus || 0), 2, 6);
-  let critWoundReq = 6;
-  if (targetUnit.isBig && weapon.antiBig > 0) {
-    woundReq = Math.min(woundReq, weapon.antiBig);
-    critWoundReq = Math.min(6, weapon.antiBig);
-  }
-  let pCritWound = (7 - critWoundReq) / 6;
-  let pNormWound = Math.max(0, (critWoundReq - woundReq) / 6);
-  const pWoundFail = 1 - pCritWound - pNormWound;
-  if (twinLinked) {
-    const f = 1 + pWoundFail;
-    pCritWound *= f;
-    pNormWound *= f;
-  }
-  const pAnyWound = Math.min(1, pCritWound + pNormWound);
-
-  // Save Roll (Cover cannot improve 3+ or better vs AP 0; ranged-only invulns off in melee)
-  const coverApplies = phase === "ranged" && Boolean(mods.cover) && !(weapon.ap === 0 && targetUnit.sv <= 3);
-  const modSv = targetUnit.sv + weapon.ap - (coverApplies ? 1 : 0);
-  const unitInv = (targetUnit.invuln > 0 && !(targetUnit.invulnRangedOnly && phase === "melee")) ? targetUnit.invuln : 0;
-  const bestInv = unitInv > 0 && mods.grantInvuln > 0
-    ? Math.min(unitInv, mods.grantInvuln)
-    : (unitInv || (mods.grantInvuln || 0));
-  const invActive = !mods.noInvuln && bestInv > 0;
-  const effSv = invActive ? Math.min(modSv, bestInv) : modSv;
-  const usedInvuln = invActive && bestInv <= modSv;
-  const invBlocked = Boolean(mods.noInvuln && bestInv > 0 && bestInv <= modSv);
-  const pFailSave = effSv > 6 ? 1 : (Math.max(2, effSv) - 1) / 6;
-  const pPassArmorOrInvSave = effSv > 6 ? 0 : 1 - pFailSave;
-
-  // Damage + dmgMod + FNP PMF
   const dmgParsed = parseDiceSpec(weapon.dmg);
-  const pPassFnp = targetUnit.fnp > 0 ? (7 - targetUnit.fnp) / 6 : 0;
-  const pFailFnp = 1 - pPassFnp;
+  const wounds = Math.max(1, Number(targetUnit?.wounds || 1));
+  if (!ev || !ev.eligible) {
+    return {
+      weapon, phase, eligible: false, reason: ev?.reason || "ineligible", atkParsed, dmgParsed,
+      blastBonus: 0, attacksPerModel: 0, rfActive: false, lethal: false, sustained: false,
+      twinLinked: Boolean(weapon.twinLinked), devWounds: false, coverApplies: false,
+      hitReq: 6, woundReq: 6, critWoundReq: 6, effSv: 7, bestInv: 0, usedInvuln: false, invBlocked: false,
+      pCritHit: 0, pNormHit: 0, pAnyHit: 0, pCritWound: 0, pNormWound: 0, pAnyWound: 0,
+      pFailSave: 1, pPassArmorOrInvSave: 0, pPassFnp: 0, pFailFnp: 1, minPostDmg: 0, maxPostDmg: 0,
+      evPreFnpDmgPerUnsaved: 0, evDmgPerUnsaved: 0, evEffDmgPerUnsaved: 0, evWoundsTotal: 0, evDevWounds: 0,
+      evUnsaved: 0, evDmgPerAttack: 0, evEffDmgPerAttack: 0, evDmgPerModel: 0, evEffDmgPerModel: 0,
+      evKillsPerModel: 0, shotsPerWound: Infinity,
+    };
+  }
+  const hitReq = weapon.torrent ? 0 : clamp(ev.effectiveSkill - ev.hitRollMod, 2, 6);
+  const pAnyHit = Math.min(1, ev.pCritHit + ev.pNormHit);
+  const pAnyWound = Math.min(1, ev.pWoundNorm + ev.pWoundCrit);
+  const extraHits = ev.pCritHit * ev.sustMean;
+  const normalHits = ev.pNormHit + extraHits + (ev.useLethal ? 0 : ev.pCritHit);
+  const lethalAuto = ev.useLethal ? ev.pCritHit : 0;
+  const expNormalWounds = lethalAuto + normalHits * (ev.hasDevWounds ? ev.pWoundNorm : pAnyWound);
+  const expDevWounds = ev.hasDevWounds ? normalHits * ev.pWoundCrit : 0;
+  const evUnsaved = expNormalWounds * ev.pFailSave + expDevWounds;
+  const evDmgPerAttack = expNormalWounds * ev.pFailSave * ev.effNormDmg * ev.keepNorm + expDevWounds * ev.effNormDmg * ev.keepMort;
+  const attacksPerModel = ev.attacks * ev.copies;
+  const evDmgPerModel = ev.expectedDamage;
 
-  let maxPostDmg = 0;
   let minPostDmg = Infinity;
-  let evPreFnpDmgPerUnsaved = 0;
-  for (const [d, prob] of dmgParsed.distPairs) {
-    const md = modifyDamage(d, targetUnit.dmgMod);
-    evPreFnpDmgPerUnsaved += prob * md;
-    if (md > maxPostDmg) maxPostDmg = md;
-    if (md < minPostDmg) minPostDmg = md;
+  let maxPostDmg = 0;
+  const lo = dmgParsed.isFixed ? dmgParsed.bonus : dmgParsed.count + dmgParsed.bonus;
+  const hi = dmgParsed.isFixed ? dmgParsed.bonus : dmgParsed.count * dmgParsed.sides + dmgParsed.bonus;
+  for (const raw of [lo, hi]) {
+    const d = applyDamageV2(raw, ev.dmgMod, ev.meltaBonus);
+    minPostDmg = Math.min(minPostDmg, d);
+    maxPostDmg = Math.max(maxPostDmg, d);
   }
-  if (!Number.isFinite(minPostDmg)) minPostDmg = 1;
-
-  const woundDmgPMF = new Float64Array(maxPostDmg + 1);
-  for (const [d, prob] of dmgParsed.distPairs) {
-    const md = modifyDamage(d, targetUnit.dmgMod);
-    if (pPassFnp > 0) {
-      const fnpDist = binomialPMF(md, pFailFnp);
-      for (let k = 0; k <= md; k++) woundDmgPMF[k] += prob * fnpDist[k];
-    } else {
-      woundDmgPMF[md] += prob;
-    }
-  }
-
-  let evDmgPerUnsaved = 0;
-  let evEffDmgPerUnsaved = 0;
-  for (let k = 0; k <= maxPostDmg; k++) {
-    evDmgPerUnsaved += k * woundDmgPMF[k];
-    evEffDmgPerUnsaved += Math.min(targetUnit.wounds, k) * woundDmgPMF[k];
-  }
-
-  // Exact per-attack expectations
-  const evAutoWounds = lethal ? pCritHit : 0;
-  const evExtraHits = sustained ? pCritHit : 0;
-  const evWoundRolls = pNormHit + (lethal ? 0 : pCritHit) + evExtraHits;
-  const evWoundsTotal = evAutoWounds + evWoundRolls * pAnyWound;
-  const evDevWounds = devWounds ? evWoundRolls * pCritWound : 0;
-  const evSaveableWounds = evWoundsTotal - evDevWounds;
-  const evUnsaved = evDevWounds + evSaveableWounds * pFailSave;
-
-  const evDmgPerAttack = evUnsaved * evDmgPerUnsaved;
-  const evEffDmgPerAttack = evUnsaved * evEffDmgPerUnsaved;
-  const evDmgPerModel = evDmgPerAttack * attacksPerModel;
-  const evEffDmgPerModel = evEffDmgPerAttack * attacksPerModel;
-  const evKillsPerModel = evEffDmgPerModel / Math.max(1, targetUnit.wounds);
-  const shotsPerWound = evDmgPerAttack > 0 ? 1 / evDmgPerAttack : Infinity;
+  const blastBonus = phase === "ranged" && weapon.blast > 0 ? Math.max(0, ev.attacks - atkParsed.mean - (ev.halfRange ? Number(weapon.rf || 0) : 0)) : 0;
 
   return {
     weapon,
     phase,
+    eligible: true,
     atkParsed,
     dmgParsed,
     blastBonus,
     attacksPerModel,
-    rfActive,
-    lethal,
-    sustained,
-    twinLinked,
-    devWounds,
-    coverApplies,
+    rfActive: Boolean(ev.halfRange && weapon.rf > 0),
+    lethal: Boolean(ev.useLethal),
+    sustained: ev.sustMean > 0,
+    twinLinked: Boolean(weapon.twinLinked),
+    devWounds: Boolean(ev.hasDevWounds),
+    coverApplies: Boolean(ev.coverApplies),
     hitReq,
-    woundReq,
-    critWoundReq,
-    effSv,
-    bestInv,
-    usedInvuln,
-    invBlocked,
-    pCritHit,
-    pNormHit,
+    woundReq: ev.effW,
+    critWoundReq: ev.critW,
+    effSv: ev.saveReq,
+    bestInv: Number(targetUnit?.invuln || 0),
+    usedInvuln: Boolean(ev.usedInvuln),
+    invBlocked: Boolean(ev.invBlocked),
+    pCritHit: ev.pCritHit,
+    pNormHit: ev.pNormHit,
     pAnyHit,
-    pCritWound,
-    pNormWound,
+    pCritWound: ev.pWoundCrit,
+    pNormWound: ev.pWoundNorm,
     pAnyWound,
-    pFailSave,
-    pPassArmorOrInvSave,
-    pPassFnp,
-    pFailFnp,
-    minPostDmg,
+    pFailSave: ev.pFailSave,
+    pPassArmorOrInvSave: 1 - ev.pFailSave,
+    pPassFnp: 1 - ev.keepNorm,
+    pFailFnp: ev.keepNorm,
+    minPostDmg: Number.isFinite(minPostDmg) ? minPostDmg : 1,
     maxPostDmg,
-    woundDmgPMF,
-    evPreFnpDmgPerUnsaved,
-    evDmgPerUnsaved,
-    evEffDmgPerUnsaved,
-    evWoundsTotal,
-    evDevWounds,
+    evPreFnpDmgPerUnsaved: ev.avgDmg,
+    evDmgPerUnsaved: ev.avgDmg * ev.keepNorm,
+    evEffDmgPerUnsaved: Math.min(wounds, ev.effNormDmg) * ev.keepNorm,
+    evWoundsTotal: expNormalWounds + expDevWounds,
+    evDevWounds: expDevWounds,
     evUnsaved,
     evDmgPerAttack,
-    evEffDmgPerAttack,
+    evEffDmgPerAttack: evDmgPerAttack,
     evDmgPerModel,
-    evEffDmgPerModel,
-    evKillsPerModel,
-    shotsPerWound,
+    evEffDmgPerModel: evDmgPerModel,
+    evKillsPerModel: evDmgPerModel / wounds,
+    shotsPerWound: evDmgPerAttack > 0 ? 1 / evDmgPerAttack : Infinity,
+    rules: {
+      halfRange: Boolean(ev.halfRange),
+      meltaBonus: ev.meltaBonus,
+      bsPenalty: ev.bsPenalty,
+      hitRollMod: ev.hitRollMod,
+      lethalSkippedForDev: Boolean(ev.lethalSkippedForDev),
+      stealthCover: Boolean(ev.hasStealthCover),
+      expectedSelfMw: ev.expectedSelfMw,
+    },
   };
 }
 
-export function chooseBestMelee(attackerUnit, targetUnit, rawMods = {}) {
+export function evaluateWeapon(weapon, targetUnit, phase = "ranged", rawMods = {}, targetModelCount = 1, attackerUnit = null, ctxOverride = null) {
+  const base = ctxOverride || (phase === "melee" ? engagementCtx("clash", "melee", 2) : engagementCtx("clash", "ranged", 1));
+  const ctx = { ...base, phase, mods: toRulesMods(rawMods), targetModels: Math.max(1, targetModelCount) };
+  const ev = evaluateWeaponV2(weapon, attackerUnit || {}, targetUnit, ctx);
+  return legacyEvalFromV2(ev, weapon, targetUnit, phase);
+}
+
+export function chooseBestMelee(attackerUnit, targetUnit, rawMods = {}, ctxOverride = null, targetModelCount = 1) {
   let best = null;
-  for (const w of attackerUnit.melee) {
-    const ev = evaluateWeapon(w, targetUnit, "melee", rawMods, 1);
-    if (!best || ev.evEffDmgPerModel > best.evEffDmgPerModel) {
-      best = ev;
-    }
+  for (const w of attackerUnit.melee || []) {
+    const ev = evaluateWeapon(w, targetUnit, "melee", rawMods, targetModelCount, attackerUnit, ctxOverride);
+    if (!ev.eligible) continue;
+    if (!best || ev.evEffDmgPerModel > best.evEffDmgPerModel) best = ev;
   }
   return best;
 }
 
+// Weapons the 11th-Ed selector would actually fire (mode picks, Close-Quarters vs main guns), legacy shape.
+export function activeWeaponEvals(attackerUnit, targetUnit, rawMods = {}, ctx, targetModelCount = 1) {
+  const fullCtx = { ...ctx, mods: toRulesMods(rawMods), targetModels: Math.max(1, targetModelCount) };
+  return selectActiveWeaponsV2(attackerUnit, targetUnit, fullCtx).map((ev) => legacyEvalFromV2(ev, ev.weapon, targetUnit, ctx.phase));
+}
+
 // =========================================================================
-// HEAD-TO-HEAD DUEL SIMULATOR (MONTE CARLO)
+// HEAD-TO-HEAD DUEL SIMULATOR (MONTE CARLO, CAGE MATCH)
 // =========================================================================
 function makeTelemetry() {
   return {
@@ -409,205 +379,9 @@ function makeTelemetry() {
   };
 }
 
-function applyDamageBatch(unsavedCount, evalW, defState, defUnit, rng, atkTel, defTel) {
-  if (unsavedCount <= 0 || defState.aliveModels <= 0) return;
-
-  const hpBefore = hpRemaining(defState, defUnit);
-
-  // Fast O(1) path: guaranteed one-shot kill with no FNP
-  if (evalW.minPostDmg >= defUnit.wounds && evalW.pPassFnp === 0) {
-    const hitsApplied = Math.min(unsavedCount, defState.aliveModels);
-    defState.aliveModels = Math.max(0, defState.aliveModels - unsavedCount);
-    defState.woundedHp = defState.aliveModels > 0 ? defUnit.wounds : 0;
-    if (atkTel) {
-      const hpAfter = hpRemaining(defState, defUnit);
-      const effective = hpBefore - hpAfter;
-      const rawPostFnp = hitsApplied * (evalW.dmgParsed.isFixed
-        ? modifyDamage(evalW.dmgParsed.bonus, defUnit.dmgMod)
-        : evalW.evPreFnpDmgPerUnsaved);
-      atkTel.rawDmgDealt += rawPostFnp;
-      atkTel.effectiveDmgDealt += effective;
-      atkTel.overkillWasted += Math.max(0, rawPostFnp - effective);
-    }
-    return;
-  }
-
-  // Fast O(1) path: fixed damage=1 with no FNP (no overkill possible)
-  if (evalW.dmgParsed.isFixed && evalW.pPassFnp === 0 && modifyDamage(evalW.dmgParsed.bonus, defUnit.dmgMod) === 1) {
-    const remHp = (defState.aliveModels - 1) * defUnit.wounds + defState.woundedHp - unsavedCount;
-    if (remHp <= 0) {
-      defState.aliveModels = 0;
-      defState.woundedHp = 0;
-    } else {
-      defState.aliveModels = Math.ceil(remHp / defUnit.wounds);
-      const mod = remHp % defUnit.wounds;
-      defState.woundedHp = mod === 0 ? defUnit.wounds : mod;
-    }
-    if (atkTel) {
-      const hpAfter = hpRemaining(defState, defUnit);
-      const effective = hpBefore - hpAfter;
-      atkTel.rawDmgDealt += effective;
-      atkTel.effectiveDmgDealt += effective;
-    }
-    return;
-  }
-
-  // Fast O(1) path: 1-wound model with fixed damage & FNP
-  if (defUnit.wounds === 1) {
-    if (evalW.dmgParsed.isFixed) {
-      const md = modifyDamage(evalW.dmgParsed.bonus, defUnit.dmgMod);
-      const pZero = Math.pow(evalW.pPassFnp, md);
-      const pAnyFail = 1 - pZero;
-      const kills = sampleBinomial(unsavedCount, pAnyFail, rng);
-      const appliedKills = Math.min(defState.aliveModels, kills);
-      defState.aliveModels = Math.max(0, defState.aliveModels - kills);
-      defState.woundedHp = defState.aliveModels > 0 ? 1 : 0;
-      if (atkTel || defTel) {
-        const estAllocated = kills > appliedKills
-          ? Math.min(unsavedCount, Math.max(appliedKills, Math.round(unsavedCount * (appliedKills / Math.max(1, kills)))))
-          : unsavedCount;
-        const rawPreFnp = estAllocated * md;
-        const rawPostFnp = appliedKills * (md * evalW.pFailFnp / Math.max(1e-12, pAnyFail));
-        const effective = appliedKills;
-        if (atkTel) {
-          atkTel.rawDmgDealt += rawPostFnp;
-          atkTel.effectiveDmgDealt += effective;
-          atkTel.overkillWasted += Math.max(0, rawPostFnp - effective);
-        }
-        if (defTel) {
-          defTel.fnpSoaked += Math.max(0, rawPreFnp - rawPostFnp);
-        }
-      }
-      return;
-    }
-  }
-
-  // General exact overkill allocation (no excess carries across models)
-  const dmgParsed = evalW.dmgParsed;
-  const dmgMod = defUnit.dmgMod;
-  const pFailFnp = evalW.pFailFnp;
-  const hasFnp = evalW.pPassFnp > 0;
-  const fixedDmg = dmgParsed.isFixed ? modifyDamage(dmgParsed.bonus, dmgMod) : 0;
-  const maxW = defUnit.wounds;
-  let rawPostFnp = 0;
-  let fnpSoaked = 0;
-
-  for (let i = 0; i < unsavedCount; i++) {
-    if (defState.aliveModels <= 0) break;
-    const preFnp = dmgParsed.isFixed ? fixedDmg : modifyDamage(dmgParsed.sample(rng), dmgMod);
-    let d = preFnp;
-    if (hasFnp) {
-      let post = 0;
-      for (let j = 0; j < preFnp; j++) {
-        if (rng() < pFailFnp) post++;
-      }
-      d = post;
-      fnpSoaked += preFnp - post;
-    }
-    rawPostFnp += d;
-    if (d <= 0) continue;
-    defState.woundedHp -= d;
-    if (defState.woundedHp <= 0) {
-      defState.aliveModels -= 1;
-      defState.woundedHp = defState.aliveModels > 0 ? maxW : 0;
-    }
-  }
-  if (atkTel || defTel) {
-    const hpAfter = hpRemaining(defState, defUnit);
-    const effective = hpBefore - hpAfter;
-    if (atkTel) {
-      atkTel.rawDmgDealt += rawPostFnp;
-      atkTel.effectiveDmgDealt += effective;
-      atkTel.overkillWasted += Math.max(0, rawPostFnp - effective);
-    }
-    if (defTel && fnpSoaked > 0) {
-      defTel.fnpSoaked += fnpSoaked;
-    }
-  }
-}
-
-function sampleWeaponAttacks(evalW, firingModels, defState, defUnit, rng) {
-  if (firingModels <= 0) return { total: 0, blastTotal: 0 };
-  const blastPerModel = evalW.phase === "ranged" && evalW.weapon.blast
-    ? Math.floor(Math.min(defState.aliveModels, defUnit.maxSquadSize || 1) / 5)
-    : 0;
-  const bonusPerModel = (evalW.rfActive ? evalW.weapon.rf : 0) + blastPerModel;
-  const ap = evalW.atkParsed;
-  let total = firingModels * bonusPerModel;
-  if (ap.isFixed) {
-    total += firingModels * ap.bonus;
-  } else if (firingModels <= 8) {
-    for (let i = 0; i < firingModels; i++) total += ap.sample(rng);
-  } else {
-    const mean = firingModels * ap.mean;
-    const std = Math.sqrt(firingModels * ap.variance);
-    total += Math.max(firingModels * (ap.count + ap.bonus), Math.round(mean + std * sampleNormal(rng)));
-  }
-  return { total: Math.max(0, total), blastTotal: firingModels * blastPerModel };
-}
-
-function fireWeaponEval(evalW, firingModels, defState, defUnit, rng, atkTel, defTel) {
-  if (firingModels <= 0 || defState.aliveModels <= 0) return;
-  const { total: totalAttacks, blastTotal } = sampleWeaponAttacks(evalW, firingModels, defState, defUnit, rng);
-  if (totalAttacks <= 0) return;
-  if (atkTel && blastTotal > 0) atkTel.blastAttacks += blastTotal;
-
-  let nCritHit = 0;
-  let nNormHit = 0;
-  if (evalW.hitReq === 0) {
-    nNormHit = totalAttacks;
-  } else {
-    nCritHit = sampleBinomial(totalAttacks, evalW.pCritHit, rng);
-    const rem = totalAttacks - nCritHit;
-    if (rem > 0) {
-      const pNormCond = clamp(evalW.pNormHit / Math.max(1e-12, 1 - evalW.pCritHit), 0, 1);
-      nNormHit = sampleBinomial(rem, pNormCond, rng);
-    }
-  }
-
-  const nAutoWounds = evalW.lethal ? nCritHit : 0;
-  const nExtraHits = evalW.sustained ? nCritHit : 0;
-  const nWoundRolls = nNormHit + (evalW.lethal ? 0 : nCritHit) + nExtraHits;
-
-  let nCritWound = 0;
-  let nNormWound = 0;
-  if (nWoundRolls > 0) {
-    nCritWound = sampleBinomial(nWoundRolls, evalW.pCritWound, rng);
-    const remW = nWoundRolls - nCritWound;
-    if (remW > 0) {
-      const pNormWCond = clamp(evalW.pNormWound / Math.max(1e-12, 1 - evalW.pCritWound), 0, 1);
-      nNormWound = sampleBinomial(remW, pNormWCond, rng);
-    }
-  }
-
-  const nDev = evalW.devWounds ? nCritWound : 0;
-  const nSaveable = nAutoWounds + nNormWound + (evalW.devWounds ? 0 : nCritWound);
-  const nUnsavedNormal = nSaveable > 0 ? sampleBinomial(nSaveable, evalW.pFailSave, rng) : 0;
-  const totalUnsaved = nDev + nUnsavedNormal;
-
-  if (atkTel) {
-    atkTel.lethalWounds += nAutoWounds;
-    atkTel.devWounds += nDev;
-    atkTel.sustainedHits += nExtraHits;
-    if (evalW.invBlocked) atkTel.invulnsBypassed += nSaveable;
-  }
-  if (defTel) {
-    const savedCount = nSaveable - nUnsavedNormal;
-    if (savedCount > 0) {
-      const savedWounds = savedCount * evalW.evPreFnpDmgPerUnsaved;
-      if (evalW.usedInvuln) defTel.invulnSoaked += savedWounds;
-      else defTel.armorSoaked += savedWounds;
-    }
-  }
-
-  if (totalUnsaved > 0) {
-    applyDamageBatch(totalUnsaved, evalW, defState, defUnit, rng, atkTel, defTel);
-  }
-}
-
-function hpRemaining(state, unit) {
-  if (state.aliveModels <= 0) return 0;
-  return (state.aliveModels - 1) * unit.wounds + state.woundedHp;
+function hpRemaining(pool, unit) {
+  if (pool.models <= 0) return 0;
+  return (pool.models - 1) * unit.wounds + pool.topWounds;
 }
 
 function fmtStat(v) {
@@ -748,18 +522,31 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const totalWA = countA * unitA.wounds;
   const totalWB = countB * unitB.wounds;
 
-  // Precompute weapon evaluators once per trial set!
-  const aRanged = unitA.ranged.map((w) => evaluateWeapon(w, unitB, "ranged", modsA, countB));
-  const bRanged = unitB.ranged.map((w) => evaluateWeapon(w, unitA, "ranged", modsB, countA));
-  const aMelee = chooseBestMelee(unitA, unitB, modsA);
-  const bMelee = chooseBestMelee(unitB, unitA, modsB);
-  // Big Guns Never Tire: non-Blast guns firing in melee at -1 BS
-  const aBgnt = unitA.isBig
-    ? unitA.ranged.filter((w) => !w.blast).map((w) => evaluateWeapon(w, unitB, "ranged", { ...modsA, hitPenalty: (modsA.hitPenalty || 0) + 1 }, countB))
-    : [];
-  const bBgnt = unitB.isBig
-    ? unitB.ranged.filter((w) => !w.blast).map((w) => evaluateWeapon(w, unitA, "ranged", { ...modsB, hitPenalty: (modsB.hitPenalty || 0) + 1 }, countA))
-    : [];
+  // 11th-Ed v1.7 rules per volley (v2/engine-v2.js); Cage Match sequencing: first player resolves,
+  // casualties are removed, survivors strike back. Fights First overrides melee order.
+  const rulesModsA = toRulesMods(modsA);
+  const rulesModsB = toRulesMods(modsB);
+  const selectCacheA = new Map();
+  const selectCacheB = new Map();
+  const rulesTel = {
+    normalDamage: 0,
+    devWoundDamage: 0,
+    devWoundInstances: 0,
+    hazardousFails: 0,
+    hazardousSelfDamage: 0,
+    lethalSkippedCount: 0,
+    coverApplications: 0,
+    stealthBlockedIgnoresCover: 0,
+    fightsFirstEdges: 0,
+  };
+
+  // Display evaluators (what each side actually brings in its main shooting & fight steps)
+  const primaryRangedCtx = engagementCtx(engagement, "ranged", 1);
+  const primaryMeleeCtx = engagementCtx(engagement, "melee", engagement === "melee" ? 1 : 2);
+  const aRanged = (unitA.ranged || []).length ? activeWeaponEvals(unitA, unitB, modsA, primaryRangedCtx, countB) : [];
+  const bRanged = (unitB.ranged || []).length ? activeWeaponEvals(unitB, unitA, modsB, primaryRangedCtx, countA) : [];
+  const aMelee = chooseBestMelee(unitA, unitB, modsA, primaryMeleeCtx, countB);
+  const bMelee = chooseBestMelee(unitB, unitA, modsB, primaryMeleeCtx, countA);
 
   let winsA = 0;
   let winsB = 0;
@@ -808,35 +595,49 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const trialMdlA = new Float64Array(maxTurns + 1);
   const trialMdlB = new Float64Array(maxTurns + 1);
 
-  const actSide = (isA, turn, atkState, defState) => {
-    const defUnit = isA ? unitB : unitA;
-    const rangedList = isA ? aRanged : bRanged;
-    const bgntList = isA ? aBgnt : bBgnt;
-    const meleeEval = isA ? aMelee : bMelee;
-    const atkTel = isA ? telA : telB;
-    const defTel = isA ? telB : telA;
-    const firing = atkState.aliveModels;
-    if (firing <= 0 || defState.aliveModels <= 0) return;
+  const ffA = Boolean(unitA.traits?.fightsFirst);
+  const ffB = Boolean(unitB.traits?.fightsFirst);
 
+  // One side resolves one step (ranged / engagedRanged / melee) against the other.
+  const volley = (isA, step, turn, stA, stB, usedA, usedB) => {
+    const atkPool = isA ? stA : stB;
+    const defPool = isA ? stB : stA;
+    if (atkPool.models <= 0 || defPool.models <= 0) return;
+    const ctx = {
+      ...engagementCtx(engagement, step, turn),
+      mods: isA ? rulesModsA : rulesModsB,
+      oneShotUsed: isA ? usedA : usedB,
+      selectCache: isA ? selectCacheA : selectCacheB,
+      atkTel: isA ? telA : telB,
+      defTel: isA ? telB : telA,
+    };
+    resolveVolleyV2(isA ? unitA : unitB, atkPool.models, atkPool, isA ? unitB : unitA, defPool, ctx, rng, rulesTel);
+  };
+
+  const playRound = (turn, aFirst, stA, stB, usedA, usedB) => {
+    const order = aFirst ? [true, false] : [false, true];
     if (engagement === "shootout") {
-      for (const ew of rangedList) fireWeaponEval(ew, firing, defState, defUnit, rng, atkTel, defTel);
-    } else if (engagement === "melee") {
-      fireWeaponEval(meleeEval, firing, defState, defUnit, rng, atkTel, defTel);
-    } else {
-      // Full battle ("clash"): Turn 1 ranged volley, Turn 2+ melee (+ BGNT for monsters/vehicles)
-      if (turn === 1) {
-        for (const ew of rangedList) fireWeaponEval(ew, firing, defState, defUnit, rng, atkTel, defTel);
-      } else {
-        for (const ew of bgntList) fireWeaponEval(ew, firing, defState, defUnit, rng, atkTel, defTel);
-        fireWeaponEval(meleeEval, firing, defState, defUnit, rng, atkTel, defTel);
-      }
+      for (const isA of order) volley(isA, "ranged", turn, stA, stB, usedA, usedB);
+      return;
     }
+    const engaged = engagement === "melee" || turn >= 2;
+    if (engagement === "clash") {
+      for (const isA of order) volley(isA, engaged ? "engagedRanged" : "ranged", turn, stA, stB, usedA, usedB);
+    }
+    if (!engaged || stA.models <= 0 || stB.models <= 0) return;
+    let fightOrder = order;
+    if (ffA && !ffB) fightOrder = [true, false];
+    else if (ffB && !ffA) fightOrder = [false, true];
+    if (ffA !== ffB) rulesTel.fightsFirstEdges++;
+    for (const isA of fightOrder) volley(isA, "melee", turn, stA, stB, usedA, usedB);
   };
 
   for (let t = 0; t < trials; t++) {
     const aFirst = (t & 1) === 0;
-    const stA = { aliveModels: countA, woundedHp: unitA.wounds };
-    const stB = { aliveModels: countB, woundedHp: unitB.wounds };
+    const stA = { models: countA, topWounds: unitA.wounds };
+    const stB = { models: countB, topWounds: unitB.wounds };
+    const usedA = new Set();
+    const usedB = new Set();
 
     hpSumByTurnA[0] += totalWA;
     hpSumByTurnB[0] += totalWB;
@@ -849,68 +650,60 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
 
     let endedTurn = maxTurns;
     for (let turn = 1; turn <= maxTurns; turn++) {
-      if (aFirst) {
-        actSide(true, turn, stA, stB);
-        if (stB.aliveModels > 0) actSide(false, turn, stB, stA);
-      } else {
-        actSide(false, turn, stB, stA);
-        if (stA.aliveModels > 0) actSide(true, turn, stA, stB);
-      }
+      playRound(turn, aFirst, stA, stB, usedA, usedB);
 
       const remA = hpRemaining(stA, unitA);
       const remB = hpRemaining(stB, unitB);
       hpSumByTurnA[turn] += remA;
       hpSumByTurnB[turn] += remB;
-      mdlSumByTurnA[turn] += stA.aliveModels;
-      mdlSumByTurnB[turn] += stB.aliveModels;
+      mdlSumByTurnA[turn] += stA.models;
+      mdlSumByTurnB[turn] += stB.models;
       trialHpA[turn] = remA;
       trialHpB[turn] = remB;
-      trialMdlA[turn] = stA.aliveModels;
-      trialMdlB[turn] = stB.aliveModels;
+      trialMdlA[turn] = stA.models;
+      trialMdlB[turn] = stB.models;
 
-      if (stA.aliveModels <= 0 || stB.aliveModels <= 0) {
+      if (stA.models <= 0 || stB.models <= 0) {
         endedTurn = turn;
         for (let ft = turn + 1; ft <= maxTurns; ft++) {
           hpSumByTurnA[ft] += remA;
           hpSumByTurnB[ft] += remB;
-          mdlSumByTurnA[ft] += stA.aliveModels;
-          mdlSumByTurnB[ft] += stB.aliveModels;
+          mdlSumByTurnA[ft] += stA.models;
+          mdlSumByTurnB[ft] += stB.models;
           trialHpA[ft] = remA;
           trialHpB[ft] = remB;
-          trialMdlA[ft] = stA.aliveModels;
-          trialMdlB[ft] = stB.aliveModels;
+          trialMdlA[ft] = stA.models;
+          trialMdlB[ft] = stB.models;
         }
         break;
       }
     }
 
     sumTurns += endedTurn;
-    sumSurvA += stA.aliveModels;
-    sumSurvB += stB.aliveModels;
+    sumSurvA += stA.models;
+    sumSurvB += stB.models;
 
     if (aFirst) trialsAFirst++;
     else trialsASecond++;
 
     let trialWin = 0; // 1 = A, 2 = B
     let trialEndedByTime = false;
-    if (stA.aliveModels > 0 && stB.aliveModels <= 0) {
+    if (stA.models > 0 && stB.models <= 0) {
       trialWin = 1;
-      trialEndedByTime = false;
       winsA++;
       winsAKo++;
-      sumSurvWinnerA += stA.aliveModels;
+      sumSurvWinnerA += stA.models;
       winTurnHistA[endedTurn]++;
       if (aFirst) winsAFirst++;
       else winsASecond++;
-    } else if (stB.aliveModels > 0 && stA.aliveModels <= 0) {
+    } else if (stB.models > 0 && stA.models <= 0) {
       trialWin = 2;
-      trialEndedByTime = false;
       winsB++;
       winsBKo++;
-      sumSurvWinnerB += stB.aliveModels;
+      sumSurvWinnerB += stB.models;
       winTurnHistB[endedTurn]++;
     } else {
-      // Emergency Cage Match stalemate tiebreak by % remaining wounds
+      // Cage Match stalemate tiebreak by % remaining wounds (also covers mutual wipe via Hazardous)
       const fA = hpRemaining(stA, unitA) / totalWA;
       const fB = hpRemaining(stB, unitB) / totalWB;
       if (fA > fB + 1e-6) {
@@ -918,7 +711,7 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
         trialEndedByTime = true;
         winsA++;
         winsATime++;
-        sumSurvWinnerA += stA.aliveModels;
+        sumSurvWinnerA += stA.models;
         winTurnHistA[endedTurn]++;
         if (aFirst) winsAFirst++;
         else winsASecond++;
@@ -927,7 +720,7 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
         trialEndedByTime = true;
         winsB++;
         winsBTime++;
-        sumSurvWinnerB += stB.aliveModels;
+        sumSurvWinnerB += stB.models;
         winTurnHistB[endedTurn]++;
       } else {
         draws++;
@@ -1156,6 +949,8 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     },
     insights,
     economy,
+    rulesEdition: "11th Ed Core Rules v1.7",
+    rulesTelemetry: Object.fromEntries(Object.entries(rulesTel).map(([k, v]) => [k, v / trials])),
   };
 }
 
@@ -1172,7 +967,7 @@ function sideEconomy(side, paintPace = "tabletop") {
   const paintHours = count * paceHours * unit.paintFactor;
   const nulnPots = Math.max(1, Math.ceil((count * unit.paintFactor) / INFANTRY_PER_NULN_POT));
   const bestAttacks = Math.max(
-    unit.ranged.reduce((s, w) => s + parseDiceSpec(w.attacks).mean, 0),
+    unit.ranged.reduce((s, w) => s + parseDiceSpec(w.attacks).mean * (w.copies ?? 1), 0),
     unit.melee.reduce((m, w) => Math.max(m, parseDiceSpec(w.attacks).mean), 0)
   );
   const dicePerTurn = Math.round(count * bestAttacks);
@@ -1296,7 +1091,7 @@ const LORE_RIVALRIES = {
   "custodian::harlequin": { prefix: "Palace Break-In:", labels: { custodian: "Golden Guard", harlequin: "Murder Clowns" } },
   "banshee::lelith": { prefix: "Elf Knife Fight:", labels: { lelith: "Arena Queen", banshee: "Shriek Blades" } },
   "cawl::silent_king": { prefix: "Tech Hoarders:", labels: { cawl: "Toaster Centipede", silent_king: "Space Pharaoh" } },
-  "gargant::warlord": { prefix: "Kaiju Stomp:", labels: { warlord: "Walking Cathedral", gargant: "Scrap God" } },
+  "gargantuan_squiggoth::warlord": { prefix: "Kaiju Stomp:", labels: { warlord: "Walking Cathedral", gargantuan_squiggoth: "Walking Dinosaur Fort" } },
   "chaos_reaver::warlord": { prefix: "Titan Legio:", labels: { warlord: "Loyalist God-Engine", chaos_reaver: "Spiky Doom Church" } },
   "baneblade::castellan": { prefix: "Heavy Metal:", labels: { castellan: "Volcano Knight", baneblade: "11-Barrel Fortress" } },
   "eversor::patriarch": { prefix: "Sewer Ambush:", labels: { eversor: "90 mph Assassin", patriarch: "Four-Armed Cult Dad" } },

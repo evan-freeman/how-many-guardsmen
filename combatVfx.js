@@ -25,7 +25,7 @@ function hexToRgba(hex, alpha) {
 const MELEE_LIKE_PROJ = new Set(["cleave", "void_slash", "shovel", "spear"]);
 
 /**
- * Classify a unit's ranged weapons (and Big Guns Never Tire eligibility)
+ * Classify a unit's ranged weapons (and Close-Quarters eligibility)
  * to match engine.js combat phase rules.
  */
 export function getRangedProfile(unit) {

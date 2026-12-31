@@ -1,4 +1,4 @@
-// Thin registry combining all 14 modular faction doodle sets (72 unique units).
+// Thin registry combining all 15 modular faction doodle sets (73 doodles).
 // Zero AI, zero external assets, zero mirrored speech-bubble text.
 import { notebookBg, speechBubble, victoryOverlay } from "./doodles/core.js";
 import { IMPERIUM_TROOPS_DOODLES } from "./doodles/imperium_troops.js";
@@ -15,6 +15,7 @@ import { IMPERIUM_HEROES_DOODLES } from "./doodles/imperium_heroes.js";
 import { IMPERIUM_WAR_DOODLES } from "./doodles/imperium_war.js";
 import { CHAOS_LEGIONS_DOODLES } from "./doodles/chaos_legions.js";
 import { XENOS_LEGIONS_DOODLES } from "./doodles/xenos_legions.js";
+import { ORKS_BEASTS_DOODLES } from "./doodles/orks_beasts.js";
 
 const VICTORY_FALLBACKS = {
   cadian: "CADIA STANDS!",
@@ -36,6 +37,7 @@ const VICTORY_FALLBACKS = {
   necron_warrior: "STILL STANDING",
   nightbringer: "SOUL REAPED",
   fire_warrior: "FOR THE T'AU!",
+  gargantuan_squiggoth: "BIGGA SQUIG!",
 };
 
 const DOODLES = {
@@ -53,6 +55,7 @@ const DOODLES = {
   ...IMPERIUM_WAR_DOODLES,
   ...CHAOS_LEGIONS_DOODLES,
   ...XENOS_LEGIONS_DOODLES,
+  ...ORKS_BEASTS_DOODLES,
 };
 
 export const DOODLE_IDS = Object.keys(DOODLES);

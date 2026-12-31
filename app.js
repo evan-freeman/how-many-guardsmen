@@ -1,6 +1,6 @@
 // "Dakkle" — Daily Dice Duels: doodle-first, single-click grimdark tabletop MathHammer Dungeon controller.
 // Runs Cage Match simulations lazily via an ES module Web Worker (simClient.js / sim.worker.js).
-import { UNITS, BOSS_IDS, DUNGEON_STAGES, ENGAGEMENTS, TWISTS, PAINT_PACES } from "./data.js";
+import { UNITS, BOSS_IDS, DUNGEON_STAGES, ENGAGEMENTS, TWISTS, PAINT_PACES, ROSTER_ATTRIBUTION } from "./data.js";
 import {
   getUnitById,
   defaultMods,
@@ -364,7 +364,7 @@ function renderRoster(initialUnitId = null) {
       <header class="roster-head">
         <div class="roster-head-left">
           <h1 class="app-title font-display">UNIT ROSTER (${UNITS.length} UNITS)</h1>
-          <div class="roster-sub font-mono-num">Tap any unit for 10th-ed stats, weapons, plastic receipt &amp; all doodle art</div>
+          <div class="roster-sub font-mono-num">Tap any unit for 11th-ed stats, weapons, plastic receipt &amp; all doodle art</div>
         </div>
         <a href="./" class="icon-btn icon-link font-display" style="color:var(--brass); border-color:var(--brass-dim); padding:6px 12px;">&larr; Back to Dungeon</a>
       </header>
@@ -525,7 +525,7 @@ function renderRoster(initialUnitId = null) {
 
     const allBadges = buildUnitBadges(u, "clash", null, true, 99);
     const invVal = u.invuln ? `${u.invuln}++` : "—";
-    const invSub = u.invuln && u.invulnRangedOnly ? "Ranged" : "";
+    const invSub = u.invuln && u.invulnRangedOnly ? "Ranged" : u.invuln && u.invulnScope === "melee" ? "Melee" : "";
     const dmgModVal = u.dmgMod === "halve" ? "½ DMG" : u.dmgMod === "minus1" ? "-1 DMG" : "";
     const perModel = u.boxPrice / Math.max(1, u.boxSize);
     const ptsPerDollar = perModel > 0 ? u.pts / perModel : 0;
@@ -763,7 +763,11 @@ function openAboutModal(triggerEl = null) {
           </div>
           <div class="about-section">
             <h3 class="font-display">HOW BATTLES WORK</h3>
-            <p>An original Monte Carlo &ldquo;Cage Match&rdquo; simulator (1,500 trials per duel) using simplified, approximate 10th-edition-inspired unit profiles: Hit &rarr; Wound (Strength vs. Toughness) &rarr; Armor/Invuln Save &rarr; Damage &rarr; Feel No Pain, fighting to 0 Wounds (40-round stalemate cap). Stratagems, terrain cover, leader attachments, and mission objectives are intentionally omitted for snappy duels; retail plastic cost receipts use rounded US box estimates.</p>
+            <p>An original Monte Carlo &ldquo;Cage Match&rdquo; simulator (1,200 trials per duel) applying <strong>11th Edition Core Rules v1.7</strong> combat math: Hit &rarr; Wound (Strength vs. Toughness) &rarr; Armor/Invuln Save &rarr; Damage &rarr; Feel No Pain, plus weapon keywords like Rapid Fire, Blast, Lethal/Sustained Hits, Devastating Wounds, Anti-X, Melta, Lance, Heavy, Hazardous and Close-Quarters. Duels fight to 0 Wounds (40-round stalemate cap). Stratagems, detachment rules, leader attachments, movement and objectives are left out for snappy duels.</p>
+          </div>
+          <div class="about-section about-data">
+            <h3 class="font-display">DATA SOURCES</h3>
+            <p>Unit stats, weapon profiles and points (Dec 9, 2026 Munitorum Field Manual): <a class="footer-link" href="${ROSTER_ATTRIBUTION?.url || "https://40kdc.alpacasoft.dev"}" target="_blank" rel="noopener noreferrer"><strong>${ROSTER_ATTRIBUTION?.label || "Powered by 40kdc-data"}</strong></a> (${ROSTER_ATTRIBUTION?.license || "CC BY 4.0"}). Only numbers and keyword names are used&mdash;no rules text. Plastic receipts use a US MSRP retail snapshot (Forge World prices estimated).</p>
           </div>
           <div class="about-section">
             <h3 class="font-display">ORIGINAL ART &amp; ENGINE</h3>
@@ -1418,12 +1422,14 @@ function buildUnitBadges(u, engagement = "clash", twist = null, mathMode = false
   }
 
   const invulnOff = Boolean(
-    u.invuln && ((u.invulnRangedOnly && engagement === "melee") || twist?.mods?.noInvuln)
+    u.invuln && ((u.invulnRangedOnly && engagement === "melee") || (u.invulnScope === "melee" && engagement === "shootout") || twist?.mods?.noInvuln)
   );
   if (invulnOff) {
     const why =
       u.invulnRangedOnly && engagement === "melee"
         ? "Ranged-only Ion Shield is disabled in Melee Pit!"
+        : u.invulnScope === "melee" && engagement === "shootout"
+          ? "Melee-only invuln does nothing in a Gunline duel!"
         : "Invulnerable save disabled by Warp Twist!";
     badges.push({ shortLabel: `⚡ ${u.invuln}++ OFF`, label: `${u.invuln}++ SHIELD OFF`, cls: "kw-disabled", title: why });
   }
@@ -1445,7 +1451,7 @@ function buildUnitBadges(u, engagement = "clash", twist = null, mathMode = false
       shortLabel: `🛡 ${u.invuln}++`,
       label: `🛡 ${u.invuln}++ INVULN`,
       cls: "kw-invuln",
-      title: `${u.invuln}++ Invulnerable Save${u.invulnRangedOnly ? " (ranged only)" : ""}`,
+      title: `${u.invuln}++ Invulnerable Save${u.invulnRangedOnly ? " (ranged only)" : u.invulnScope === "melee" ? " (melee only)" : ""}`,
     });
   }
   if (has.rf) badges.push({ shortLabel: "» RAPID", label: "» RAPID FIRE", cls: "kw-rf", title: "Rapid Fire: Extra shots at close range" });
@@ -1580,6 +1586,13 @@ function getCardImpactAlert(unit, engagementId = "clash", twist = null) {
       text: `🚫 ${unit.invuln}++ SHATTERED!`,
       cls: "is-shatter",
       title: "Invulnerable save disabled by Warp Twist!",
+    };
+  }
+  if (engagementId === "shootout" && unit.invuln > 0 && unit.invulnScope === "melee") {
+    return {
+      text: `🚫 ${unit.invuln}++ MELEE ONLY`,
+      cls: "is-warn",
+      title: "Melee-only invuln is off in a Gunline duel!",
     };
   }
   if (engagementId === "melee" && unit.invuln > 0 && unit.invulnRangedOnly) {
@@ -2516,7 +2529,7 @@ function triggerDuelClash(overrideResult = null) {
       sound.playCounterSwipe();
     }, 440));
   } else {
-    // Full Battle ("clash"): Beat 1 (0–410ms) T1 Ranged, Beat 2 (430–840ms) T2+ Melee (+ BGNT)
+    // Full Battle ("clash"): Beat 1 (0–410ms) T1 Ranged, Beat 2 (430–840ms) T2+ Melee (+ Close-Quarters guns)
     const rCountA = Math.max(6, Math.round(countProjA * 0.55));
     const rCountB = Math.max(6, Math.round(countProjB * 0.55));
     const mCountA = Math.max(7, Math.round(countProjA * 0.52));
@@ -3197,6 +3210,7 @@ function renderNerdDrawer() {
 }
 
 function formatWeaponKeywords(w) {
+  if (Array.isArray(w.keywordLabels) && w.keywordLabels.length) return [...w.keywordLabels];
   const kw = [];
   if (w.rf > 0) kw.push(`Rapid Fire ${w.rf}`);
   if (w.torrent) kw.push("Torrent");
@@ -3229,9 +3243,10 @@ function renderDossierWeaponHTML(w, skillLabel) {
 
 function renderDossierSideHTML(side, sideKey, engagement) {
   const u = side.unit;
-  const invActive = u.invuln > 0 && !(u.invulnRangedOnly && engagement === "melee");
+  const meleeOnlyInv = u.invulnScope === "melee";
+  const invActive = u.invuln > 0 && !(u.invulnRangedOnly && engagement === "melee") && !(meleeOnlyInv && engagement === "shootout");
   const invTag = u.invuln > 0
-    ? `${u.invuln}++${u.invulnRangedOnly ? (invActive ? " (Ranged)" : " (Off in melee)") : ""}`
+    ? `${u.invuln}++${u.invulnRangedOnly ? (invActive ? " (Ranged)" : " (Off in melee)") : meleeOnlyInv ? (invActive ? " (Melee)" : " (Off at range)") : ""}`
     : "";
   const dmgTag = u.dmgMod === "halve" ? "½D" : u.dmgMod === "minus1" ? "-1D" : "";
 
@@ -3355,12 +3370,12 @@ function renderRoundMathTab() {
     const eng = m.rules.engagement || "clash";
     container.innerHTML = `
       <div class="nerd-card">
-        <h3>Contender Dossier — Exact 10th-Ed Profiles</h3>
+        <h3>Contender Dossier — 11th-Ed Profiles</h3>
         <div class="dossier-grid">
           ${renderDossierSideHTML(m.sideA, "A", eng)}
           ${renderDossierSideHTML(m.sideB, "B", eng)}
         </div>
-        <div style="font-size:0.68rem; color:var(--muted);">Rules: <strong>Cage Match (Fight to the Death)</strong> — battles run up to ${m.duel.maxTurns || 40} rounds until one army hits 0 wounds.</div>
+        <div style="font-size:0.68rem; color:var(--muted);">Rules: <strong>Cage Match (Fight to the Death)</strong> — 11th Ed Core Rules v1.7 combat, up to ${m.duel.maxTurns || 40} rounds until one army hits 0 wounds.</div>
         ${m.twist ? `<div style="font-size:0.7rem; color:var(--brass-bright); font-weight:600;">Active Twist: ${escHtml(m.twist.label)} — ${escHtml(m.twist.desc)}</div>` : ""}
       </div>
       <div class="sealed-card">

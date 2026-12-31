@@ -17,7 +17,7 @@ A fast, punchy, zero-AI-art grimdark tabletop MathHammer **Cage Match** duel gam
   - **`$150` Arena:** Real-world GW retail USD-matched forces.
   - **Slider ("How Many?"):** Slide to estimate the exact 50/50 model breakpoint, then watch your guess clash live!
 - **Deep `⚙ DETAILS` Cogitator (4 Tabs):**
-  - **Math:** Pre-reveal 10th-ed dossier; post-reveal **"Why They Won"** telemetry (`FNP`, `Invuln`, `Armor`, `Overkill`, `Lethal/Dev/Sustained`, `Blast`, first-turn delta), Munitorum Plastic Cost Receipt, attrition/victory charts, weapon survival funnels, and live Web Worker badge.
+  - **Math:** Pre-reveal 11th-ed dossier; post-reveal **"Why They Won"** telemetry (`FNP`, `Invuln`, `Armor`, `Overkill`, `Lethal/Dev/Sustained`, `Blast`, first-turn delta), Munitorum Plastic Cost Receipt, attrition/victory charts, weapon survival funnels, and live Web Worker badge.
   - **🗺 Map:** Pre-baked top-down **Mini-RTS Battle Map** (`battlemap.js`) with scaled `baseMm` circular miniature bases, auto-clustered mega-hordes (`583` Termagants smooth at 60fps), terrain cover, tracers, smoke puffs, `1×/2×` speed, and round scrubber.
   - **📊 Stats:** Daily Streak, Best Streak, lifetime accuracy, upset calls, boss clear rate, total plastic USD & Nuln Oil pots witnessed, plus a replayable **Past Days Archive** (doesn't touch your live streak).
   - **Sandbox:** Custom 72-unit matchup builder grouped by faction with **Match Pts**, **`🔗 Link`** friend challenges, and direct Battle Map replay, running async in the Web Worker.
@@ -32,9 +32,11 @@ A fast, punchy, zero-AI-art grimdark tabletop MathHammer **Cage Match** duel gam
 | `index.html` / `styles.css` | Zero-scroll responsive UI (`375×667`, `375×812`, `1280×720`) |
 | `app.js` | Game controller, clash FX canvas, modes, drawer wiring |
 | `data.js` | 72-unit catalog, 8 rotating `BOSS_IDS`, 12 `TWISTS`, stages & ranks |
-| `engine.js` | 10th-ed weapon evaluator, Cage Match Monte Carlo engine, telemetry insights, lazy generator & transfer serializers |
+| `roster.js` | Generated 11th-ed roster (`node scripts/build-live-roster.mjs` from `v2/roster-v2.json`) |
+| `v2/engine-v2.js` | 11th-ed Core Rules v1.7 rules core (volley resolution, keywords); audited by `node scripts/v2-audit.mjs --verify-mfm` |
+| `engine.js` | 11th-ed (Core Rules v1.7) weapon evaluator adapter, Cage Match Monte Carlo engine, telemetry insights, lazy generator & transfer serializers |
 | `sim.worker.js` / `simClient.js` | Dedicated ES module Web Worker + lazy pre-warming RPC client |
-| `doodles.js` + `doodles/*.js` | 72 bespoke napkin doodles across 14 faction modules (`idle`, `victory`, `ko`) |
+| `doodles.js` + `doodles/*.js` | 73 bespoke napkin doodles across 15 faction modules (`idle`, `victory`, `ko`) |
 | `dicetray.js` / `audio.js` | Compact tumbling felt D6 dice tray & Web Audio SFX |
 | `battlemap.js` | Pre-baked top-down mini-RTS miniature tabletop visualizer |
 | `storage.js` / `share.js` | `localStorage` persistence/archive + `?duel=` codec & PNG Scorecard export |
@@ -46,4 +48,4 @@ python3 -m http.server 8767 --bind 127.0.0.1
 # Open http://127.0.0.1:8767/ or http://127.0.0.1:8767/?roster=1
 ```
 
-*Unofficial satirical MathHammer toy. Approximate 10th-edition profiles and rounded US retail prices.*
+*Unofficial satirical MathHammer toy. 11th-edition profiles Powered by [40kdc-data](https://40kdc.alpacasoft.dev) (CC BY 4.0); US MSRP retail snapshot.*

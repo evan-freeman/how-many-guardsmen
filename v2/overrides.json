@@ -1,0 +1,114 @@
+{
+  "schemaVersion": "2.0.0",
+  "description": "Explicit, audited overrides on top of 40kdc-data (24da42a) and retail MSRP snapshots. Zero GW prose.",
+  "units": {
+    "redemptor": {
+      "invuln": 0,
+      "invulnScope": "all",
+      "reason": "40kdc erroneously lists 4+; 11th-Ed SM datasheet, Wahapedia, and IRONBUILT confirm no invulnerable save."
+    },
+    "stompa": {
+      "invuln": 5,
+      "invulnScope": "all",
+      "reason": "40kdc carries stale 6+; Wahapedia and IRONBUILT confirm 5+ invulnerable save."
+    },
+    "squighog": {
+      "invuln": 6,
+      "invulnScope": "all",
+      "reason": "40kdc omits invuln on profile; Wahapedia and IRONBUILT confirm 6+ invulnerable save."
+    },
+    "castellan": {
+      "invuln": 5,
+      "invulnScope": "ranged",
+      "reason": "Ion Shield grants 5+ invulnerable save vs ranged attacks (omitted on 40kdc statline)."
+    },
+    "canis_rex": {
+      "invuln": 5,
+      "invulnScope": "ranged",
+      "reason": "Ion Shield grants 5+ invulnerable save vs ranged attacks (omitted on 40kdc statline)."
+    },
+    "warlord": {
+      "invuln": 5,
+      "invulnScope": "ranged",
+      "boxSize": 1,
+      "boxPrice": 2450,
+      "priceSource": "manual-fw-multi-sku",
+      "heightIn": 23.8,
+      "baseMm": 300,
+      "reason": "Void Shields grant 5+ vs ranged (omitted in 40kdc). Multi-SKU Forge World resin kit (~605mm tall)."
+    },
+    "warhound": {
+      "invuln": 5,
+      "invulnScope": "ranged",
+      "boxSize": 1,
+      "boxPrice": 850,
+      "priceSource": "manual-fw-multi-sku",
+      "heightIn": 10.5,
+      "baseMm": 200,
+      "reason": "Void Shields grant 5+ vs ranged (omitted in 40kdc). Multi-SKU Forge World kit; no base in 40kdc."
+    },
+    "chaos_reaver": {
+      "invuln": 5,
+      "invulnScope": "ranged",
+      "boxSize": 1,
+      "boxPrice": 1450,
+      "priceSource": "manual-fw-multi-sku",
+      "heightIn": 16.0,
+      "baseMm": 250,
+      "reason": "Void Shields grant 5+ vs ranged (omitted in 40kdc). Multi-SKU Forge World kit."
+    },
+    "phantom_titan": {
+      "invuln": 4,
+      "invulnScope": "ranged",
+      "boxSize": 1,
+      "boxPrice": 1650,
+      "priceSource": "manual-fw-estimate",
+      "heightIn": 22.0,
+      "baseMm": 260,
+      "reason": "Holofield-style 4+ vs ranged defense (verify exact wording per Titan datasheet). Multi-SKU FW kit."
+    },
+    "banshee": {
+      "invuln": 5,
+      "invulnScope": "melee",
+      "reason": "Howling Banshee 5+ invulnerable save applies in melee only."
+    },
+    "manta": {
+      "boxSize": 1,
+      "boxPrice": 2050,
+      "priceSource": "manual-fw-estimate",
+      "heightIn": 8.0,
+      "baseMm": 280,
+      "reason": "Forge World webstore-exclusive resin centerpiece; not stocked on retail LGS feeds."
+    },
+    "hierophant": {
+      "boxSize": 1,
+      "boxPrice": 540,
+      "priceSource": "manual-fw-estimate",
+      "heightIn": 11.0,
+      "baseMm": 220,
+      "reason": "Forge World resin bio-titan; not stocked on retail LGS feeds."
+    },
+    "gargantuan_squiggoth": {
+      "boxSize": 1,
+      "boxPrice": 480,
+      "priceSource": "manual-fw-estimate",
+      "heightIn": 7.5,
+      "baseMm": 180,
+      "reason": "Forge World resin centerpiece replacing retired Great Gargant; hull-measured (no round base)."
+    },
+    "custodian": {
+      "boxSize": 6,
+      "heightIn": 2.1,
+      "reason": "11th-Ed Custodian Guard Sodality box contains 6 models (not 5); verified pilot height 2.1 in."
+    },
+    "baneblade": {
+      "heightIn": 4.3,
+      "baseMm": 180,
+      "reason": "Hull-measured super-heavy tank (no round base in 40kdc); verified pilot height 4.3 in."
+    },
+    "angron": {
+      "heightIn": 6.9,
+      "reason": "Verified pilot model height ~6.9 in to wingtip."
+    }
+  }
+}

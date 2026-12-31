@@ -1,4 +1,4 @@
-// Real 10th-edition MathHammer live tumbling D6 felt dice tray.
+// 11th-edition (Core Rules v1.7) MathHammer live tumbling D6 felt dice tray.
 // Uses actual weapon evaluation profiles (BS/WS, Wound req, Anti-, Lethal, Sustained,
 // Twin-Linked, Devastating Wounds, armor/invuln save) from duel.funnels.
 import { sound } from "./audio.js";
