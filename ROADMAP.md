@@ -1,7 +1,64 @@
 # Roadmap — Dakkle (Daily Dice Duels)
 
 **Live app:** https://dakkle.cloud.run/  
-**Current baseline:** `v1.0` (commit `416463e`) — 19 dual-sided 10th-edition-inspired units, 19 bespoke napkin/Flork doodles, 1,500-trial Monte Carlo simulator (`engine.js`), compact tumbling felt D6 dice tray (`dicetray.js`), single-click instant fights, zero-scroll 5-floor Daily Dungeon + Endless Arena, and `⚙ DETAILS` drawer (Contender Dossier, Munitorum Plastic Cost Receipt, Attrition Curve, Victory Turns, Weapon Funnels, and Duel Sandbox).
+**Current baseline:** commit `5bd2a97` (2026-12-30): 72 units from 40kdc-data (11th Ed Core Rules v1.7, Dec 9 2026 MFM), v2 rules engine live, 73 hand-coded SVG doodles, Cloud Run (`doodlehammer`, us-east1).
+
+
+---
+
+## ▶ Next Up: Portfolio Launch Plan *(planned 2026-12-31, not started)*
+
+**Goal:** a polished, public GitHub repo and the live app as a portfolio piece for developers and hiring managers. This is **not** a public launch campaign; the research below ruled out the main 40k subreddits.
+**Done when:**
+- A 30-second, no-40k-knowledge visitor gets it.
+- The README tells the build story honestly.
+- Lint, tests and CI are green.
+- The repo is public.
+
+**Phase 1: App atlas (review tool)**
+- [ ] One HTML page with every screen and state (desktop + mobile): pick, result, battle map, dice tray, Details drawer, About, roster/dossier, end-of-day scorecard, bonus modes, challenge link, doodle poses.
+- [ ] A flow diagram, click-to-zoom, and a notes column. Your notes become the Phase 2 punch list.
+
+**Phase 2: Clarity & polish** (from a hallway test: a non-player didn't know the goal, what to tap, what the result meant, or what came next)
+- [ ] Pick screen: a question headline ("Who wins this fight? Tap your pick."), cards that clearly look tappable, stats played down on first view.
+- [ ] 3-step skippable first-visit hints (pick → watch → next), shown once.
+- [ ] Result screen: a plain-English line first ("Your pick won 78% of 1,200 simulated fights"); details below.
+- [ ] An obvious Next Duel button and a clear "Done for today" end screen with the X/5 score.
+- [ ] Sound muted by default with a visible toggle.
+- [ ] Open Graph / Twitter link-preview card (1200×630, built from a hand-drawn doodle).
+- [ ] gzip/brotli in `server.js`; long-lived caching for versioned static assets, HTML `no-cache`.
+- [ ] Phase 1 punch list, plus a check on your own phone.
+
+**Phase 3: Code cleanup, tests, CI**
+- [ ] Remove dead code: the retired `gargant` doodle, unused leftovers of the old combat engine, stale comments (incl. outdated guardrails above: no longer GitHub Pages; "zero-AI" now means no image generators).
+- [ ] Split `app.js` (158 KB) into focused modules without changing behavior.
+- [ ] Rename the local folder to `dakkle`; fold the `v2/` workbench naming into the main structure (e.g., `engine/`, `data/`, `tools/`).
+- [ ] ESLint + Prettier behind `npm run check`.
+- [ ] `npm test`: rules unit tests, roster hygiene (no GW prose), daily determinism, live smoke.
+- [ ] GitHub Actions running lint and tests on every push, with a README badge.
+
+**Phase 4: Go public**
+- [ ] Licenses: MIT for code; CC BY-NC 4.0 for `doodles/`; 40kdc-data CC BY 4.0 attribution; GW "unofficial fan project" disclaimer.
+- [ ] Honest AI note (README + About): built with AI coding agents under the author's direction; art is hand-written SVG code (no image generators); numbers from 40kdc-data.
+- [ ] Case-study README: GIF/screenshots, live link, how it works (Monte Carlo + 11th-ed rules, data pipeline, SVG doodle system, daily seeding), agents vs. author, local dev and tests. Drafted by the agent, edited into the author's voice.
+- [ ] Pre-public check: scan the git history for secrets (gitleaks); confirm `.firebaserc` and `.env*` were never committed; decide whether to keep `v2/retail-snapshot.json` (scraped retail prices).
+- [ ] Tiny cookieless counter: the server logs page views and completed daily runs; `npm run stats` reads Cloud Run logs. No database or banner.
+- [ ] Flip the repo public (description, topics, live URL); final deploy and live check.
+
+**Dropped / someday:** analytics beyond the counter, error beacon, load testing and hosting changes, launch venues (Show HN, subreddits), accessibility audit, share grid, support plan, custom domain (dakkle.com is held by a domain reseller), Playwright E2E, stat tooltips, 40kdc maker courtesy note.
+
+**Decisions:**
+- Free, no ads or tip jar.
+- Fully transparent about AI.
+- Stay on Cloud Run Starter Tier (dakkle.cloud.run).
+- Data **frozen at the Dec 9, 2026 points list**, with the date shown in the app.
+- Sound muted by default.
+
+**Launch-venue research (2026-12-31):**
+- r/Warhammer40k Rule 7 bans "AI generated text or vibe coded apps" (7-day ban).
+- r/WarhammerCompetitive bans AI-generated code (since 2026-06-30, post `1uk1zkv`), with reputation-based exemptions.
+- Tool posts on 40k subs rarely get traction even without AI.
+- If ever revisited, Show HN fits best: AI coding is fine there, but post text must be hand-written.
 
 ---
 
