@@ -1134,14 +1134,14 @@ body[data-phase="clashing"] .hp-fill {
   border: 2px solid var(--brass-dim);
   border-radius: 3px;
   background: linear-gradient(180deg, #21252d 0%, #191c22 100%);
-  padding: 8px 12px 9px;
+  padding: 6px 11px 7px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
 }
 
 .reveal-panel {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .winprob-header {

@@ -355,7 +355,11 @@ function serializeCompactPick(floorIdx, m, res) {
 // =========================================================================
 // INITIALIZATION (LAZY LIVE + WEB WORKER)
 // =========================================================================
+let initialized = false;
+
 function init() {
+  if (initialized) return;
+  initialized = true;
   bindAboutModalDelegation();
   const params = new URLSearchParams(window.location.search);
   if (params.get("roster") === "1" || params.get("gallery") === "1") {
@@ -2321,7 +2325,5 @@ const {
   renderReveal,
   getInlineBattleMap: () => inlineBattleMap,
 });
-
-init();
 
 init();

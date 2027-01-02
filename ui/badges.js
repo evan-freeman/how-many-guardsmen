@@ -418,8 +418,8 @@ export function renderDossierWeaponHTML(w, skillLabel) {
   const apTxt = w.ap > 0 ? `AP-${w.ap}` : "AP0";
   return `
     <div class="dossier-weapon">
-      <div class="dossier-weapon-name">${w.name}</div>
-      <div class="dossier-weapon-stats font-mono-num">A${atkTxt} · ${hitTxt} · S${w.s} · ${apTxt} · D${w.dmg}</div>
+      <div class="dossier-weapon-name">${escHtml(w.name)}</div>
+      <div class="dossier-weapon-stats font-mono-num">A ${atkTxt} · ${hitTxt} · S ${w.s} · ${apTxt} · DMG ${w.dmg}</div>
       ${kws.length ? `<div class="dossier-kw font-mono-num">${kws.join(" · ")}</div>` : ""}
     </div>`;
 }
