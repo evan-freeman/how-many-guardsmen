@@ -15,35 +15,33 @@
 - Lint, tests and CI are green.
 - The repo is public.
 
-**Phase 1: App atlas (review tool)**
-- [ ] One HTML page with every screen and state (desktop + mobile): pick, result, battle map, dice tray, Details drawer, About, roster/dossier, end-of-day scorecard, bonus modes, challenge link, doodle poses.
-- [ ] A flow diagram, click-to-zoom, and a notes column. Your notes become the Phase 2 punch list.
+### Tracked in GitHub Issues
 
-**Phase 2: Clarity & polish** (from a hallway test: a non-player didn't know the goal, what to tap, what the result meant, or what came next)
-- [ ] Pick screen: a question headline ("Who wins this fight? Tap your pick."), cards that clearly look tappable, stats played down on first view.
-- [ ] 3-step skippable first-visit hints (pick → watch → next), shown once.
-- [ ] Result screen: a plain-English line first ("Your pick won 78% of 1,200 simulated fights"); details below.
-- [ ] An obvious Next Duel button and a clear "Done for today" end screen with the X/5 score.
-- [ ] Sound muted by default with a visible toggle.
-- [ ] Open Graph / Twitter link-preview card (1200×630, built from a hand-drawn doodle).
-- [ ] gzip/brotli in `server.js`; long-lived caching for versioned static assets, HTML `no-cache`.
-- [ ] Phase 1 punch list, plus a check on your own phone.
+Actionable tasks live in GitHub Issues grouped under 4 milestones:
 
-**Phase 3: Code cleanup, tests, CI**
-- [ ] Remove dead code: the retired `gargant` doodle, unused leftovers of the old combat engine, stale comments (incl. outdated guardrails above: no longer GitHub Pages; "zero-AI" now means no image generators).
-- [ ] Split `app.js` (158 KB) into focused modules without changing behavior.
-- [ ] Rename the local folder to `dakkle`; fold the `v2/` workbench naming into the main structure (e.g., `engine/`, `data/`, `tools/`).
-- [ ] ESLint + Prettier behind `npm run check`.
-- [ ] `npm test`: rules unit tests, roster hygiene (no GW prose), daily determinism, live smoke.
-- [ ] GitHub Actions running lint and tests on every push, with a README badge.
+**Phase 1: App Atlas** ([Milestone 1](https://github.com/evan-freeman/dakkle/milestone/1))
+- [#3](https://github.com/evan-freeman/dakkle/issues/3) Build interactive App Atlas review page (all screens, desktop + mobile)
 
-**Phase 4: Go public**
-- [ ] Licenses: MIT for code; CC BY-NC 4.0 for `doodles/`; 40kdc-data CC BY 4.0 attribution; GW "unofficial fan project" disclaimer.
-- [ ] Honest AI note (README + About): built with AI coding agents under the author's direction; art is hand-written SVG code (no image generators); numbers from 40kdc-data.
-- [ ] Case-study README: GIF/screenshots, live link, how it works (Monte Carlo + 11th-ed rules, data pipeline, SVG doodle system, daily seeding), agents vs. author, local dev and tests. Drafted by the agent, edited into the author's voice.
-- [ ] Pre-public check: scan the git history for secrets (gitleaks); confirm `.firebaserc` and `.env*` were never committed; decide whether to keep `v2/retail-snapshot.json` (scraped retail prices).
-- [ ] Tiny cookieless counter: the server logs page views and completed daily runs; `npm run stats` reads Cloud Run logs. No database or banner.
-- [ ] Flip the repo public (description, topics, live URL); final deploy and live check.
+**Phase 2: Clarity & Polish** ([Milestone 2](https://github.com/evan-freeman/dakkle/milestone/2))
+- [#4](https://github.com/evan-freeman/dakkle/issues/4) First-time UX clarity pass (pick prompt, coach marks, plain-English result, next/end states)
+- [#5](https://github.com/evan-freeman/dakkle/issues/5) Default sound to muted with a clear toggle
+- [#6](https://github.com/evan-freeman/dakkle/issues/6) Add Open Graph & Twitter link-preview card from hand-coded SVG doodles
+- [#7](https://github.com/evan-freeman/dakkle/issues/7) Add gzip/brotli compression and ES-module-safe caching in server.js
+
+**Phase 3: Code Cleanup, Tests & CI** ([Milestone 3](https://github.com/evan-freeman/dakkle/milestone/3))
+- [#8](https://github.com/evan-freeman/dakkle/issues/8) Remove dead code, retired Gargant doodle, hardcoded devbox path, and stale comments
+- [#9](https://github.com/evan-freeman/dakkle/issues/9) Split app.js (158 KB) into focused native ES modules
+- [#10](https://github.com/evan-freeman/dakkle/issues/10) Fold v2/ directory and workbench naming into permanent project structure
+- [#11](https://github.com/evan-freeman/dakkle/issues/11) Add ESLint and Prettier with a single npm run check script
+- [#12](https://github.com/evan-freeman/dakkle/issues/12) Wire offline npm test suite and GitHub Actions CI
+
+**Phase 4: Go Public** ([Milestone 4](https://github.com/evan-freeman/dakkle/milestone/4))
+- [#13](https://github.com/evan-freeman/dakkle/issues/13) Add licenses, GW disclaimer, frozen data date, and honest AI disclosure
+- [#14](https://github.com/evan-freeman/dakkle/issues/14) Rewrite README.md as a portfolio case study
+- [#15](https://github.com/evan-freeman/dakkle/issues/15) Add tiny cookieless visit & daily-completion counter (server logs + npm run stats)
+- [#16](https://github.com/evan-freeman/dakkle/issues/16) Pre-public security/data hygiene audit, GitHub metadata & flip repo public
+
+**Local-only note:** Rename the local checkout directory `how-many-guardsmen` → `dakkle` (not tracked on GitHub; the remote repo is already `evan-freeman/dakkle`).
 
 **Dropped / someday:** analytics beyond the counter, error beacon, load testing and hosting changes, launch venues (Show HN, subreddits), accessibility audit, share grid, support plan, custom domain (dakkle.com is held by a domain reseller), Playwright E2E, stat tooltips, 40kdc maker courtesy note.
 
