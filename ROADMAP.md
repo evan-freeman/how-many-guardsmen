@@ -5,7 +5,7 @@
 
 ---
 
-## ▶ Portfolio Launch Plan *(16 / 17 issues shipped — history scrubbed, awaiting final audit to flip public)*
+## ▶ Portfolio Launch Plan *(17 / 17 issues shipped — public!)*
 
 **Goal:** a polished, public GitHub repo and the live app as a portfolio piece for developers and hiring managers. This is **not** a public launch campaign; the research below ruled out the main 40k subreddits.
 **Done when:**
@@ -46,7 +46,7 @@ Actionable tasks live in GitHub Issues grouped under 4 milestones:
 - [x] [#13](https://github.com/evan-freeman/dakkle/issues/13) Add licenses, GW disclaimer, frozen data date, and honest AI disclosure
 - [x] [#14](https://github.com/evan-freeman/dakkle/issues/14) Rewrite README.md as a portfolio case study
 - [x] [#15](https://github.com/evan-freeman/dakkle/issues/15) Add tiny cookieless visit & daily-completion counter (server logs + npm run stats)
-- [ ] [#16](https://github.com/evan-freeman/dakkle/issues/16) Pre-public security/data hygiene audit, GitHub metadata & flip repo public *(history scrubbed & stale branches deleted; awaiting final audit before flipping public)*
+- [x] [#16](https://github.com/evan-freeman/dakkle/issues/16) Pre-public security/data hygiene audit, GitHub metadata & flip repo public *(history scrubbed, issues/PRs redacted, repo public)*
 
 **Local-only note:** Rename the local checkout directory `how-many-guardsmen` → `dakkle` (not tracked on GitHub; the remote repo is already `evan-freeman/dakkle`).
 
@@ -240,5 +240,5 @@ If we choose to add these later, a thin `telemetry.js` adapter can plug into rev
 - [x] **Milestone 5:** Static Social Sharing (`share.js`, `?duel=` challenge links, PNG Scorecard export, `$150` Arena & `SLIDER` bonus modes)
 - [x] **Milestone 6:** Top-Down Tabletop / Mini-RTS Battle Visualizer (`battlemap.js`, pre-baked `baseMm` scaled bases, mega-horde clustering, `1×/2×`, scrubber)
 - [x] **11th-Ed Data Promotion:** Live roster & rules engine now built from **40kdc-data** (11th Ed Core Rules v1.7, Dec 9 2026 MFM; 72/72 points verified) via `scripts/import-roster.mjs` → `scripts/build-live-roster.mjs` → `roster.js`; `rules/engine-11e.js` powers per-volley resolution; homebrew Great Gargant retired for **Gargantuan Squiggoth** (new hand-drawn doodle); "Powered by 40kdc-data" credit in About
-- [x] **Portfolio Polish & Release Prep (`#3`–`#15`, `#17`–`#19`):** Interactive App Atlas (`app_atlas.html`), 3-step onboarding & plain-English verdicts, muted-by-default sound, OG/Twitter preview card, hardened `server.js` (Brotli/gzip, ETag 304, CSP, `/health`, cookieless `POST /api/event` + `npm run stats`), Close-Quarters VFX, lazy-loaded faction doodles, modular `ui/` and `styles/`, ESLint/Prettier + 19/19 offline tests + GitHub Actions CI, MIT & CC BY-NC 4.0 licenses, honest AI disclosure, portfolio case-study `README.md`, QA bugfixes (`init()`, `DMG D6+1`, 720p footer fit), and git history scrub. `#16` awaiting final audit before flipping public.
+- [x] **Portfolio Polish & Release (`#3`–`#19`):** Interactive App Atlas (`app_atlas.html`), 3-step onboarding & plain-English verdicts, muted-by-default sound, OG/Twitter preview card, hardened `server.js` (Brotli/gzip, ETag 304, CSP, `/health`, cookieless `POST /api/event` + `npm run stats`), Close-Quarters VFX, lazy-loaded faction doodles, modular `ui/` and `styles/`, ESLint/Prettier + 19/19 offline tests + GitHub Actions CI, MIT & CC BY-NC 4.0 licenses, honest AI disclosure, portfolio case-study `README.md`, QA bugfixes (`init()`, `DMG D6+1`, 720p footer fit), git history scrub, issue/PR redaction, and public repository release.
 - [ ] **Optional Future:** Live Backend Features *(deferred — preserves 100% static GitHub Pages)*
