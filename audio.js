@@ -1,15 +1,15 @@
 // Zero-dependency Web Audio API synthesizer for arcade SFX.
 // Lazily initializes AudioContext on first user interaction; remembers mute state.
 
-const STORAGE_KEY = "hmg_muted_v1";
+const STORAGE_KEY = "dakkle_sound_v1";
 
 class ArcadeSound {
   constructor() {
     this.ctx = null;
     try {
-      this.muted = localStorage.getItem(STORAGE_KEY) === "1";
+      this.muted = localStorage.getItem(STORAGE_KEY) !== "on";
     } catch {
-      this.muted = false;
+      this.muted = true;
     }
   }
 
@@ -37,7 +37,7 @@ class ArcadeSound {
   toggleMute() {
     this.muted = !this.muted;
     try {
-      localStorage.setItem(STORAGE_KEY, this.muted ? "1" : "0");
+      localStorage.setItem(STORAGE_KEY, this.muted ? "off" : "on");
     } catch {}
     if (!this.muted) this.playClick();
     return this.muted;

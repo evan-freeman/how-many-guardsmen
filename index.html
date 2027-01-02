@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dakkle — Daily Dice Duels</title>
   <meta name="description" content="Dakkle — Daily Dice Duels! A fast, grimdark tabletop MathHammer Cage Match duel game. Pick your champion in one snap across 5 escalating point-matched floors—ending with a Colossal Boss—with bespoke napkin doodles, live felt dice tray, and plastic cost receipts." />
+  <meta property="og:title" content="Dakkle — Daily Dice Duels" />
+  <meta property="og:description" content="Pick the winner across 5 escalating 11th-Ed tabletop duels simulated 1,200 times each. 72 hand-coded SVG doodles, zero sign-up." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://dakkle.cloud.run/" />
+  <meta property="og:image" content="https://dakkle.cloud.run/assets/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Dakkle — Daily Dice Duels" />
+  <meta name="twitter:description" content="Pick the winner across 5 escalating 11th-Ed tabletop duels simulated 1,200 times each." />
+  <meta name="twitter:image" content="https://dakkle.cloud.run/assets/og-card.png" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><polygon points='12,4 52,4 60,12 60,52 52,60 12,60 4,52 4,12' fill='%23171614' stroke='%23D4A843' stroke-width='4'/><rect x='17' y='17' width='30' height='30' rx='5' fill='%23991F19' stroke='%23F0C965' stroke-width='3'/><circle cx='25' cy='25' r='3' fill='%23F3E8CE'/><circle cx='39' cy='25' r='3' fill='%23F3E8CE'/><circle cx='32' cy='32' r='3' fill='%23F3E8CE'/><circle cx='25' cy='39' r='3' fill='%23F3E8CE'/><circle cx='39' cy='39' r='3' fill='%23F3E8CE'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -54,8 +65,8 @@
         <button id="btn-stats-quick" class="icon-btn" type="button" aria-label="Stats and Past Days Archive" title="Stats &amp; Archive">
           <span aria-hidden="true">🏆</span>
         </button>
-        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false" title="Toggle sound">
-          <span id="mute-icon" class="mute-icon-wrap" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></span>
+        <button id="btn-mute" class="icon-btn is-muted" type="button" aria-label="Toggle sound" aria-pressed="true" title="Sound off — click to unmute">
+          <span id="mute-icon" class="mute-icon-wrap" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg></span>
         </button>
         <button id="btn-math-mode" class="icon-btn math-toggle-btn font-display" type="button" aria-pressed="false" aria-label="Toggle Math Mode (M)" title="Toggle Math Mode (M)">
           <span class="math-led" aria-hidden="true"></span>
@@ -111,6 +122,7 @@
 
         <!-- Stage 1: Borderless Color-Split Poster Headline (Proposal C) -->
         <div id="matchup-hook" class="matchup-hook" aria-live="polite">&nbsp;</div>
+        <div id="pick-question" class="pick-question font-display">WHO WINS THIS FIGHT? <span class="pq-sub">Tap your pick</span></div>
 
         <div id="vs-stage-wrap" class="vs-stage-wrap">
           <div class="vs-grid">
@@ -240,6 +252,7 @@
           <div id="win-bar-b" class="win-bar-b" style="width:50%;"></div>
         </div>
 
+        <div id="plain-verdict" class="plain-verdict"></div>
         <div id="why-verdict" class="why-verdict math-only font-mono-num"></div>
         <div id="wallet-verdict" class="wallet-verdict font-mono-num"></div>
 
@@ -262,6 +275,7 @@
       <div class="scorecard-floors font-mono-num" id="sc-floors">0 / 5 FLOORS CLEARED</div>
       <div class="scorecard-rank font-display" id="sc-rank"></div>
       <p class="receipt-quip scorecard-quip" id="sc-rank-quip"></p>
+      <p class="sc-subnote" id="sc-subnote"></p>
       <div id="sc-plastic-bar" class="sc-plastic-bar font-mono-num"></div>
       <div class="emoji-strip" id="sc-emojis"></div>
       <div class="scorecard-list" id="sc-list"></div>

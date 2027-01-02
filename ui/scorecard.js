@@ -35,7 +35,7 @@ export function createScorecardController({ state, currentMatch }) {
     const meta = state.dungeonMeta;
 
     const scHeader = $("sc-header");
-    scHeader.textContent = `${state.isArchive ? "ARCHIVE " : ""}DAILY DUNGEON #${meta.dayNumber} COMPLETE · `;
+    scHeader.textContent = `${state.isArchive ? "ARCHIVE " : "DONE FOR TODAY · "}DAILY #${meta.dayNumber} · `;
     const scDate = document.createElement("span");
     scDate.className = "sc-date";
     scDate.textContent = meta.dateStr;
@@ -46,6 +46,8 @@ export function createScorecardController({ state, currentMatch }) {
       : `${cleared} ${cleared === 1 ? "FLOOR" : "FLOORS"} CLEARED`;
     $("sc-rank").textContent = rank.title;
     $("sc-rank-quip").textContent = `"${rank.quip}"`;
+    const subEl = $("sc-subnote");
+    if (subEl) subEl.textContent = state.isArchive ? "Archive run complete — does not affect today's streak." : "Everyone gets the same 5 duels today — come back tomorrow for a fresh set, or keep playing Endless below.";
     $("sc-emojis").textContent = emojis;
 
     const bossBox = $("sc-boss-showcase");

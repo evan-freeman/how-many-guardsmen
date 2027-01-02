@@ -37,6 +37,7 @@ import { renderRoster } from "./ui/rosterView.js";
 import { sizeClashCanvas, drawClashPhasePill, drawProjectile, buildCalloutPools } from "./ui/clashFx.js";
 import { createScorecardController } from "./ui/scorecard.js";
 import { createDrawerController } from "./ui/drawer.js";
+import { createOnboarding } from "./ui/onboarding.js";
 
 const DAILY_SEED_VER = 4;
 const MATH_MODE_KEY = "tiow_math_mode_v1";
@@ -54,6 +55,8 @@ function saveMathMode(enabled) {
     localStorage.setItem(MATH_MODE_KEY, enabled ? "1" : "0");
   } catch {}
 }
+
+const onboarding = createOnboarding();
 
 const state = {
   mode: "daily", // "daily" | "endless" | "challenge"
@@ -535,9 +538,7 @@ async function loadIncomingChallenge(decoded) {
       rules,
       twist: realTwist
         ? { ...realTwist, engagement: decoded.engagement, mods: effectiveMods }
-        : (decoded.twistId
-          ? { id: decoded.twistId, label: decoded.twistId.replace(/_/g, " ").toUpperCase(), shortDesc: "Custom rule twist", desc: "Shared challenge modifier", engagement: decoded.engagement, mods: effectiveMods }
-          : null),
+        : null,
       duel,
       captions: assignMemeCaptions(sA, sB, Math.random),
       scenario: classifyMatchupScenario(sA, sB),
@@ -912,7 +913,11 @@ function updateMuteUI() {
   const muted = sound.isMuted();
   $("mute-icon").innerHTML = muted ? SVG_SOUND_OFF : SVG_SOUND_ON;
   $("btn-mute")?.classList.toggle("is-muted", muted);
-  $("btn-mute")?.setAttribute("aria-pressed", String(muted));
+  const btn = $("btn-mute");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(muted));
+    btn.title = muted ? "Sound off — click to unmute" : "Sound on — click to mute";
+  }
 }
 
 function renderChrome() {
@@ -1006,6 +1011,7 @@ function renderDungeonTrack() {
 }
 
 function renderMain() {
+  onboarding.sync(state.phase);
   renderChrome();
   renderDungeonTrack();
 
@@ -1269,6 +1275,21 @@ function renderReveal(m, res) {
     $("pts-badge").textContent = res.correct ? "YOU WON!" : "MATH WON";
   }
 
+  // Plain-English result line (always visible for zero-context visitors)
+  const plainEl = $("plain-verdict");
+  if (plainEl) {
+    const pickedPct = state.pickedSide === "B" ? pctB : pctA;
+    const winPct = Math.max(pctA, pctB);
+    const trials = duel.trials || 1200;
+    if (res.correct) {
+      plainEl.textContent = pickedPct < 60
+        ? `Close call! Your pick won ${pickedPct}% of ${fmtNum(trials)} simulated fights.`
+        : `Your pick won ${pickedPct}% of ${fmtNum(trials)} simulated fights.`;
+    } else {
+      plainEl.textContent = `Your pick lost — the opponent won ${winPct}% of ${fmtNum(trials)} simulated fights.`;
+    }
+  }
+
   // M2 "Why They Won" 1-line insight (shown in body.math-mode)
   const whyEl = $("why-verdict");
   const headline = duel.insights?.headline || "";
@@ -1301,9 +1322,9 @@ function renderReveal(m, res) {
   // Prominent Imperial Gold Next CTA
   const nextLabel = $("btn-next-label");
   if (state.mode === "daily") {
-    if (state.floorIdx >= 4) nextLabel.textContent = "VIEW SCORECARD";
+    if (state.floorIdx >= 4) nextLabel.textContent = "VIEW FINAL SCORE";
     else if (state.floorIdx === 3) nextLabel.textContent = "BOSS FIGHT";
-    else nextLabel.textContent = `NEXT · FLOOR ${state.floorIdx + 2}`;
+    else nextLabel.textContent = `NEXT DUEL · FLOOR ${state.floorIdx + 2}`;
   } else if (state.mode === "challenge") {
     nextLabel.textContent = "PLAY DAILY";
   } else {
@@ -1314,6 +1335,7 @@ function renderReveal(m, res) {
   nextBtn.classList.remove("next-cta-pop");
   void nextBtn.offsetWidth;
   nextBtn.classList.add("next-cta-pop");
+  onboarding.sync(state.phase);
 }
 
 // =========================================================================
@@ -1381,6 +1403,16 @@ function triggerDuelClash(overrideResult = null) {
           isArchive: false,
           todayStr: state.todayStr,
         });
+        try {
+          if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+            navigator.sendBeacon(
+              "/api/event",
+              new Blob([JSON.stringify({ event: "daily_complete", score: cleared })], {
+                type: "application/json",
+              })
+            );
+          }
+        } catch {}
       }
     }
     if (state.floorIdx < 4) simClient.prewarmDailyStage(state.activeDateStr, state.floorIdx + 1);
