@@ -26,7 +26,9 @@ Actionable tasks live in GitHub Issues grouped under 4 milestones:
 - [#4](https://github.com/evan-freeman/dakkle/issues/4) First-time UX clarity pass (pick prompt, coach marks, plain-English result, next/end states)
 - [#5](https://github.com/evan-freeman/dakkle/issues/5) Default sound to muted with a clear toggle
 - [#6](https://github.com/evan-freeman/dakkle/issues/6) Add Open Graph & Twitter link-preview card from hand-coded SVG doodles
-- [#7](https://github.com/evan-freeman/dakkle/issues/7) Add gzip/brotli compression and ES-module-safe caching in server.js
+- [#7](https://github.com/evan-freeman/dakkle/issues/7) Harden server.js: gzip/brotli compression, ES-module-safe caching, security headers & /health
+- [#17](https://github.com/evan-freeman/dakkle/issues/17) Update clash and battle map VFX from 10th-Ed BGNT to 11th-Ed Close-Quarters
+- [#18](https://github.com/evan-freeman/dakkle/issues/18) Lazy-load faction doodle modules on demand in doodles.js
 
 **Phase 3: Code Cleanup, Tests & CI** ([Milestone 3](https://github.com/evan-freeman/dakkle/milestone/3))
 - [#8](https://github.com/evan-freeman/dakkle/issues/8) Remove dead code, retired Gargant doodle, hardcoded devbox path, and stale comments
@@ -34,6 +36,7 @@ Actionable tasks live in GitHub Issues grouped under 4 milestones:
 - [#10](https://github.com/evan-freeman/dakkle/issues/10) Fold v2/ directory and workbench naming into permanent project structure
 - [#11](https://github.com/evan-freeman/dakkle/issues/11) Add ESLint and Prettier with a single npm run check script
 - [#12](https://github.com/evan-freeman/dakkle/issues/12) Wire offline npm test suite and GitHub Actions CI
+- [#19](https://github.com/evan-freeman/dakkle/issues/19) Prune dead rules and modularize styles.css (6,142 lines / 132 KB)
 
 **Phase 4: Go Public** ([Milestone 4](https://github.com/evan-freeman/dakkle/milestone/4))
 - [#13](https://github.com/evan-freeman/dakkle/issues/13) Add licenses, GW disclaimer, frozen data date, and honest AI disclosure
