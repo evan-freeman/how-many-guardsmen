@@ -92,7 +92,7 @@ describe("Hardened static server & cookieless beacon", () => {
       "/.git/config",
       "/v2/roster-v2.json",
       "/../package.json",
-      "/data/retail-snapshot.json",
+      "/data/roster-11e.json",
     ]) {
       const res = await fetch(`${baseUrl}${p}`);
       assert.equal(res.status, 404, `Expected 404 for ${p}, got ${res.status}`);

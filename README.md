@@ -33,7 +33,6 @@ A fast, free, unofficial tabletop MathHammer daily duel game. Every day everyone
 
 ## How It Was Built (Human vs. AI Agents)
 
-<!-- TODO(evan): edit this section into your own voice before flipping the repo public -->
 This project was built collaboratively with AI coding agents under my direction. I set the product concept, visual style, rules parity targets, UX priorities, and scope decisions (including hallway-testing with a non-40k player and choosing full transparency over marketing). Coding agents implemented the simulation engine, modular refactors, SVG doodle code (no image generators were used), automated tests, and documentation under iterative review.
 
 ## Local Development, Testing & Stats
@@ -45,7 +44,7 @@ npm start          # Serve locally at http://127.0.0.1:8080
 npm run check      # ESLint + Prettier check
 npm test           # Offline node:test suite (rules, hygiene, doodles, determinism, server)
 npm run test:mfm   # Optional live check vs. Dec 9, 2026 Munitorum Field Manual
-npm run build:og   # Regenerate assets/readme-hero.png (requires headless Chrome)
+npm run build:og   # Regenerate assets/og-card.png (requires headless Chrome)
 npm run stats      # Read cookieless view/completion counts from Cloud Run logs
 ```
 

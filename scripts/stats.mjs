@@ -2,7 +2,18 @@
 // Prints cookieless page-view and daily-completion counts from Cloud Run logs.
 import { execFileSync } from "node:child_process";
 
-const project = process.env.GCP_PROJECT || "";
+let project = process.env.GCP_PROJECT || "";
+if (!project) {
+  try {
+    project = execFileSync("gcloud", ["config", "get-value", "project"], { encoding: "utf8" }).trim();
+  } catch {
+    project = "";
+  }
+}
+if (!project || project === "(unset)") {
+  console.error("Set GCP_PROJECT=<your-gcp-project-id> or configure a default gcloud project.");
+  process.exit(1);
+}
 const limit = process.env.LIMIT || "1000";
 
 const raw = execFileSync(

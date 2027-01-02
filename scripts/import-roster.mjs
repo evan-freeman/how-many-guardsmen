@@ -15,7 +15,8 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 
 const DEFAULT_40KDC_PATH = process.env.KDC_DATA_DIR || path.join(REPO_ROOT, ".cache", "40kdc-data");
 const RETAIL_SUGGEST_URL = process.env.RETAIL_SUGGEST_URL || "";
-const RETAIL_SNAPSHOT_PATH = process.env.RETAIL_SNAPSHOT_PATH || path.join(REPO_ROOT, ".cache", "retail-snapshot.json");
+const RETAIL_SNAPSHOT_PATH =
+  process.env.RETAIL_SNAPSHOT_PATH || path.join(REPO_ROOT, ".cache", "retail-snapshot.json");
 const ROSTER_SPEC_PATH = path.join(REPO_ROOT, "data", "roster-spec.json");
 const OVERRIDES_PATH = path.join(REPO_ROOT, "data", "overrides.json");
 const OUT_PATH = path.join(REPO_ROOT, "data", "roster-11e.json");
@@ -829,6 +830,9 @@ async function main() {
   }
 
   if (refreshPrices) {
+    if (!RETAIL_SUGGEST_URL) {
+      throw new Error("Set RETAIL_SUGGEST_URL to use --refresh-prices");
+    }
     console.log(`Refreshing US MSRP snapshot via ${RETAIL_SUGGEST_URL} ...`);
     const entries = {};
     let hits = 0;
@@ -854,6 +858,7 @@ async function main() {
       stats: { total: spec.units.length, hits, skippedManual, misses },
       entries,
     };
+    fs.mkdirSync(path.dirname(RETAIL_SNAPSHOT_PATH), { recursive: true });
     fs.writeFileSync(RETAIL_SNAPSHOT_PATH, JSON.stringify(retailSnapshot, null, 2) + "\n");
     console.log(
       `Saved retail snapshot: ${hits} live MSRP hits, ${skippedManual} manual FW, ${misses} misses/fallback`
