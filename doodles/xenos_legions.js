@@ -1,51 +1,7 @@
 // Bespoke Napkin / Flork sock-puppet doodles for Xenos Legions rosters.
 // No text elements inside idleDraw/koDraw so Side B horizontal flips stay clean.
 
-import {
-  INK,
-  groundShadow,
-  xEye,
-  spiralEye,
-  bandaid,
-  star,
-  dizzyOrbit,
-  bump,
-  sweatDrop,
-} from "./core.js";
-
-function checkerRect(x, y, cols, rows, size, dark = "#2A2A2E", light = "#F6F2E7") {
-  let out = "";
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const fill = (r + c) % 2 === 0 ? dark : light;
-      out += `<rect x="${x + c * size}" y="${y + r * size}" width="${size}" height="${size}" fill="${fill}"/>`;
-    }
-  }
-  return out;
-}
-
-function gear(cx, cy, r = 9, teeth = 6, fill = "#9AA3AB") {
-  const pts = [];
-  const step = (Math.PI * 2) / (teeth * 2);
-  for (let i = 0; i < teeth * 2; i += 1) {
-    const a = i * step;
-    const rad = i % 2 === 0 ? r : r * 0.68;
-    pts.push(`${(cx + Math.cos(a) * rad).toFixed(1)},${(cy + Math.sin(a) * rad).toFixed(1)}`);
-  }
-  return `<g>
-    <polygon points="${pts.join(" ")}" fill="${fill}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-    <circle cx="${cx}" cy="${cy}" r="${(r * 0.3).toFixed(1)}" fill="#FBF8EE" stroke="${INK}" stroke-width="1.6"/>
-  </g>`;
-}
-
-function hexBolt(cx, cy, rot = 0) {
-  return `<g transform="translate(${cx} ${cy}) rotate(${rot})">
-    <rect x="2" y="-2.5" width="9" height="5" rx="1" fill="#7D868F" stroke="${INK}" stroke-width="1.8"/>
-    <line x1="5" y1="-2.5" x2="5" y2="2.5" stroke="${INK}" stroke-width="1.2"/>
-    <line x1="8" y1="-2.5" x2="8" y2="2.5" stroke="${INK}" stroke-width="1.2"/>
-    <polygon points="-5,-4 0,-6 4,-3 4,3 0,6 -5,4" fill="#B8C0C8" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-  </g>`;
-}
+import { INK, groundShadow, xEye, spiralEye, bandaid, star, dizzyOrbit, bump, sweatDrop } from "./core.js";
 
 const squighog = {
   idleBubble: "YEEHAW GIT!",

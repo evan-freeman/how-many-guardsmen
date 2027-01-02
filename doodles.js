@@ -248,14 +248,15 @@ export function renderDoodleSVG(unitId, side = "A", state = "idle", scaleOpts = 
     : rawBody;
 
   const scene = isB ? `<g transform="translate(240 0) scale(-1 1)">${scaledBody}</g>` : scaledBody;
-  const ruler = useScale && Number.isFinite(scaleOpts.heightIn)
-    ? renderMarginRuler(clampedScale, scaleOpts.heightIn, isB, isKO)
-    : "";
+  const ruler =
+    useScale && Number.isFinite(scaleOpts.heightIn)
+      ? renderMarginRuler(clampedScale, scaleOpts.heightIn, isB, isKO)
+      : "";
 
   const bubbleText = isKO
     ? doodle.koBubble
     : isVictory
-      ? (doodle.victoryBubble || VICTORY_FALLBACKS[key] || "VICTORY!")
+      ? doodle.victoryBubble || VICTORY_FALLBACKS[key] || "VICTORY!"
       : doodle.idleBubble;
 
   const safeAria = String(bubbleText)

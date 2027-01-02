@@ -1,5 +1,6 @@
 // 2D canvas helpers for the dual-sided card clash animation.
-import { drawTorrentCone, drawBlastRing, drawMeleeAttack } from "../combatVfx.js";
+import { clamp } from "../engine.js";
+import { drawTorrentCone, drawMeleeAttack } from "../combatVfx.js";
 import { $ } from "./dom.js";
 
 export function sizeClashCanvas() {
@@ -73,7 +74,8 @@ export function drawProjectile(ctx, p, u) {
     return;
   }
   const x = p.x0 + (p.x1 - p.x0) * u;
-  const arc = p.kind === "shovel" ? -Math.sin(u * Math.PI) * 32 : p.kind === "cannon" ? -Math.sin(u * Math.PI) * 14 : 0;
+  const arc =
+    p.kind === "shovel" ? -Math.sin(u * Math.PI) * 32 : p.kind === "cannon" ? -Math.sin(u * Math.PI) * 14 : 0;
   const y = p.y0 + (p.y1 - p.y0) * u + arc;
 
   ctx.save();
@@ -119,8 +121,14 @@ export function drawProjectile(ctx, p, u) {
     ctx.strokeStyle = "#171614";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(0, -6); ctx.lineTo(2, -2); ctx.lineTo(6, 0); ctx.lineTo(2, 2);
-    ctx.lineTo(0, 6); ctx.lineTo(-2, 2); ctx.lineTo(-6, 0); ctx.lineTo(-2, -2);
+    ctx.moveTo(0, -6);
+    ctx.lineTo(2, -2);
+    ctx.lineTo(6, 0);
+    ctx.lineTo(2, 2);
+    ctx.lineTo(0, 6);
+    ctx.lineTo(-2, 2);
+    ctx.lineTo(-6, 0);
+    ctx.lineTo(-2, -2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -138,11 +146,14 @@ export function drawProjectile(ctx, p, u) {
     ctx.strokeStyle = "#D4A843";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(-9, 0); ctx.lineTo(4, 0);
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(4, 0);
     ctx.stroke();
     ctx.fillStyle = "#B8C0CC";
     ctx.beginPath();
-    ctx.moveTo(4, -5); ctx.lineTo(13, 0); ctx.lineTo(4, 5);
+    ctx.moveTo(4, -5);
+    ctx.lineTo(13, 0);
+    ctx.lineTo(4, 5);
     ctx.closePath();
     ctx.fill();
   } else if (p.kind === "void_slash" || p.kind === "cleave") {
@@ -162,7 +173,14 @@ export function drawProjectile(ctx, p, u) {
     ctx.fill();
     ctx.stroke();
   } else {
-    ctx.fillStyle = p.kind === "bio" ? "#d672b6" : p.kind === "spear" ? "#e8c266" : p.kind === "cannon" ? "#ffae42" : "#f2e0a5";
+    ctx.fillStyle =
+      p.kind === "bio"
+        ? "#d672b6"
+        : p.kind === "spear"
+          ? "#e8c266"
+          : p.kind === "cannon"
+            ? "#ffae42"
+            : "#f2e0a5";
     ctx.strokeStyle = "#171614";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -189,13 +207,20 @@ export function buildCalloutPools(m) {
   const hasLethal = (sA.lethalWounds || 0) + (sB.lethalWounds || 0) > 0.2;
   const hasSust = (sA.sustainedHits || 0) + (sB.sustainedHits || 0) > 0.2;
   const hasDev = (sA.devWounds || 0) + (sB.devWounds || 0) > 0.2;
-  const hasFnp = m.sideA.unit.fnp > 0 || m.sideB.unit.fnp > 0 || (sA.fnpSoaked || 0) + (sB.fnpSoaked || 0) > 0.2;
-  const hasInv = ((m.sideA.unit.invuln > 0 || m.sideB.unit.invuln > 0) && !m.rules?.modsA?.noInvuln) || (sA.invulnSoaked || 0) + (sB.invulnSoaked || 0) > 0.2;
+  const hasFnp =
+    m.sideA.unit.fnp > 0 || m.sideB.unit.fnp > 0 || (sA.fnpSoaked || 0) + (sB.fnpSoaked || 0) > 0.2;
+  const hasInv =
+    ((m.sideA.unit.invuln > 0 || m.sideB.unit.invuln > 0) && !m.rules?.modsA?.noInvuln) ||
+    (sA.invulnSoaked || 0) + (sB.invulnSoaked || 0) > 0.2;
 
   if (rList.some((e) => e.lethal) || hasLethal) ranged.add("LETHAL!");
   if (rList.some((e) => e.sustained) || hasSust) ranged.add("SUSTAINED!");
   if (rList.some((e) => e.devWounds) || hasDev) ranged.add("DEV WOUNDS!");
-  if (allowRanged && (rList.some((e) => e.weapon?.blast) || (sA.blastAttacks || 0) + (sB.blastAttacks || 0) > 0.2)) ranged.add("BLAST!");
+  if (
+    allowRanged &&
+    (rList.some((e) => e.weapon?.blast) || (sA.blastAttacks || 0) + (sB.blastAttacks || 0) > 0.2)
+  )
+    ranged.add("BLAST!");
   if (allowRanged && rList.some((e) => e.weapon?.torrent)) ranged.add("AUTO-HIT!");
   if (hasFnp) ranged.add("FNP!");
   if (hasInv) ranged.add("SAVED!");
@@ -208,4 +233,3 @@ export function buildCalloutPools(m) {
 
   return { ranged: [...ranged], melee: [...melee] };
 }
-

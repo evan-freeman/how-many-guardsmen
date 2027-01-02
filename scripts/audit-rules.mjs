@@ -12,7 +12,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { UNITS as V1_UNITS } from "../data.js";
 import { simulateDuel } from "../engine.js";
-import { evaluateWeaponV2, selectActiveWeaponsV2, simulateDuelV2, applyDamageV2 } from "../rules/engine-11e.js";
+import {
+  evaluateWeaponV2,
+  selectActiveWeaponsV2,
+  simulateDuelV2,
+  applyDamageV2,
+} from "../rules/engine-11e.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -85,12 +90,23 @@ function approx(a, b, tol = 1e-6, msg = "") {
 export function runHygieneChecks() {
   const issues = [];
   if (roster.units.length !== 72) issues.push(`Expected 72 units, got ${roster.units.length}`);
-  if (V2_BY_ID.has("gargant")) issues.push("Retired homebrew unit 'gargant' must not exist in roster-v2.json");
+  if (V2_BY_ID.has("gargant"))
+    issues.push("Retired homebrew unit 'gargant' must not exist in roster-v2.json");
   if (!V2_BY_ID.has("gargantuan_squiggoth")) issues.push("Replacement unit 'gargantuan_squiggoth' missing");
-  if (roster.attribution?.label !== "Powered by 40kdc-data") issues.push("Missing 'Powered by 40kdc-data' attribution label");
-  if (roster.attribution?.url !== "https://40kdc.alpacasoft.dev") issues.push("Missing 40kdc.alpacasoft.dev attribution URL");
+  if (roster.attribution?.label !== "Powered by 40kdc-data")
+    issues.push("Missing 'Powered by 40kdc-data' attribution label");
+  if (roster.attribution?.url !== "https://40kdc.alpacasoft.dev")
+    issues.push("Missing 40kdc.alpacasoft.dev attribution URL");
 
-  const forbiddenKeys = new Set(["description", "rules_text", "flavor", "lore", "ability_text", "text", "html"]);
+  const forbiddenKeys = new Set([
+    "description",
+    "rules_text",
+    "flavor",
+    "lore",
+    "ability_text",
+    "text",
+    "html",
+  ]);
   let proseViolations = 0;
   const walk = (node, trail) => {
     if (!node || typeof node !== "object") return;
@@ -193,11 +209,7 @@ async function runMfmVerification() {
       searchSlugs.push("dark-angels", "blood-angels", "space-wolves", "black-templars");
     }
     const specName = SPEC_BY_ID.get(u.id)?.["40kdcName"];
-    const namesToTry = [
-      ...(specName ? [normName(specName)] : []),
-      normName(u.plural),
-      normName(u.name),
-    ];
+    const namesToTry = [...(specName ? [normName(specName)] : []), normName(u.plural), normName(u.name)];
     if (u.id === "fire_warrior") namesToTry.unshift("strike team");
     if (u.id === "ork_boy") namesToTry.unshift("boyz");
     if (u.id === "harlequin") namesToTry.unshift("troupe");
@@ -450,7 +462,10 @@ export function runRulesUnitTests() {
     const def = makeDummyUnit({ t: 4, sv: 2, invuln: 2, wounds: 3 });
     const w = makeDummyWeapon({ s: 12, ap: 0, dmg: "3", lethalHits: true, devastatingWounds: true });
     const r = evaluateWeaponV2(w, att, def, { phase: "ranged" });
-    assert(r.useLethal === false && r.lethalSkippedForDev === true, "Should skip Lethal Hits to fish for Dev Wounds");
+    assert(
+      r.useLethal === false && r.lethalSkippedForDev === true,
+      "Should skip Lethal Hits to fish for Dev Wounds"
+    );
     return "Skipped Lethal Hits vs 2++ to fish for Dev Wounds (2+ to wound)";
   });
 
@@ -487,7 +502,11 @@ export function runRulesUnitTests() {
     const att = makeDummyUnit();
     const inf = makeDummyUnit({ keywords: ["Infantry"], t: 8 });
     const veh = makeDummyUnit({ keywords: ["Vehicle"], t: 8 });
-    const w = makeDummyWeapon({ s: 3, anti: [{ keyword: "Infantry", threshold: 4 }], devastatingWounds: true });
+    const w = makeDummyWeapon({
+      s: 3,
+      anti: [{ keyword: "Infantry", threshold: 4 }],
+      devastatingWounds: true,
+    });
     const rInf = evaluateWeaponV2(w, att, inf, { phase: "ranged" });
     const rVeh = evaluateWeaponV2(w, att, veh, { phase: "ranged" });
     approx(rInf.critW, 4, 1e-6, "Anti-Infantry 4+ lowers crit wound to 4+");
@@ -499,7 +518,11 @@ export function runRulesUnitTests() {
     const banshee = V2_BY_ID.get("banshee");
     const boy = V2_BY_ID.get("ork_boy");
     assert(banshee.traits.fightsFirst === true, "Banshee must have Fights First");
-    const res = simulateDuelV2({ unit: banshee, count: 5 }, { unit: boy, count: 5 }, { engagement: "melee", trials: 300, seed: 42 });
+    const res = simulateDuelV2(
+      { unit: banshee, count: 5 },
+      { unit: boy, count: 5 },
+      { engagement: "melee", trials: 300, seed: 42 }
+    );
     assert(res.telemetry.fightsFirstEdges >= 300, "Every trial must trigger Fights First ordering on T1+");
     return `5 Banshees vs 5 Boyz (Melee Pit): ${(res.winRateA * 100).toFixed(1)}% win rate, ${res.telemetry.fightsFirstEdges} FF edges`;
   });
@@ -549,7 +572,10 @@ export function runRulesUnitTests() {
     );
     assert(sim.telemetry.hazardousFailsPerDuel > 0.5, "Hazardous should fail ~1.67 times across 5 turns");
     assert(sim.telemetry.hazardousSelfDmgPerDuel > 1.0, "Hazardous must damage live attacker pool");
-    assert(sim.avgRemainingA < 0.85, `Attacker must lose wounds to Hazardous (remA=${sim.avgRemainingA.toFixed(3)})`);
+    assert(
+      sim.avgRemainingA < 0.85,
+      `Attacker must lose wounds to Hazardous (remA=${sim.avgRemainingA.toFixed(3)})`
+    );
     return `rerollHit=ones; selfDmg=${sim.telemetry.hazardousSelfDmgPerDuel.toFixed(2)} MW, remA=${(sim.avgRemainingA * 100).toFixed(1)}%`;
   });
 
@@ -559,7 +585,17 @@ export function runRulesUnitTests() {
       wounds: 10,
       t: 4,
       sv: 6,
-      ranged: [makeDummyWeapon({ id: "uber_pistol", attacks: 20, skill: 2, s: 10, ap: 5, dmg: "5", closeQuarters: true })],
+      ranged: [
+        makeDummyWeapon({
+          id: "uber_pistol",
+          attacks: 20,
+          skill: 2,
+          s: 10,
+          ap: 5,
+          dmg: "5",
+          closeQuarters: true,
+        }),
+      ],
       melee: [],
     });
     const pTarget = makeDummyUnit({ id: "p_b", wounds: 10, t: 4, sv: 6, ranged: [], melee: [] });
@@ -618,8 +654,22 @@ const BENCHMARK_MATCHUPS = [
   { id: "hearthkyn_vs_ork_boy", a: "hearthkyn", countA: 10, b: "ork_boy", countB: 10, eng: "clash" },
   { id: "bullgryn_vs_berzerker", a: "bullgryn", countA: 3, b: "khorne_berzerker", countB: 5, eng: "melee" },
   { id: "sly_marbo_vs_sister", a: "sly_marbo", countA: 1, b: "sister", countB: 5, eng: "shootout" },
-  { id: "wraithknight_vs_nightbringer", a: "wraithknight", countA: 1, b: "nightbringer", countB: 1, eng: "clash" },
-  { id: "deathwing_vs_bloodthirster", a: "deathwing", countA: 5, b: "bloodthirster", countB: 1, eng: "melee" },
+  {
+    id: "wraithknight_vs_nightbringer",
+    a: "wraithknight",
+    countA: 1,
+    b: "nightbringer",
+    countB: 1,
+    eng: "clash",
+  },
+  {
+    id: "deathwing_vs_bloodthirster",
+    a: "deathwing",
+    countA: 5,
+    b: "bloodthirster",
+    countB: 1,
+    eng: "melee",
+  },
 ];
 
 function runMatchupShifts() {
@@ -672,9 +722,13 @@ async function main() {
   if (verifyMfm) {
     console.log("\n=== 3. OFFICIAL DEC 9, 2026 MFM v1.7 VERIFICATION ===");
     mfm = await runMfmVerification();
-    console.log(`Slugs fetched: ${mfm.slugsFetched} | Match: ${mfm.matched} | Mismatch: ${mfm.mismatched} | Unverified: ${mfm.unverified}`);
+    console.log(
+      `Slugs fetched: ${mfm.slugsFetched} | Match: ${mfm.matched} | Mismatch: ${mfm.mismatched} | Unverified: ${mfm.unverified}`
+    );
     for (const r of mfm.rows.filter((x) => x.status !== "match")) {
-      console.log(`  ${r.status.toUpperCase().padEnd(10)} ${r.id.padEnd(22)} slug=${r.slug} v2=${r.v2UnitCost} mfm=${r.mfmCost}`);
+      console.log(
+        `  ${r.status.toUpperCase().padEnd(10)} ${r.id.padEnd(22)} slug=${r.slug} v2=${r.v2UnitCost} mfm=${r.mfmCost}`
+      );
     }
   }
 
@@ -685,7 +739,9 @@ async function main() {
   const changedT = diff.filter((d) => d.t[0] !== d.t[1]).length;
   const changedPrice = diff.filter((d) => d.boxPrice[0] !== d.boxPrice[1]).length;
   console.log(`\n=== 4. 72-UNIT V1 -> V2 DIFF SUMMARY ===`);
-  console.log(`Changed: pts=${changedPts}, T=${changedT}, W=${changedW}, invuln=${changedInv}, MSRP=${changedPrice}`);
+  console.log(
+    `Changed: pts=${changedPts}, T=${changedT}, W=${changedW}, invuln=${changedInv}, MSRP=${changedPrice}`
+  );
 
   console.log(`\n=== 5. 12-MATCHUP WIN-RATE SHIFT (v1 engine.js -> v2 engine-v2.js) ===`);
   const shifts = runMatchupShifts();
@@ -696,7 +752,21 @@ async function main() {
   }
 
   if (jsonOutPath) {
-    fs.writeFileSync(jsonOutPath, JSON.stringify({ hygiene, tests, mfm, diffSummary: { changedPts, changedT, changedW, changedInv, changedPrice }, diff, shifts }, null, 2) + "\n");
+    fs.writeFileSync(
+      jsonOutPath,
+      JSON.stringify(
+        {
+          hygiene,
+          tests,
+          mfm,
+          diffSummary: { changedPts, changedT, changedW, changedInv, changedPrice },
+          diff,
+          shifts,
+        },
+        null,
+        2
+      ) + "\n"
+    );
     console.log(`\nWrote audit JSON to ${jsonOutPath}`);
   }
 

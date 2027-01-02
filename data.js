@@ -23,7 +23,10 @@ function liveWeapon(wp, phase) {
   if (wp.sustainedHits) innate.push("sustained");
   if (wp.twinLinked) innate.push("twinLinked");
   if (wp.devastatingWounds) innate.push("devWounds");
-  const label = wp.weaponName && wp.name && wp.weaponName.toLowerCase() !== wp.name.toLowerCase() ? `${wp.weaponName} (${wp.name})` : (wp.weaponName || wp.name);
+  const label =
+    wp.weaponName && wp.name && wp.weaponName.toLowerCase() !== wp.name.toLowerCase()
+      ? `${wp.weaponName} (${wp.name})`
+      : wp.weaponName || wp.name;
   return {
     ...wp,
     phase,
@@ -67,7 +70,16 @@ function liveUnit(u) {
 export { ROSTER_ATTRIBUTION };
 export const UNITS = ROSTER_UNITS.map(liveUnit);
 
-export const BOSS_IDS = ["warlord", "chaos_reaver", "manta", "hierophant", "phantom_titan", "warhound", "lord_of_skulls", "gargantuan_squiggoth"];
+export const BOSS_IDS = [
+  "warlord",
+  "chaos_reaver",
+  "manta",
+  "hierophant",
+  "phantom_titan",
+  "warhound",
+  "lord_of_skulls",
+  "gargantuan_squiggoth",
+];
 
 export const DUNGEON_STAGES = [
   { id: 1, roman: "I", name: "SKIRMISH", ptsLabel: "~40–170 PTS", bounty: 1, icon: "⚔️", isBoss: false },
@@ -83,11 +95,12 @@ export const ENGAGEMENTS = {
     label: "FULL BATTLE",
     icon: "⚔️",
     shortSummary: "Shoot T1 → Brawl T2+",
-    summary: "Shoot Turn 1, then charge & brawl Turn 2+. Once engaged, only Close-Quarters guns can fire (11th Ed: no Big Guns Never Tire).",
+    summary:
+      "Shoot Turn 1, then charge & brawl Turn 2+. Once engaged, only Close-Quarters guns can fire (11th Ed: no Big Guns Never Tire).",
   },
   shootout: {
     id: "shootout",
-    label: "SHOOTOUT AT 24\"",
+    label: 'SHOOTOUT AT 24"',
     icon: "🎯",
     shortSummary: "Guns only, no melee",
     summary: "Pure ranged gunline every turn — zero bayonets, zero melee charges.",
@@ -207,9 +220,29 @@ export const PAINT_PACES = {
 };
 
 export const RANKS = [
-  { minPct: 1.0, title: "Warmaster of the Spreadsheet", quip: "Five floors cleared. High Command insists you hid a loaded D6 under the cogitator." },
-  { minPct: 0.72, title: "High Lord of MathHammer", quip: "Even Guilliman is squinting approvingly at your win-probability instincts." },
-  { minPct: 0.48, title: "Seasoned Chapter Tactician", quip: "Solid battlefield reads — only one or two tragic bayonet charges." },
-  { minPct: 0.24, title: "Optimistic Ork Mek", quip: "You mostly picked whichever model had the biggest hat. Honestly, respectable." },
-  { minPct: 0.0, title: "Conscripted Grot Intern", quip: "The Dice Gods laughed. Even the Commissar ran out of stern looks." },
+  {
+    minPct: 1.0,
+    title: "Warmaster of the Spreadsheet",
+    quip: "Five floors cleared. High Command insists you hid a loaded D6 under the cogitator.",
+  },
+  {
+    minPct: 0.72,
+    title: "High Lord of MathHammer",
+    quip: "Even Guilliman is squinting approvingly at your win-probability instincts.",
+  },
+  {
+    minPct: 0.48,
+    title: "Seasoned Chapter Tactician",
+    quip: "Solid battlefield reads — only one or two tragic bayonet charges.",
+  },
+  {
+    minPct: 0.24,
+    title: "Optimistic Ork Mek",
+    quip: "You mostly picked whichever model had the biggest hat. Honestly, respectable.",
+  },
+  {
+    minPct: 0.0,
+    title: "Conscripted Grot Intern",
+    quip: "The Dice Gods laughed. Even the Commissar ran out of stern looks.",
+  },
 ];

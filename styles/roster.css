@@ -99,7 +99,10 @@ body.roster-modal-open {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  transition: border-color 0.14s, color 0.14s, background-color 0.14s;
+  transition:
+    border-color 0.14s,
+    color 0.14s,
+    background-color 0.14s;
 }
 
 .roster-chip span {
@@ -145,7 +148,10 @@ body.roster-modal-open {
   color: var(--parchment);
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
-  transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  transition:
+    transform 0.12s ease,
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
 }
 
 .roster-card:hover,
@@ -158,7 +164,9 @@ body.roster-modal-open {
 
 .roster-card.is-boss {
   border-color: rgba(240, 201, 101, 0.55);
-  box-shadow: 0 4px 16px rgba(212, 168, 67, 0.18), 0 4px 12px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 4px 16px rgba(212, 168, 67, 0.18),
+    0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
 .roster-card-top {
@@ -657,4 +665,3 @@ body.roster-modal-open {
   height: auto;
   aspect-ratio: 1 / 1;
 }
-

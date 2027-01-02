@@ -1,7 +1,18 @@
 // New Chaos faction Flork napkin doodles: Abaddon, Rubric Marine, Magnus the Red, Chaos Reaver Titan.
 // Zero external assets, zero <text> elements inside idleDraw/koDraw, clear top-right bubble zone (x:92..232, y:10..56).
 
-import { INK, PAPER, groundShadow, xEye, spiralEye, bandaid, star, dizzyOrbit, bump, sweatDrop } from "./core.js";
+import {
+  INK,
+  PAPER,
+  groundShadow,
+  xEye,
+  spiralEye,
+  bandaid,
+  star,
+  dizzyOrbit,
+  bump,
+  sweatDrop,
+} from "./core.js";
 
 function looseBolt(x, y, rot = 0) {
   return `
@@ -80,13 +91,14 @@ function daemonSword(x, y, rot = 0, ko = false) {
         fill="#DCA73E" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
       <circle cx="-6" cy="-5" r="2.2" fill="${ko ? "#4E4638" : "#FFE066"}" stroke="${INK}" stroke-width="1.2"/>
       <circle cx="6" cy="-5" r="2.2" fill="${ko ? "#4E4638" : "#FFE066"}" stroke="${INK}" stroke-width="1.2"/>
-      ${ko
-        ? `<line x1="-8" y1="-7" x2="-4" y2="-3" stroke="${INK}" stroke-width="1.5"/>
+      ${
+        ko
+          ? `<line x1="-8" y1="-7" x2="-4" y2="-3" stroke="${INK}" stroke-width="1.5"/>
            <line x1="-4" y1="-7" x2="-8" y2="-3" stroke="${INK}" stroke-width="1.5"/>
            <line x1="4" y1="-7" x2="8" y2="-3" stroke="${INK}" stroke-width="1.5"/>
            <line x1="8" y1="-7" x2="4" y2="-3" stroke="${INK}" stroke-width="1.5"/>
            <path d="M-4,1 Q0,-2 4,1" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`
-        : `<ellipse cx="0" cy="0.5" rx="4.5" ry="2.8" fill="#4D0F0C" stroke="${INK}" stroke-width="1.2"/>`
+          : `<ellipse cx="0" cy="0.5" rx="4.5" ry="2.8" fill="#4D0F0C" stroke="${INK}" stroke-width="1.2"/>`
       }
       <!-- grip & pommel -->
       <rect x="-4" y="4" width="8" height="16" rx="2" fill="#4D1A18" stroke="${INK}" stroke-width="2"/>

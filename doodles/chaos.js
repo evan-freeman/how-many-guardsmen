@@ -1,7 +1,7 @@
 // Chaos faction Flork napkin doodles: Great Unclean One, Mortarion, Angron.
 // Zero external assets, zero mirrored speech-bubble text, clear top-right bubble zone.
 
-import { INK, PAPER, groundShadow, xEye, spiralEye, bandaid, star, dizzyOrbit, bump, sweatDrop } from "./core.js";
+import { INK, PAPER, groundShadow, xEye, bandaid, star, dizzyOrbit, bump, sweatDrop } from "./core.js";
 
 function tinyFly(x, y, flip = false) {
   const dir = flip ? -1 : 1;

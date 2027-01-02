@@ -57,7 +57,7 @@ const BASE_HEADERS = {
 };
 
 function resolvePublicFile(rawPathname) {
-  let pathname = rawPathname;
+  let pathname;
   try {
     pathname = decodeURIComponent(rawPathname);
   } catch {

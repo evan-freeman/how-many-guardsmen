@@ -1,8 +1,9 @@
 // "Dakkle" — Daily Dice Duels: doodle-first, single-click grimdark tabletop MathHammer Dungeon controller.
 // Runs Cage Match simulations lazily via an ES module Web Worker (simClient.js / sim.worker.js).
-import { UNITS, TWISTS } from "./data.js";
+import { UNITS, DUNGEON_STAGES, TWISTS } from "./data.js";
 import {
   defaultMods,
+  computeDuelEconomy,
   scoreDuelPick,
   assignMemeCaptions,
   classifyMatchupScenario,
@@ -12,7 +13,6 @@ import {
   engagementInfo,
   fmtNum,
   fmtUSD,
-  fmtPct,
   clamp,
 } from "./engine.js";
 import { renderDoodleSVG, computePairScale, ensureDoodlesLoaded, isDoodleLoaded } from "./doodles.js";
@@ -29,14 +29,14 @@ import {
 } from "./storage.js";
 import { decodeChallengeParam } from "./share.js";
 import { createBattleMap } from "./battlemap.js";
-import { getRangedProfile, getMeleeProfile } from "./combatVfx.js";
+import { getRangedProfile, getMeleeProfile, drawBlastRing } from "./combatVfx.js";
 import { $, escHtml } from "./ui/dom.js";
 import { renderUnitBadges, getTwistVisual, renderCardImpact } from "./ui/badges.js";
 import { isAboutModalOpen, closeAboutModal, bindAboutModalDelegation } from "./ui/aboutModal.js";
 import { renderRoster } from "./ui/rosterView.js";
 import { sizeClashCanvas, drawClashPhasePill, drawProjectile, buildCalloutPools } from "./ui/clashFx.js";
 import { createScorecardController } from "./ui/scorecard.js";
-import { createDrawerController } from "./ui/drawer.js";
+import { createDrawerController, drawDuelChart } from "./ui/drawer.js";
 import { createOnboarding } from "./ui/onboarding.js";
 
 const DAILY_SEED_VER = 4;
@@ -63,7 +63,11 @@ const state = {
   todayStr: getTodayDateStr(),
   activeDateStr: getTodayDateStr(),
   isArchive: false,
-  dungeonMeta: { dateStr: getTodayDateStr(), dayNumber: dayNumberFromDate(getTodayDateStr()), bossId: "warlord" },
+  dungeonMeta: {
+    dateStr: getTodayDateStr(),
+    dayNumber: dayNumberFromDate(getTodayDateStr()),
+    bossId: "warlord",
+  },
   dailyStages: [], // lazily populated slots 0..4
   dailyResults: [], // { matchup, result }
   floorIdx: 0,
@@ -128,11 +132,11 @@ function syncStageViewUI(canBattle, showBattle) {
   if (vsWrap) vsWrap.classList.toggle("hidden", activeBattle);
   if (inlineWrap) inlineWrap.classList.toggle("hidden", !activeBattle);
 
-  const wantTray = !activeBattle && (
-    state.phase === "reveal"
+  const wantTray =
+    !activeBattle &&
+    (state.phase === "reveal"
       ? Boolean(diceTray)
-      : state.phase === "clashing" && Boolean(diceTray?.isVisible())
-  );
+      : state.phase === "clashing" && Boolean(diceTray?.isVisible()));
   if (trayPanel) trayPanel.classList.toggle("hidden", !wantTray);
 
   if (watchBtn) {
@@ -271,9 +275,10 @@ function portraitIdFor(side) {
 function renderFighterPortrait(slotEl, side, sideKey, salt, mood = "idle", scaleOpts = null) {
   if (!slotEl || !side) return;
   const pid = portraitIdFor(side);
-  const scaleTag = scaleOpts && Number.isFinite(scaleOpts.scale)
-    ? `${scaleOpts.scale.toFixed(3)}:${scaleOpts.heightIn}`
-    : "1";
+  const scaleTag =
+    scaleOpts && Number.isFinite(scaleOpts.scale)
+      ? `${scaleOpts.scale.toFixed(3)}:${scaleOpts.heightIn}`
+      : "1";
   const artKey = `doodle:${salt}:${sideKey}:${pid}:${mood}:${scaleTag}`;
   slotEl.classList.toggle("is-ko", mood === "ko");
   slotEl.classList.toggle("is-victory", mood === "victory");
@@ -281,11 +286,13 @@ function renderFighterPortrait(slotEl, side, sideKey, salt, mood = "idle", scale
   slotEl.dataset.artKey = artKey;
   slotEl.innerHTML = renderDoodleSVG(pid, sideKey, mood, scaleOpts);
   if (!isDoodleLoaded(pid)) {
-    ensureDoodlesLoaded([pid]).then(() => {
-      if (slotEl.dataset.artKey === artKey) {
-        slotEl.innerHTML = renderDoodleSVG(pid, sideKey, mood, scaleOpts);
-      }
-    }).catch(() => {});
+    ensureDoodlesLoaded([pid])
+      .then(() => {
+        if (slotEl.dataset.artKey === artKey) {
+          slotEl.innerHTML = renderDoodleSVG(pid, sideKey, mood, scaleOpts);
+        }
+      })
+      .catch(() => {});
   }
 }
 
@@ -409,7 +416,9 @@ async function loadDailyDate(dateStr, isArchive = false) {
 
   const rawSaved = isArchive ? null : loadDailyRun(dateStr);
   const saved = rawSaved && rawSaved.seedVer === DAILY_SEED_VER ? rawSaved : null;
-  const completedSaved = Boolean(saved && saved.completed && Array.isArray(saved.picks) && saved.picks.length >= 5);
+  const completedSaved = Boolean(
+    saved && saved.completed && Array.isArray(saved.picks) && saved.picks.length >= 5
+  );
   const resumeFloor = completedSaved
     ? 4
     : saved && Array.isArray(saved.picks)
@@ -472,11 +481,14 @@ async function loadDailyDate(dateStr, isArchive = false) {
       });
       // Backfill earlier stage objects asynchronously for Scorecard receipt rows
       for (let i = 0; i < resumeFloor; i++) {
-        simClient.getDailyStage(dateStr, i).then((prev) => {
-          if (mySeq !== loadSeq) return;
-          state.dailyStages[i] = prev.stage;
-          if (state.dailyResults[i]) state.dailyResults[i].matchup = prev.stage;
-        }).catch(() => {});
+        simClient
+          .getDailyStage(dateStr, i)
+          .then((prev) => {
+            if (mySeq !== loadSeq) return;
+            state.dailyStages[i] = prev.stage;
+            if (state.dailyResults[i]) state.dailyResults[i].matchup = prev.stage;
+          })
+          .catch(() => {});
       }
     }
 
@@ -518,27 +530,34 @@ async function loadIncomingChallenge(decoded) {
       loadDailyDate(state.todayStr, false);
       return;
     }
-    const realTwist = decoded.twistId && Object.hasOwn(TWISTS, decoded.twistId)
-      ? TWISTS[decoded.twistId]
-      : null;
+    const realTwist =
+      decoded.twistId && Object.hasOwn(TWISTS, decoded.twistId) ? TWISTS[decoded.twistId] : null;
     const effectiveMods = { ...(realTwist?.mods || {}), ...(decoded.mods || {}) };
     const rules = {
       engagement: decoded.engagement,
       modsA: { ...defaultMods(), ...effectiveMods },
       modsB: { ...defaultMods(), ...effectiveMods },
     };
-    const duel = await simClient.simulateDuelAsync(uA.id, decoded.countA, uB.id, decoded.countB, rules, { trials: 1200 });
+    const duel = await simClient.simulateDuelAsync(uA.id, decoded.countA, uB.id, decoded.countB, rules, {
+      trials: 1200,
+    });
     if (mySeq !== loadSeq) return;
     const sA = { unit: uA, count: decoded.countA };
     const sB = { unit: uB, count: decoded.countB };
     state.challengeMatch = {
-      stage: { id: 0, roman: "VS", name: "CHALLENGE DUEL", ptsLabel: "CUSTOM", bounty: 1, icon: "🔗", isBoss: false },
+      stage: {
+        id: 0,
+        roman: "VS",
+        name: "CHALLENGE DUEL",
+        ptsLabel: "CUSTOM",
+        bounty: 1,
+        icon: "🔗",
+        isBoss: false,
+      },
       sideA: sA,
       sideB: sB,
       rules,
-      twist: realTwist
-        ? { ...realTwist, engagement: decoded.engagement, mods: effectiveMods }
-        : null,
+      twist: realTwist ? { ...realTwist, engagement: decoded.engagement, mods: effectiveMods } : null,
       duel,
       captions: assignMemeCaptions(sA, sB, Math.random),
       scenario: classifyMatchupScenario(sA, sB),
@@ -678,16 +697,33 @@ function bindEvents() {
   $("btn-nerd-close").addEventListener("click", closeNerdDrawer);
   $("drawer-backdrop").addEventListener("click", closeNerdDrawer);
 
-  $("tab-round-math").addEventListener("click", () => { sound.playClick(); switchNerdTab("round"); });
-  $("tab-battle-map").addEventListener("click", () => { sound.playClick(); state.mapSource = "arena"; switchNerdTab("map"); });
-  $("tab-stats").addEventListener("click", () => { sound.playClick(); switchNerdTab("stats"); });
-  $("tab-sandbox").addEventListener("click", () => { sound.playClick(); switchNerdTab("sandbox"); });
+  $("tab-round-math").addEventListener("click", () => {
+    sound.playClick();
+    switchNerdTab("round");
+  });
+  $("tab-battle-map").addEventListener("click", () => {
+    sound.playClick();
+    state.mapSource = "arena";
+    switchNerdTab("map");
+  });
+  $("tab-stats").addEventListener("click", () => {
+    sound.playClick();
+    switchNerdTab("stats");
+  });
+  $("tab-sandbox").addEventListener("click", () => {
+    sound.playClick();
+    switchNerdTab("sandbox");
+  });
 
   // Single-click pick & fight + click-to-skip during clashing (>250ms grace)
   $("card-a").addEventListener("click", () => pickAndFight("A"));
   $("card-b").addEventListener("click", () => pickAndFight("B"));
   $("arena-frame").addEventListener("click", () => {
-    if (state.phase === "clashing" && typeof state.clashSkipFn === "function" && performance.now() - state.clashStartMs > 250) {
+    if (
+      state.phase === "clashing" &&
+      typeof state.clashSkipFn === "function" &&
+      performance.now() - state.clashStartMs > 250
+    ) {
       state.clashSkipFn();
     }
   });
@@ -803,7 +839,13 @@ function bindEvents() {
     sizeClashCanvas();
     if (diceTray && state.stageView === "cards") diceTray.sizeCanvas();
     const m = currentMatch();
-    if (state.nerdOpen && state.nerdTab === "round" && m?.duel?.turnTimeline && state.phase !== "pick" && state.phase !== "clashing") {
+    if (
+      state.nerdOpen &&
+      state.nerdTab === "round" &&
+      m?.duel?.turnTimeline &&
+      state.phase !== "pick" &&
+      state.phase !== "clashing"
+    ) {
       drawDuelChart($("nerd-chart-canvas"), m.duel, state.nerdChartTab);
     }
     if (state.nerdOpen && state.nerdTab === "sandbox" && state.lab.lastDuel) {
@@ -823,7 +865,13 @@ function applyForceCountUI(sideKey, count, subLabel, scenario = null) {
   const isSwarmSide = (scenKey === "raid" || scenKey === "horde") && scenario?.swarmSide === sideKey;
 
   if (crest) {
-    crest.classList.remove("is-solo", "crest-solo-ring", "crest-boss", "crest-raid-tactical", "crest-horde-stamp");
+    crest.classList.remove(
+      "is-solo",
+      "crest-solo-ring",
+      "crest-boss",
+      "crest-raid-tactical",
+      "crest-horde-stamp"
+    );
     if (scenKey === "duel") {
       crest.textContent = "SOLO";
       crest.classList.add("is-solo", "crest-solo-ring");
@@ -843,7 +891,13 @@ function applyForceCountUI(sideKey, count, subLabel, scenario = null) {
     crest.setAttribute("aria-label", `${n} ${n === 1 ? "model" : "models"}`);
   }
   if (stack) {
-    stack.classList.remove("stack-squad", "stack-horde", "stack-swarm", "stack-raid-bold", "stack-horde-bold");
+    stack.classList.remove(
+      "stack-squad",
+      "stack-horde",
+      "stack-swarm",
+      "stack-raid-bold",
+      "stack-horde-bold"
+    );
     if (scenKey === "raid" && isSwarmSide) {
       stack.classList.add("stack-raid-bold");
     } else if (scenKey === "horde" && isSwarmSide) {
@@ -958,13 +1012,15 @@ function renderChrome() {
   } else if (state.mode === "challenge") {
     spStrip.classList.remove("hidden");
     const sp = state.challengePayload?.senderPick;
-    const pickedSide = sp === "A" ? state.challengeMatch?.sideA : sp === "B" ? state.challengeMatch?.sideB : null;
+    const pickedSide =
+      sp === "A" ? state.challengeMatch?.sideA : sp === "B" ? state.challengeMatch?.sideB : null;
     const pickedLabel = pickedSide?.unit
-      ? `${fmtNum(pickedSide.count)}× ${pickedSide.count === 1 ? pickedSide.unit.shortName : (pickedSide.unit.plural || pickedSide.unit.shortName)}`
+      ? `${fmtNum(pickedSide.count)}× ${pickedSide.count === 1 ? pickedSide.unit.shortName : pickedSide.unit.plural || pickedSide.unit.shortName}`
       : "";
-    const spText = state.phase === "reveal" && pickedLabel
-      ? `🔗 FRIEND PICKED: ${pickedLabel}`
-      : "🔗 FRIEND CHALLENGE DUEL";
+    const spText =
+      state.phase === "reveal" && pickedLabel
+        ? `🔗 FRIEND PICKED: ${pickedLabel}`
+        : "🔗 FRIEND CHALLENGE DUEL";
     $("special-strip-text").textContent = spText;
     $("special-strip-text").title = spText;
   } else {
@@ -1000,7 +1056,8 @@ function renderDungeonTrack() {
     else if (idx === state.floorIdx && state.phase !== "scorecard") cls += " active";
 
     const statusIcon = rec ? (rec.result.correct ? "✓" : "✕") : st.icon;
-    const bossLabel = idx === 4 && state.dailyStages[4]?.stage?.name ? state.dailyStages[4].stage.name : st.name;
+    const bossLabel =
+      idx === 4 && state.dailyStages[4]?.stage?.name ? state.dailyStages[4].stage.name : st.name;
     return `
       <div class="${cls}" title="Floor ${st.roman}: ${bossLabel}">
         <span aria-hidden="true">${statusIcon}</span>
@@ -1064,11 +1121,12 @@ function renderMain() {
     pill.className = "encounter-pill font-display is-marquee-head";
     pill.title = twist.desc || "";
     if (twistPill) {
-      twistPill.textContent = engagementId === "shootout" ? "🎯 GUNS" : engagementId === "melee" ? "🪓 MELEE" : "⚔️ FULL";
+      twistPill.textContent =
+        engagementId === "shootout" ? "🎯 GUNS" : engagementId === "melee" ? "🪓 MELEE" : "⚔️ FULL";
       twistPill.title = eng.summary || "";
       twistPill.className = "encounter-pill is-base-mode font-display";
     }
-    descEl.textContent = state.mathMode ? (twist.desc || "") : "";
+    descEl.textContent = state.mathMode ? twist.desc || "" : "";
     descEl.title = twist.desc || "";
     if (tagEl) {
       tagEl.textContent = twVis.tag;
@@ -1076,16 +1134,22 @@ function renderMain() {
     }
   } else {
     if (banner) banner.className = `encounter-banner is-marquee is-eng-${engagementId}`;
-    const engLabel = twist && (twist.id === "shootout_24" || twist.id === "melee_pit") ? twist.label : eng.label;
+    const engLabel =
+      twist && (twist.id === "shootout_24" || twist.id === "melee_pit") ? twist.label : eng.label;
     pill.textContent = `${eng.icon} ${engLabel}`;
     pill.className = "encounter-pill font-display is-marquee-head";
     pill.title = eng.summary || "";
     if (twistPill) twistPill.className = "encounter-pill is-base-mode hidden font-display";
     const fullSum = eng.summary || "";
-    descEl.textContent = state.mathMode ? fullSum : (eng.shortSummary || fullSum);
+    descEl.textContent = state.mathMode ? fullSum : eng.shortSummary || fullSum;
     descEl.title = fullSum;
     if (tagEl) {
-      tagEl.textContent = engagementId === "shootout" ? "GUNS ONLY" : engagementId === "melee" ? "NO GUNS · BRAWL" : "T1 🎯 → T2+ ⚔️";
+      tagEl.textContent =
+        engagementId === "shootout"
+          ? "GUNS ONLY"
+          : engagementId === "melee"
+            ? "NO GUNS · BRAWL"
+            : "T1 🎯 → T2+ ⚔️";
       tagEl.title = fullSum;
     }
   }
@@ -1125,8 +1189,12 @@ function renderMain() {
       vsChip.className = "vs-mode-chip font-display is-eng-clash";
     }
   }
-  const ctaVerb = twVis?.verb || (engagementId === "shootout" ? "PICK 🎯" : engagementId === "melee" ? "PICK 🪓" : "PICK ⚔");
-  const ctaModCls = twVis?.ctaCls || (engagementId === "shootout" ? "cta-shoot" : engagementId === "melee" ? "cta-melee" : "");
+  const ctaVerb =
+    twVis?.verb ||
+    (engagementId === "shootout" ? "PICK 🎯" : engagementId === "melee" ? "PICK 🪓" : "PICK ⚔");
+  const ctaModCls =
+    twVis?.ctaCls ||
+    (engagementId === "shootout" ? "cta-shoot" : engagementId === "melee" ? "cta-melee" : "");
   const ctaClass = ctaModCls ? `card-cta font-display ${ctaModCls}` : "card-cta font-display";
   if ($("cta-a")) $("cta-a").className = ctaClass;
   if ($("cta-b")) $("cta-b").className = ctaClass;
@@ -1262,9 +1330,11 @@ function renderReveal(m, res) {
   if (duel.endedByTime) {
     const pA = Math.round((duel.finalPctA ?? 0) * 100);
     const pB = Math.round((duel.finalPctB ?? 0) * 100);
-    $("winprob-summary").textContent = `⏱ RD ${duel.maxTurns || 40} · ${Math.max(pA, pB)}% vs ${Math.min(pA, pB)}%`;
+    $("winprob-summary").textContent =
+      `⏱ RD ${duel.maxTurns || 40} · ${Math.max(pA, pB)}% vs ${Math.min(pA, pB)}%`;
   } else {
-    $("winprob-summary").textContent = `💀 AVG ${duel.avgTurns.toFixed(1)} RDS · ~${fmtNum(avgSurv)} ${avgSurv === 1 ? winUnit.shortName : winUnit.plural} LEFT`;
+    $("winprob-summary").textContent =
+      `💀 AVG ${duel.avgTurns.toFixed(1)} RDS · ~${fmtNum(avgSurv)} ${avgSurv === 1 ? winUnit.shortName : winUnit.plural} LEFT`;
   }
 
   if (state.mode === "daily") {
@@ -1282,9 +1352,10 @@ function renderReveal(m, res) {
     const winPct = Math.max(pctA, pctB);
     const trials = duel.trials || 1200;
     if (res.correct) {
-      plainEl.textContent = pickedPct < 60
-        ? `Close call! Your pick won ${pickedPct}% of ${fmtNum(trials)} simulated fights.`
-        : `Your pick won ${pickedPct}% of ${fmtNum(trials)} simulated fights.`;
+      plainEl.textContent =
+        pickedPct < 60
+          ? `Close call! Your pick won ${pickedPct}% of ${fmtNum(trials)} simulated fights.`
+          : `Your pick won ${pickedPct}% of ${fmtNum(trials)} simulated fights.`;
     } else {
       plainEl.textContent = `Your pick lost — the opponent won ${winPct}% of ${fmtNum(trials)} simulated fights.`;
     }
@@ -1298,11 +1369,12 @@ function renderReveal(m, res) {
 
   // Concise 1-line plastic verdict (shown in body.math-mode)
   const econ = computeDuelEconomy(sideA, sideB, duel.winner, state.paintPace);
-  const diffTxt = econ.usdDiff < 5
-    ? "Virtually tied"
-    : (econ.winnerUsd < econ.loserUsd
+  const diffTxt =
+    econ.usdDiff < 5
+      ? "Virtually tied"
+      : econ.winnerUsd < econ.loserUsd
         ? `Winner saves ${fmtUSD(econ.usdDiff)}`
-        : `Winner +${fmtUSD(econ.usdDiff)} extra`);
+        : `Winner +${fmtUSD(econ.usdDiff)} extra`;
   const verdictEl = $("wallet-verdict");
   verdictEl.textContent = `💸 ${fmtUSD(econ.a.usd)} vs ${fmtUSD(econ.b.usd)} · ${diffTxt}`;
   verdictEl.title = econ.walletVerdict;
@@ -1354,6 +1426,7 @@ function triggerDuelClash(overrideResult = null) {
   state.phase = "clashing";
   state.lastResult = res;
   document.body.dataset.phase = "clashing";
+  onboarding.sync("clashing");
   $("card-a").classList.remove("selectable");
   $("card-b").classList.remove("selectable");
   updatePickPrompt();
@@ -1381,9 +1454,9 @@ function triggerDuelClash(overrideResult = null) {
     const clearedNow = state.dailyResults.slice(0, 5).filter((r) => r?.result?.correct).length;
     if (completedNow && clearedNow === 5) dailyFiveOfFive = true;
     if (!state.isArchive) {
-      const compactPicks = state.dailyResults.slice(0, 5).map((item, idx) =>
-        item ? serializeCompactPick(idx, item.matchup || m, item.result) : null
-      );
+      const compactPicks = state.dailyResults
+        .slice(0, 5)
+        .map((item, idx) => (item ? serializeCompactPick(idx, item.matchup || m, item.result) : null));
       const completed = compactPicks.filter(Boolean).length >= 5;
       const cleared = compactPicks.filter((p) => p?.correct).length;
       const totalScore = cleared;
@@ -1461,8 +1534,20 @@ function triggerDuelClash(overrideResult = null) {
   const mpA = getMeleeProfile(sideA.unit);
   const mpB = getMeleeProfile(sideB.unit);
   const calloutPools = buildCalloutPools(m);
-  const burstsA = clamp(Math.round(4 + Math.log10(Math.max(1, sideA.count)) * 2 + (sideA.unit.isBig ? 2 : 0) + (stage.isBoss ? 1 : 0)), 4, 9);
-  const burstsB = clamp(Math.round(4 + Math.log10(Math.max(1, sideB.count)) * 2 + (sideB.unit.isBig ? 2 : 0) + (stage.isBoss ? 1 : 0)), 4, 9);
+  const burstsA = clamp(
+    Math.round(
+      4 + Math.log10(Math.max(1, sideA.count)) * 2 + (sideA.unit.isBig ? 2 : 0) + (stage.isBoss ? 1 : 0)
+    ),
+    4,
+    9
+  );
+  const burstsB = clamp(
+    Math.round(
+      4 + Math.log10(Math.max(1, sideB.count)) * 2 + (sideB.unit.isBig ? 2 : 0) + (stage.isBoss ? 1 : 0)
+    ),
+    4,
+    9
+  );
 
   const countProjA = clamp(Math.round(12 + Math.log10(Math.max(5, sideA.count)) * 8), 12, 26);
   const countProjB = clamp(Math.round(12 + Math.log10(Math.max(5, sideB.count)) * 8), 12, 26);
@@ -1472,7 +1557,20 @@ function triggerDuelClash(overrideResult = null) {
   state.chargeLines = [];
   state.floatingTexts = [];
 
-  const pushRanged = (dir, rp, srcX, srcY, dstX, dstY, srcH, dstW, dstH, startMs, durMs, forceKind = null) => {
+  const pushRanged = (
+    dir,
+    rp,
+    srcX,
+    srcY,
+    dstX,
+    dstY,
+    srcH,
+    dstW,
+    dstH,
+    startMs,
+    durMs,
+    forceKind = null
+  ) => {
     let kind = forceKind || rp.rangedKind || "bolt";
     if (!forceKind && rp.hasTorrent && kind !== "torrent" && Math.random() < 0.5) {
       kind = "torrent";
@@ -1531,46 +1629,106 @@ function triggerDuelClash(overrideResult = null) {
 
   if (eng === "shootout") {
     for (let i = 0; i < countProjA; i++) {
-      pushRanged(1, rpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + Math.random() * 760, 150 + Math.random() * 90);
+      pushRanged(
+        1,
+        rpA,
+        aOutX,
+        aMidY,
+        bMidX,
+        bMidY,
+        aRect.height,
+        bRect.width,
+        bRect.height,
+        t0 + Math.random() * 760,
+        150 + Math.random() * 90
+      );
     }
     for (let i = 0; i < countProjB; i++) {
-      pushRanged(-1, rpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 40 + Math.random() * 720, 150 + Math.random() * 90);
+      pushRanged(
+        -1,
+        rpB,
+        bOutX,
+        bMidY,
+        aMidX,
+        aMidY,
+        bRect.height,
+        aRect.width,
+        aRect.height,
+        t0 + 40 + Math.random() * 720,
+        150 + Math.random() * 90
+      );
     }
-    state.clashTimers.push(setTimeout(() => {
-      if (state.phase !== "clashing") return;
-      $("card-a").classList.add("atk-recoil-a");
-      sound.playVolley(rpA.rangedKind || "bolt", burstsA);
-    }, 60));
-    state.clashTimers.push(setTimeout(() => {
-      if (state.phase !== "clashing") return;
-      $("card-b").classList.add("atk-recoil-b");
-      sound.playVolley(rpB.rangedKind || "bolt", burstsB);
-    }, 260));
+    state.clashTimers.push(
+      setTimeout(() => {
+        if (state.phase !== "clashing") return;
+        $("card-a").classList.add("atk-recoil-a");
+        sound.playVolley(rpA.rangedKind || "bolt", burstsA);
+      }, 60)
+    );
+    state.clashTimers.push(
+      setTimeout(() => {
+        if (state.phase !== "clashing") return;
+        $("card-b").classList.add("atk-recoil-b");
+        sound.playVolley(rpB.rangedKind || "bolt", burstsB);
+      }, 260)
+    );
   } else if (eng === "melee") {
     const mCountA = clamp(Math.round(countProjA * 0.68), 8, 16);
     const mCountB = clamp(Math.round(countProjB * 0.68), 8, 16);
     for (let i = 0; i < mCountA; i++) {
-      pushMelee(1, mpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + Math.random() * 760, 190 + Math.random() * 90);
+      pushMelee(
+        1,
+        mpA,
+        aOutX,
+        aMidY,
+        bMidX,
+        bMidY,
+        aRect.height,
+        bRect.width,
+        bRect.height,
+        t0 + Math.random() * 760,
+        190 + Math.random() * 90
+      );
     }
     for (let i = 0; i < mCountB; i++) {
-      pushMelee(-1, mpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 40 + Math.random() * 720, 190 + Math.random() * 90);
+      pushMelee(
+        -1,
+        mpB,
+        bOutX,
+        bMidY,
+        aMidX,
+        aMidY,
+        bRect.height,
+        aRect.width,
+        aRect.height,
+        t0 + 40 + Math.random() * 720,
+        190 + Math.random() * 90
+      );
     }
-    state.clashTimers.push(setTimeout(() => {
-      if (state.phase !== "clashing") return;
-      $("card-a").classList.add("atk-lunge-a");
-    }, 60));
-    state.clashTimers.push(setTimeout(() => {
-      if (state.phase !== "clashing") return;
-      sound.playCounterSwipe();
-    }, 110));
-    state.clashTimers.push(setTimeout(() => {
-      if (state.phase !== "clashing") return;
-      $("card-b").classList.add("atk-lunge-b");
-    }, 250));
-    state.clashTimers.push(setTimeout(() => {
-      if (state.phase !== "clashing") return;
-      sound.playCounterSwipe();
-    }, 440));
+    state.clashTimers.push(
+      setTimeout(() => {
+        if (state.phase !== "clashing") return;
+        $("card-a").classList.add("atk-lunge-a");
+      }, 60)
+    );
+    state.clashTimers.push(
+      setTimeout(() => {
+        if (state.phase !== "clashing") return;
+        sound.playCounterSwipe();
+      }, 110)
+    );
+    state.clashTimers.push(
+      setTimeout(() => {
+        if (state.phase !== "clashing") return;
+        $("card-b").classList.add("atk-lunge-b");
+      }, 250)
+    );
+    state.clashTimers.push(
+      setTimeout(() => {
+        if (state.phase !== "clashing") return;
+        sound.playCounterSwipe();
+      }, 440)
+    );
   } else {
     // Full Battle ("clash"): Beat 1 (0–410ms) T1 Ranged, Beat 2 (430–840ms) T2+ Melee (+ Close-Quarters guns)
     const rCountA = Math.max(6, Math.round(countProjA * 0.55));
@@ -1580,66 +1738,148 @@ function triggerDuelClash(overrideResult = null) {
 
     if (rpA.hasRanged) {
       for (let i = 0; i < rCountA; i++) {
-        pushRanged(1, rpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + Math.random() * 260, 140 + Math.random() * 70);
+        pushRanged(
+          1,
+          rpA,
+          aOutX,
+          aMidY,
+          bMidX,
+          bMidY,
+          aRect.height,
+          bRect.width,
+          bRect.height,
+          t0 + Math.random() * 260,
+          140 + Math.random() * 70
+        );
       }
-      state.clashTimers.push(setTimeout(() => {
-        if (state.phase !== "clashing") return;
-        $("card-a").classList.add("atk-recoil-a");
-        sound.playVolley(rpA.rangedKind || "bolt", Math.max(3, Math.round(burstsA * 0.7)));
-      }, 45));
+      state.clashTimers.push(
+        setTimeout(() => {
+          if (state.phase !== "clashing") return;
+          $("card-a").classList.add("atk-recoil-a");
+          sound.playVolley(rpA.rangedKind || "bolt", Math.max(3, Math.round(burstsA * 0.7)));
+        }, 45)
+      );
     } else {
       pushChargeLines(1, aOutX, aMidY, aRect.height);
     }
 
     if (rpB.hasRanged) {
       for (let i = 0; i < rCountB; i++) {
-        pushRanged(-1, rpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 30 + Math.random() * 230, 140 + Math.random() * 70);
+        pushRanged(
+          -1,
+          rpB,
+          bOutX,
+          bMidY,
+          aMidX,
+          aMidY,
+          bRect.height,
+          aRect.width,
+          aRect.height,
+          t0 + 30 + Math.random() * 230,
+          140 + Math.random() * 70
+        );
       }
-      state.clashTimers.push(setTimeout(() => {
-        if (state.phase !== "clashing") return;
-        $("card-b").classList.add("atk-recoil-b");
-        sound.playVolley(rpB.rangedKind || "bolt", Math.max(3, Math.round(burstsB * 0.7)));
-      }, 150));
+      state.clashTimers.push(
+        setTimeout(() => {
+          if (state.phase !== "clashing") return;
+          $("card-b").classList.add("atk-recoil-b");
+          sound.playVolley(rpB.rangedKind || "bolt", Math.max(3, Math.round(burstsB * 0.7)));
+        }, 150)
+      );
     } else {
       pushChargeLines(-1, bOutX, bMidY, bRect.height);
     }
 
     for (let i = 0; i < mCountA; i++) {
       if (rpA.hasCloseQuarters && i % 4 === 0) {
-        pushRanged(1, rpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + 430 + Math.random() * 250, 150 + Math.random() * 70, rpA.cqKind);
+        pushRanged(
+          1,
+          rpA,
+          aOutX,
+          aMidY,
+          bMidX,
+          bMidY,
+          aRect.height,
+          bRect.width,
+          bRect.height,
+          t0 + 430 + Math.random() * 250,
+          150 + Math.random() * 70,
+          rpA.cqKind
+        );
       } else {
-        pushMelee(1, mpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + 430 + Math.random() * 250, 170 + Math.random() * 80);
+        pushMelee(
+          1,
+          mpA,
+          aOutX,
+          aMidY,
+          bMidX,
+          bMidY,
+          aRect.height,
+          bRect.width,
+          bRect.height,
+          t0 + 430 + Math.random() * 250,
+          170 + Math.random() * 80
+        );
       }
     }
     for (let i = 0; i < mCountB; i++) {
       if (rpB.hasCloseQuarters && i % 4 === 0) {
-        pushRanged(-1, rpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 450 + Math.random() * 230, 150 + Math.random() * 70, rpB.cqKind);
+        pushRanged(
+          -1,
+          rpB,
+          bOutX,
+          bMidY,
+          aMidX,
+          aMidY,
+          bRect.height,
+          aRect.width,
+          aRect.height,
+          t0 + 450 + Math.random() * 230,
+          150 + Math.random() * 70,
+          rpB.cqKind
+        );
       } else {
-        pushMelee(-1, mpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 450 + Math.random() * 230, 170 + Math.random() * 80);
+        pushMelee(
+          -1,
+          mpB,
+          bOutX,
+          bMidY,
+          aMidX,
+          aMidY,
+          bRect.height,
+          aRect.width,
+          aRect.height,
+          t0 + 450 + Math.random() * 230,
+          170 + Math.random() * 80
+        );
       }
     }
 
-    state.clashTimers.push(setTimeout(() => {
-      if (state.phase !== "clashing") return;
-      $("card-a").classList.remove("atk-recoil-a");
-      $("card-b").classList.remove("atk-recoil-b");
-      $("card-a").classList.add("atk-lunge-a");
-      $("card-b").classList.add("atk-lunge-b");
-      sound.playCounterSwipe();
-      if (rpA.hasCloseQuarters || rpB.hasCloseQuarters) {
-        const bp = rpA.hasCloseQuarters ? rpA.cqKind : rpB.cqKind;
-        sound.playVolley(bp || "bolt", 3);
-      }
-    }, 430));
+    state.clashTimers.push(
+      setTimeout(() => {
+        if (state.phase !== "clashing") return;
+        $("card-a").classList.remove("atk-recoil-a");
+        $("card-b").classList.remove("atk-recoil-b");
+        $("card-a").classList.add("atk-lunge-a");
+        $("card-b").classList.add("atk-lunge-b");
+        sound.playCounterSwipe();
+        if (rpA.hasCloseQuarters || rpB.hasCloseQuarters) {
+          const bp = rpA.hasCloseQuarters ? rpA.cqKind : rpB.cqKind;
+          sound.playVolley(bp || "bolt", 3);
+        }
+      }, 430)
+    );
   }
 
-  state.clashTimers.push(setTimeout(() => {
-    if (state.phase !== "clashing") return;
-    $("card-a").classList.remove("atk-recoil-a", "atk-lunge-a");
-    $("card-b").classList.remove("atk-recoil-b", "atk-lunge-b");
-    $("card-a").classList.add("hit-shake");
-    $("card-b").classList.add("hit-shake");
-  }, 660));
+  state.clashTimers.push(
+    setTimeout(() => {
+      if (state.phase !== "clashing") return;
+      $("card-a").classList.remove("atk-recoil-a", "atk-lunge-a");
+      $("card-b").classList.remove("atk-recoil-b", "atk-lunge-b");
+      $("card-a").classList.add("hit-shake");
+      $("card-b").classList.add("hit-shake");
+    }, 660)
+  );
 
   const tl = duel.winnerTimeline || duel.turnTimeline;
   const lastPt = tl[tl.length - 1];
@@ -1791,16 +2031,24 @@ function triggerDuelClash(overrideResult = null) {
           const baseX = clamp(p.x1, padX, Math.max(padX, w - padX));
           const baseY = clamp(p.y1 - 6, 22, Math.max(22, h - 14));
 
-          const conflicts = (cx, cy) => active.some((ft) => {
-            const fu = clamp((now - ft.start) / ft.dur, 0, 1);
-            const curY = ft.y - fu * 28;
-            const reqDx = Math.max(54, (ft.text.length + word.length) * 3.4 + 4);
-            return Math.abs(cx - ft.x) < reqDx && Math.abs(cy - curY) < MIN_DY;
-          });
+          const conflicts = (cx, cy) =>
+            active.some((ft) => {
+              const fu = clamp((now - ft.start) / ft.dur, 0, 1);
+              const curY = ft.y - fu * 28;
+              const reqDx = Math.max(54, (ft.text.length + word.length) * 3.4 + 4);
+              return Math.abs(cx - ft.x) < reqDx && Math.abs(cy - curY) < MIN_DY;
+            });
 
           const offsets = [
-            [0, 0], [0, -22], [0, 22], [-34, -18], [34, -18],
-            [-34, 18], [34, 18], [0, -44], [0, 44],
+            [0, 0],
+            [0, -22],
+            [0, 22],
+            [-34, -18],
+            [34, -18],
+            [-34, 18],
+            [34, 18],
+            [0, -44],
+            [0, 44],
           ];
           let chosen = null;
           for (const [ox, oy] of offsets) {
@@ -1817,15 +2065,23 @@ function triggerDuelClash(overrideResult = null) {
               text: word,
               x: chosen.x,
               y: chosen.y,
-              color: word === "SAVED!" || word === "FNP!" ? "#D4A843" : word === "LETHAL!" || word === "SUSTAINED!" ? "#58C472" : "#ff6b63",
+              color:
+                word === "SAVED!" || word === "FNP!"
+                  ? "#D4A843"
+                  : word === "LETHAL!" || word === "SUSTAINED!"
+                    ? "#58C472"
+                    : "#ff6b63",
               start: now,
               dur: 520,
             });
           }
         }
-        const isBlastHit = p.phase === "ranged" && (p.isBlast || p.kind === "cannon" || p.kind === "titan_beam");
-        const impX = p.phase === "melee" && p.kind !== "axe" && p.kind !== "shovel" ? p.x0 + (p.x1 - p.x0) * 0.72 : p.x1;
-        const impY = p.phase === "melee" && p.kind !== "axe" && p.kind !== "shovel" ? p.y0 + (p.y1 - p.y0) * 0.72 : p.y1;
+        const isBlastHit =
+          p.phase === "ranged" && (p.isBlast || p.kind === "cannon" || p.kind === "titan_beam");
+        const impX =
+          p.phase === "melee" && p.kind !== "axe" && p.kind !== "shovel" ? p.x0 + (p.x1 - p.x0) * 0.72 : p.x1;
+        const impY =
+          p.phase === "melee" && p.kind !== "axe" && p.kind !== "shovel" ? p.y0 + (p.y1 - p.y0) * 0.72 : p.y1;
         state.impacts.push({
           kind: isBlastHit ? "blast" : p.phase === "melee" ? "melee" : "hit",
           x: impX,
@@ -1881,8 +2137,8 @@ function triggerDuelClash(overrideResult = null) {
 
     // Live phase indicator pill right above the VS emblem
     if (elapsed >= 0 && elapsed < 860) {
-      let label = "";
-      let accent = "#48c9e8";
+      let label;
+      let accent;
       if (eng === "shootout") {
         label = "🎯 SHOOTOUT";
         accent = "#48c9e8";
@@ -2048,20 +2304,14 @@ function replayCurrentDaily() {
 // SCORECARD & SHARE LINKS / PNG EXPORT
 // =========================================================================
 
-const {
-  getScorecardSummary,
-  renderScorecard,
-  copyDailyScore,
-  copyCurrentChallengeLink,
-  exportScorecardPNG,
-} = createScorecardController({ state, currentMatch });
+const { renderScorecard, copyDailyScore, copyCurrentChallengeLink, exportScorecardPNG } =
+  createScorecardController({ state, currentMatch });
 
 const {
   openNerdDrawer,
   closeNerdDrawer,
   switchNerdTab,
   renderNerdDrawer,
-  renderRoundMathTab,
   destroyDrawerBattleMap,
   pauseMap: pauseDrawerBattleMap,
 } = createDrawerController({

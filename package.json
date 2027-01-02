@@ -4,6 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "node --test tests/*.test.mjs",
+    "test:mfm": "node scripts/audit-rules.mjs --verify-mfm",
+    "build:roster": "node scripts/build-live-roster.mjs",
+    "build:og": "node scripts/build-og-image.mjs",
+    "stats": "node scripts/stats.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3"
   }
 }

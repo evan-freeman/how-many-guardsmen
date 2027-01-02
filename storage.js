@@ -6,13 +6,7 @@ import { DAY_ONE_STR } from "./data.js";
 export const DAILY_HISTORY_KEY = "www40k_daily_history_v1";
 export const CAREER_STATS_KEY = "www40k_career_stats_v1";
 export const BEST_STREAK_KEY = "www40k_best_streak_v1";
-export const VAULT_DATES = [
-  "2026-12-26",
-  "2026-12-25",
-  "2026-12-24",
-  "2026-12-23",
-  "2026-12-22",
-];
+export const VAULT_DATES = ["2026-12-26", "2026-12-25", "2026-12-24", "2026-12-23", "2026-12-22"];
 
 const MAX_ARCHIVE_DAYS = 120;
 const MS_PER_DAY = 86400000;
@@ -177,9 +171,7 @@ export function saveDailyProgress(dateStr, patch = {}) {
 
   if (patch.floorIdx !== undefined) next.floorIdx = toNonNegInt(patch.floorIdx);
   if (patch.picks !== undefined) {
-    next.picks = Array.isArray(patch.picks)
-      ? patch.picks.map((p, idx) => compactPickEntry(p, idx))
-      : [];
+    next.picks = Array.isArray(patch.picks) ? patch.picks.map((p, idx) => compactPickEntry(p, idx)) : [];
   }
   if (patch.completed !== undefined) next.completed = Boolean(patch.completed);
   if (patch.totalScore !== undefined) next.totalScore = toNonNegInt(patch.totalScore);
@@ -284,10 +276,7 @@ export function recordDuelResult({
   return stats;
 }
 
-export function recordDailyCompletion(
-  dateStr,
-  { isArchive = false, todayStr } = {}
-) {
+export function recordDailyCompletion(dateStr, { isArchive = false, todayStr } = {}) {
   const stats = loadCareerStats();
   if (isArchive) return stats;
 

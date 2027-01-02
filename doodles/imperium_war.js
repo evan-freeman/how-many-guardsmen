@@ -1,7 +1,18 @@
 // Imperium War heavy-hitter napkin-doodle SVGs (idle + KO states).
 // Zero <text> elements inside artwork so Side B horizontal flips stay crisp.
 
-import { INK, PAPER, groundShadow, xEye, spiralEye, bandaid, star, dizzyOrbit, bump, sweatDrop } from "./core.js";
+import {
+  INK,
+  PAPER,
+  groundShadow,
+  xEye,
+  spiralEye,
+  bandaid,
+  star,
+  dizzyOrbit,
+  bump,
+  sweatDrop,
+} from "./core.js";
 
 const morvenn_vahl = {
   idleBubble: "SPEAR TIME!",

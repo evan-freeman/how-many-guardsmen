@@ -2,17 +2,7 @@
 // Zero <text> elements inside idleDraw/koDraw so Side B horizontal flips stay clean.
 // Keep top-right (x: 92..232, y: 10..56) — and all geometry above y: 60 — clear for speech bubbles.
 
-import {
-  INK,
-  groundShadow,
-  xEye,
-  spiralEye,
-  bandaid,
-  star,
-  dizzyOrbit,
-  bump,
-  sweatDrop,
-} from "./core.js";
+import { INK, groundShadow, xEye, spiralEye, bandaid, star, dizzyOrbit, bump, sweatDrop } from "./core.js";
 
 // Small helper for curled Harlequin jester shoe with gold bell.
 function jesterShoe(x, y, rot = 0, color = "#E8368F") {

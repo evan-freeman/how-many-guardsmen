@@ -57,4 +57,6 @@ const lines = [
   "",
 ];
 fs.writeFileSync(path.join(ROOT, "roster.js"), lines.join("\n"));
-console.log(`roster.js: ${units.length} units, ${(fs.statSync(path.join(ROOT, "roster.js")).size / 1024).toFixed(0)} KB`);
+console.log(
+  `roster.js: ${units.length} units, ${(fs.statSync(path.join(ROOT, "roster.js")).size / 1024).toFixed(0)} KB`
+);

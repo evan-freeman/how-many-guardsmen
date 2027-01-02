@@ -1,109 +1,6 @@
 // Standalone Dakkle v2 Combat Engine — Warhammer 40,000 11th Edition Core Rules v1.7 (Dec 9, 2026)
 // ZERO imports from engine.js. Designed for deterministic unit tests, Node audits, and browser Workbench.
 
-export const ENGAGEMENTS_V2 = {
-  clash: {
-    id: "clash",
-    label: "FULL BATTLE",
-    shortSummary: "Shoot T1 (18\") → Brawl T2+ (No BGNT)",
-    summary:
-      "Turn 1 ranged volley at 18\" (moved >3\", so Heavy OFF). Turn 2+ charge & brawl: Lance ON on T2, Close-Quarters only in engagement (no Big Guns Never Tire).",
-    startDistance: 18,
-  },
-  shootout: {
-    id: "shootout",
-    label: "SHOOTOUT AT 24\"",
-    shortSummary: "Pure gunline (Heavy ON)",
-    summary:
-      "Stationary ranged duel at 24\" every turn. Heavy grants +1 to Hit. Non-Monsters/Vehicles choose Close-Quarters OR non-CQ guns.",
-    startDistance: 24,
-  },
-  melee: {
-    id: "melee",
-    label: "MELEE PIT",
-    shortSummary: "Pure close combat (Lance T1)",
-    summary:
-      "Starts engaged at 1\". Lance ON Turn 1, Fights First strikes before normal melee, ranged-only invulns (Void/Ion) disabled.",
-    startDistance: 1,
-  },
-};
-
-export const TWISTS_V2 = {
-  none: { id: "none", label: "STANDARD", shortDesc: "Clean 11th-Ed v1.7 rules", engagement: "clash", mods: {} },
-  melee_pit: { id: "melee_pit", label: "MELEE PIT", shortDesc: "Melee brawl only", engagement: "melee", mods: {} },
-  shootout_24: { id: "shootout_24", label: "GUNLINE 24\"", shortDesc: "Ranged only, Heavy ON", engagement: "shootout", mods: {} },
-  fortified_cover: {
-    id: "fortified_cover",
-    label: "FORTIFIED COVER",
-    shortDesc: "-1 BS vs ranged (Stealth immune to Ignores Cover)",
-    engagement: "clash",
-    mods: { cover: true },
-  },
-  rf_ambush: {
-    id: "rf_ambush",
-    label: "RAPID FIRE AMBUSH",
-    shortDesc: "Half-range bonus from T1",
-    engagement: "clash",
-    mods: { halfRange: true },
-  },
-  lethal_surge: {
-    id: "lethal_surge",
-    label: "LETHAL HITS SURGE",
-    shortDesc: "Optional auto-wound on 6s",
-    engagement: "clash",
-    mods: { lethal: true },
-  },
-  fishing_sixes: {
-    id: "fishing_sixes",
-    label: "SUSTAINED HITS 1",
-    shortDesc: "6s spawn +1 hit",
-    engagement: "clash",
-    mods: { sustained: true },
-  },
-  railgun_day: {
-    id: "railgun_day",
-    label: "RAILGUN DAY",
-    shortDesc: "Invulns OFF",
-    engagement: "clash",
-    mods: { noInvuln: true },
-  },
-  warp_shield: {
-    id: "warp_shield",
-    label: "4++ WARP SHIELD",
-    shortDesc: "Both gain 4++ invuln",
-    engagement: "clash",
-    mods: { grantInvuln: 4 },
-  },
-  glass_cannon: {
-    id: "glass_cannon",
-    label: "GLASS CANNON",
-    shortDesc: "+1 to all Wound rolls",
-    engagement: "clash",
-    mods: { woundBonus: 1 },
-  },
-  take_aim_orders: {
-    id: "take_aim_orders",
-    label: "TAKE AIM! ORDERS",
-    shortDesc: "Gunline, +1 Hit roll",
-    engagement: "shootout",
-    mods: { takeAim: true },
-  },
-  devastating_storm: {
-    id: "devastating_storm",
-    label: "DEVASTATING STORM",
-    shortDesc: "Crit wounds = MW (1-model cap)",
-    engagement: "clash",
-    mods: { devWounds: true },
-  },
-  fog_of_war: {
-    id: "fog_of_war",
-    label: "TRENCH FOG",
-    shortDesc: "-1 Hit roll + -1 BS Cover (stacks!)",
-    engagement: "clash",
-    mods: { hitPenalty: 1, cover: true },
-  },
-};
-
 export function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -130,7 +27,9 @@ export function mulberry32(seed) {
 
 const diceCache = new Map();
 export function parseDiceSpec(spec) {
-  const key = String(spec ?? "1").trim().toUpperCase();
+  const key = String(spec ?? "1")
+    .trim()
+    .toUpperCase();
   if (diceCache.has(key)) return diceCache.get(key);
   let count = 0;
   let sides = 0;
@@ -235,10 +134,16 @@ function getRerollMode(a, b) {
 
 function activeSustainedValue(weapon, target) {
   if (!weapon.sustainedHits) return 0;
-  if (Array.isArray(weapon.sustainedExcluded) && weapon.sustainedExcluded.some((k) => hasKeyword(target, k))) {
+  if (
+    Array.isArray(weapon.sustainedExcluded) &&
+    weapon.sustainedExcluded.some((k) => hasKeyword(target, k))
+  ) {
     return 0;
   }
-  if (Array.isArray(weapon.sustainedRequired) && !weapon.sustainedRequired.some((k) => hasKeyword(target, k))) {
+  if (
+    Array.isArray(weapon.sustainedRequired) &&
+    !weapon.sustainedRequired.some((k) => hasKeyword(target, k))
+  ) {
     return 0;
   }
   return weapon.sustainedHits;
@@ -277,16 +182,17 @@ export function evaluateWeaponV2(weapon, attacker, target, ctx = {}) {
 
   const baseAttacks = parseDiceSpec(weapon.attacks).mean;
   const rfBonus = phase === "ranged" && halfRange ? Number(weapon.rf || 0) : 0;
-  const blastBonus = phase === "ranged" && weapon.blast > 0 ? Number(weapon.blast) * Math.floor(targetModels / 5) : 0;
-  const cleaveBonus = phase === "melee" && weapon.cleave > 0 ? Number(weapon.cleave) * Math.floor(targetModels / 5) : 0;
+  const blastBonus =
+    phase === "ranged" && weapon.blast > 0 ? Number(weapon.blast) * Math.floor(targetModels / 5) : 0;
+  const cleaveBonus =
+    phase === "melee" && weapon.cleave > 0 ? Number(weapon.cleave) * Math.floor(targetModels / 5) : 0;
   const attacks = Math.max(0, baseAttacks + rfBonus + blastBonus + cleaveBonus);
 
   // Characteristic modifier: Benefit of Cover = -1 BS (ranged only).
   // Per Dec 9, 2026 v1.7: Stealth's Cover is IMMUNE to Ignores Cover!
   const hasStealthCover = Boolean(target?.traits?.stealth);
   const hasTerrainCover = Boolean(mods.cover);
-  const coverApplies =
-    phase === "ranged" && (hasStealthCover || (hasTerrainCover && !weapon.ignoresCover));
+  const coverApplies = phase === "ranged" && (hasStealthCover || (hasTerrainCover && !weapon.ignoresCover));
   const bsPenalty = coverApplies && !attacker?.traits?.ignoreSkillMods ? 1 : 0;
   const baseSkill = Number(weapon.skill || 4);
   const effectiveSkill = weapon.torrent ? 0 : Math.min(6, baseSkill + bsPenalty);
@@ -302,14 +208,15 @@ export function evaluateWeaponV2(weapon, attacker, target, ctx = {}) {
   const hitRollMod = clamp(hitBonus - hitPenalty, -1, 1);
 
   const rerollHit = getRerollMode(
-    attacker?.traits?.rerollHit && (attacker.traits.rerollHitScope === "all" || attacker.traits.rerollHitScope === phase)
+    attacker?.traits?.rerollHit &&
+      (attacker.traits.rerollHitScope === "all" || attacker.traits.rerollHitScope === phase)
       ? attacker.traits.rerollHit
       : "none",
     mods.rerollHit || "none"
   );
 
   // Hit probabilities
-  let pNormHit = 0;
+  let pNormHit;
   let pCritHit = 0;
   if (weapon.torrent) {
     pNormHit = 1;
@@ -345,7 +252,8 @@ export function evaluateWeaponV2(weapon, attacker, target, ctx = {}) {
   const effW = Math.min(critW, clamp(baseW - woundMod, 2, 6));
   const rerollWound = getRerollMode(
     weapon.twinLinked ? "all" : "none",
-    attacker?.traits?.rerollWound && (attacker.traits.rerollWoundScope === "all" || attacker.traits.rerollWoundScope === phase)
+    attacker?.traits?.rerollWound &&
+      (attacker.traits.rerollWoundScope === "all" || attacker.traits.rerollWoundScope === phase)
       ? attacker.traits.rerollWound
       : "none"
   );
@@ -401,12 +309,15 @@ export function evaluateWeaponV2(weapon, attacker, target, ctx = {}) {
   const normalHits = pNormHit + extraHitsFromSust + (useLethal ? 0 : pCritHit);
   const lethalAutoWounds = useLethal ? pCritHit : 0;
 
-  const expNormalWounds = lethalAutoWounds + normalHits * (hasDevWounds ? pWoundNorm : pWoundNorm + pWoundCrit);
+  const expNormalWounds =
+    lethalAutoWounds + normalHits * (hasDevWounds ? pWoundNorm : pWoundNorm + pWoundCrit);
   const expDevWounds = hasDevWounds ? normalHits * pWoundCrit : 0;
   const copies = Number(weapon.copies ?? 1);
 
   const expectedDamage =
-    copies * attacks * (expNormalWounds * pFailSave * effNormDmg * keepNorm + expDevWounds * avgDevDmg * keepMort);
+    copies *
+    attacks *
+    (expNormalWounds * pFailSave * effNormDmg * keepNorm + expDevWounds * avgDevDmg * keepMort);
 
   // Expected Hazardous self-damage (fails on 1-2 = 1/3; 1 MW infantry / 3 MW Monster/Vehicle)
   const selfMwPerFail = isMonsterOrVehicle(attacker) ? 3 : 1;
@@ -466,9 +377,7 @@ export function selectActiveWeaponsV2(attacker, target, ctx = {}) {
   if (!list.length) return [];
 
   // 1. Evaluate all candidate profiles
-  const evals = list
-    .map((w) => evaluateWeaponV2(w, attacker, target, ctx))
-    .filter((e) => e.eligible);
+  const evals = list.map((w) => evaluateWeaponV2(w, attacker, target, ctx)).filter((e) => e.eligible);
   if (!evals.length) return [];
 
   // 2. Resolve modeGroup profiles (keep highest net EV profile per group)
@@ -588,7 +497,16 @@ function selectWithCache(attackerUnit, defenderUnit, ctx, targetModels) {
   return hit;
 }
 
-export function resolveVolleyV2(attackerUnit, attackerModelCount, attackerLivePool, defenderUnit, defenderPool, ctx, rng, telemetry) {
+export function resolveVolleyV2(
+  attackerUnit,
+  attackerModelCount,
+  attackerLivePool,
+  defenderUnit,
+  defenderPool,
+  ctx,
+  rng,
+  telemetry
+) {
   const active = selectWithCache(attackerUnit, defenderUnit, ctx, defenderPool.models);
   if (!active.length || attackerModelCount <= 0 || defenderPool.models <= 0) return;
   const atkTel = ctx.atkTel || null;
@@ -616,8 +534,10 @@ export function resolveVolleyV2(attackerUnit, attackerModelCount, attackerLivePo
     const aSpec = parseDiceSpec(w.attacks);
     const dSpec = parseDiceSpec(w.dmg);
     const rfBonus = ev.halfRange && ctx.phase === "ranged" ? Number(w.rf || 0) : 0;
-    const blastBonus = ctx.phase === "ranged" && w.blast > 0 ? Number(w.blast) * Math.floor(defenderPool.models / 5) : 0;
-    const cleaveBonus = ctx.phase === "melee" && w.cleave > 0 ? Number(w.cleave) * Math.floor(defenderPool.models / 5) : 0;
+    const blastBonus =
+      ctx.phase === "ranged" && w.blast > 0 ? Number(w.blast) * Math.floor(defenderPool.models / 5) : 0;
+    const cleaveBonus =
+      ctx.phase === "melee" && w.cleave > 0 ? Number(w.cleave) * Math.floor(defenderPool.models / 5) : 0;
     if (atkTel && blastBonus + cleaveBonus > 0) atkTel.blastAttacks += gunCount * (blastBonus + cleaveBonus);
 
     // Roll Hazardous check per weapon firing (fails on 1-2!)
@@ -665,7 +585,9 @@ export function resolveVolleyV2(attackerUnit, attackerModelCount, attackerLivePo
           if (r >= hitReq) {
             if (r === 6) {
               if (ev.sustMean > 0) {
-                const extra = Math.round(parseDiceSpec(activeSustainedValue(w, defenderUnit) || 1).sample(rng));
+                const extra = Math.round(
+                  parseDiceSpec(activeSustainedValue(w, defenderUnit) || 1).sample(rng)
+                );
                 hits += extra;
                 sustCount += extra;
               }
@@ -701,12 +623,22 @@ export function resolveVolleyV2(attackerUnit, attackerModelCount, attackerLivePo
       // High-volume fast sampling with variance around expected value
       const normWMean =
         totalAttacks * (ev.useLethal ? ev.pCritHit : 0) +
-        totalAttacks * (ev.pNormHit + ev.pCritHit * ev.sustMean + (ev.useLethal ? 0 : ev.pCritHit)) * (ev.hasDevWounds ? ev.pWoundNorm : ev.pWoundNorm + ev.pWoundCrit);
+        totalAttacks *
+          (ev.pNormHit + ev.pCritHit * ev.sustMean + (ev.useLethal ? 0 : ev.pCritHit)) *
+          (ev.hasDevWounds ? ev.pWoundNorm : ev.pWoundNorm + ev.pWoundCrit);
       const devWMean = ev.hasDevWounds
-        ? totalAttacks * (ev.pNormHit + ev.pCritHit * ev.sustMean + (ev.useLethal ? 0 : ev.pCritHit)) * ev.pWoundCrit
+        ? totalAttacks *
+          (ev.pNormHit + ev.pCritHit * ev.sustMean + (ev.useLethal ? 0 : ev.pCritHit)) *
+          ev.pWoundCrit
         : 0;
-      normalWounds = Math.max(0, Math.round(normWMean + (rng() - 0.5) * Math.sqrt(Math.max(1, normWMean)) * 1.4));
-      devWounds = devWMean > 0 ? Math.max(0, Math.round(devWMean + (rng() - 0.5) * Math.sqrt(Math.max(1, devWMean)) * 1.4)) : 0;
+      normalWounds = Math.max(
+        0,
+        Math.round(normWMean + (rng() - 0.5) * Math.sqrt(Math.max(1, normWMean)) * 1.4)
+      );
+      devWounds =
+        devWMean > 0
+          ? Math.max(0, Math.round(devWMean + (rng() - 0.5) * Math.sqrt(Math.max(1, devWMean)) * 1.4))
+          : 0;
       if (atkTel) {
         lethalCount = ev.useLethal ? Math.round(totalAttacks * ev.pCritHit) : 0;
         sustCount = Math.round(totalAttacks * ev.pCritHit * ev.sustMean);
@@ -804,7 +736,10 @@ export function simulateDuelV2(sideA, sideB, options = {}) {
   const mods = options.mods || {};
   const trials = Math.max(50, Math.min(2000, Number(options.trials || 400)));
   const maxTurns = Math.max(1, Math.min(10, Number(options.maxTurns || 5)));
-  const rng = mulberry32(options.seed ?? hashString(`${unitA.id}:${countA}:${unitB.id}:${countB}:${engagementId}:${JSON.stringify(mods)}`));
+  const rng = mulberry32(
+    options.seed ??
+      hashString(`${unitA.id}:${countA}:${unitB.id}:${countB}:${engagementId}:${JSON.stringify(mods)}`)
+  );
 
   let winsA = 0;
   let winsB = 0;
@@ -838,11 +773,9 @@ export function simulateDuelV2(sideA, sideB, options = {}) {
 
     for (let turn = 1; turn <= maxTurns && poolA.models > 0 && poolB.models > 0; turn++) {
       turns = turn;
-      const isMeleeTurn =
-        engagementId === "melee" || (engagementId === "clash" && turn >= 2);
+      const isMeleeTurn = engagementId === "melee" || (engagementId === "clash" && turn >= 2);
       const isEngaged = isMeleeTurn;
-      const distance =
-        engagementId === "shootout" ? 24 : engagementId === "melee" ? 1 : turn === 1 ? 18 : 1;
+      const distance = engagementId === "shootout" ? 24 : engagementId === "melee" ? 1 : turn === 1 ? 18 : 1;
       const isChargeTurn =
         (engagementId === "clash" && turn === 2) || (engagementId === "melee" && turn === 1);
 
@@ -850,19 +783,73 @@ export function simulateDuelV2(sideA, sideB, options = {}) {
         // Simultaneous pure ranged duel at 24"
         const snapModelsA = poolA.models;
         const snapModelsB = poolB.models;
-        resolveVolley(unitA, snapModelsA, poolA, unitB, poolB, { phase: "ranged", distance, isEngaged: false, stationary: true, mods, oneShotUsed: usedA }, rng, telemetry);
-        resolveVolley(unitB, snapModelsB, poolB, unitA, poolA, { phase: "ranged", distance, isEngaged: false, stationary: true, mods, oneShotUsed: usedB }, rng, telemetry);
+        resolveVolley(
+          unitA,
+          snapModelsA,
+          poolA,
+          unitB,
+          poolB,
+          { phase: "ranged", distance, isEngaged: false, stationary: true, mods, oneShotUsed: usedA },
+          rng,
+          telemetry
+        );
+        resolveVolley(
+          unitB,
+          snapModelsB,
+          poolB,
+          unitA,
+          poolA,
+          { phase: "ranged", distance, isEngaged: false, stationary: true, mods, oneShotUsed: usedB },
+          rng,
+          telemetry
+        );
       } else {
         // Clash T1 ranged volley or Clash T2+ engaged Close-Quarters volley (Melee Pit skips ALL ranged weapons!)
         if (engagementId === "clash") {
           const snapModelsA = poolA.models;
           const snapModelsB = poolB.models;
           if (isEngaged) {
-            resolveVolley(unitA, snapModelsA, poolA, unitB, poolB, { phase: "ranged", distance: 1, isEngaged: true, stationary: false, mods, oneShotUsed: usedA }, rng, telemetry);
-            resolveVolley(unitB, snapModelsB, poolB, unitA, poolA, { phase: "ranged", distance: 1, isEngaged: true, stationary: false, mods, oneShotUsed: usedB }, rng, telemetry);
+            resolveVolley(
+              unitA,
+              snapModelsA,
+              poolA,
+              unitB,
+              poolB,
+              { phase: "ranged", distance: 1, isEngaged: true, stationary: false, mods, oneShotUsed: usedA },
+              rng,
+              telemetry
+            );
+            resolveVolley(
+              unitB,
+              snapModelsB,
+              poolB,
+              unitA,
+              poolA,
+              { phase: "ranged", distance: 1, isEngaged: true, stationary: false, mods, oneShotUsed: usedB },
+              rng,
+              telemetry
+            );
           } else {
-            resolveVolley(unitA, snapModelsA, poolA, unitB, poolB, { phase: "ranged", distance, isEngaged: false, stationary: false, mods, oneShotUsed: usedA }, rng, telemetry);
-            resolveVolley(unitB, snapModelsB, poolB, unitA, poolA, { phase: "ranged", distance, isEngaged: false, stationary: false, mods, oneShotUsed: usedB }, rng, telemetry);
+            resolveVolley(
+              unitA,
+              snapModelsA,
+              poolA,
+              unitB,
+              poolB,
+              { phase: "ranged", distance, isEngaged: false, stationary: false, mods, oneShotUsed: usedA },
+              rng,
+              telemetry
+            );
+            resolveVolley(
+              unitB,
+              snapModelsB,
+              poolB,
+              unitA,
+              poolA,
+              { phase: "ranged", distance, isEngaged: false, stationary: false, mods, oneShotUsed: usedB },
+              rng,
+              telemetry
+            );
           }
         }
 
@@ -870,17 +857,33 @@ export function simulateDuelV2(sideA, sideB, options = {}) {
         if (isMeleeTurn && poolA.models > 0 && poolB.models > 0) {
           const ffA = Boolean(unitA?.traits?.fightsFirst);
           const ffB = Boolean(unitB?.traits?.fightsFirst);
-          const meleeCtxA = { phase: "melee", distance: 1, isEngaged: true, isChargeTurn, mods, oneShotUsed: usedA };
-          const meleeCtxB = { phase: "melee", distance: 1, isEngaged: true, isChargeTurn, mods, oneShotUsed: usedB };
+          const meleeCtxA = {
+            phase: "melee",
+            distance: 1,
+            isEngaged: true,
+            isChargeTurn,
+            mods,
+            oneShotUsed: usedA,
+          };
+          const meleeCtxB = {
+            phase: "melee",
+            distance: 1,
+            isEngaged: true,
+            isChargeTurn,
+            mods,
+            oneShotUsed: usedB,
+          };
 
           if (ffA && !ffB) {
             telemetry.fightsFirstEdges++;
             resolveVolley(unitA, poolA.models, poolA, unitB, poolB, meleeCtxA, rng, telemetry);
-            if (poolB.models > 0) resolveVolley(unitB, poolB.models, poolB, unitA, poolA, meleeCtxB, rng, telemetry);
+            if (poolB.models > 0)
+              resolveVolley(unitB, poolB.models, poolB, unitA, poolA, meleeCtxB, rng, telemetry);
           } else if (ffB && !ffA) {
             telemetry.fightsFirstEdges++;
             resolveVolley(unitB, poolB.models, poolB, unitA, poolA, meleeCtxB, rng, telemetry);
-            if (poolA.models > 0) resolveVolley(unitA, poolA.models, poolA, unitB, poolB, meleeCtxA, rng, telemetry);
+            if (poolA.models > 0)
+              resolveVolley(unitA, poolA.models, poolA, unitB, poolB, meleeCtxA, rng, telemetry);
           } else {
             const snapModelsA = poolA.models;
             const snapModelsB = poolB.models;

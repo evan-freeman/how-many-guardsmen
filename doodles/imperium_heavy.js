@@ -1,7 +1,7 @@
 // Bespoke Napkin / Flork doodles for Imperium super-heavy units & Primarch.
 // Zero external assets, zero embedded SVG markup labels (all words live in speech bubbles).
 
-import { INK, PAPER, groundShadow, xEye, spiralEye, bandaid, star, dizzyOrbit, bump, sweatDrop } from "./core.js";
+import { INK, PAPER, groundShadow, xEye, bandaid, star, dizzyOrbit, bump, sweatDrop } from "./core.js";
 
 const guilliman = {
   idleBubble: "CELL B4!",

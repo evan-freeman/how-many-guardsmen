@@ -2,18 +2,7 @@
 // Zero <text> elements inside idleDraw/koDraw so Side B horizontal flips stay clean.
 // Keep top-right (x: 92..232, y: 10..56) completely clear for the speech bubble.
 
-import {
-  INK,
-  PAPER,
-  groundShadow,
-  xEye,
-  spiralEye,
-  bandaid,
-  star,
-  dizzyOrbit,
-  bump,
-  sweatDrop,
-} from "./core.js";
+import { INK, groundShadow, xEye, spiralEye, bandaid, star, dizzyOrbit, bump, sweatDrop } from "./core.js";
 
 // Small helper for a 3-braid Votann beard with brass beads.
 function kinBeard(cx, topY, scale = 1, color = "#D97724", hi = "#F2A441") {

@@ -177,7 +177,7 @@ export function drawTorrentCone(ctx, x0, y0, x1, y1, u, color = "#ff7b2c", scale
 
   // Small ember/droplet puffs drifting outward
   for (let i = 0; i < 4; i++) {
-    const f = clamp(0.28 + i * 0.19 + (u * 0.35), 0.1, 1);
+    const f = clamp(0.28 + i * 0.19 + u * 0.35, 0.1, 1);
     const px = reach * f;
     const py = Math.sin(u * 20 + i * 2.3) * halfSpread * f * 0.65;
     const pr = (2.1 + (i % 2) * 1.3) * scale * (1 - u * 0.4);

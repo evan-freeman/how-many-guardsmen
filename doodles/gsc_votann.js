@@ -2,17 +2,7 @@
 // Zero <text> elements inside idleDraw/koDraw so Side B horizontal flips stay clean.
 // Keep top-right (x: 92..232, y: 10..56) completely clear for the speech bubble.
 
-import {
-  INK,
-  groundShadow,
-  xEye,
-  spiralEye,
-  bandaid,
-  star,
-  dizzyOrbit,
-  bump,
-  sweatDrop,
-} from "./core.js";
+import { INK, groundShadow, xEye, spiralEye, bandaid, dizzyOrbit, bump, sweatDrop } from "./core.js";
 
 // Mining pickaxe helper for the Neophyte Hybrid.
 function miningPick(x, y, rot = 0, scale = 1) {

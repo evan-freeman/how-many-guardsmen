@@ -69,8 +69,14 @@ function baseRadius(unit) {
 }
 
 const TITAN_IDS = new Set([
-  "warlord", "chaos_reaver", "gargantuan_squiggoth", "phantom_titan",
-  "hierophant", "warhound", "lord_of_skulls", "manta",
+  "warlord",
+  "chaos_reaver",
+  "gargantuan_squiggoth",
+  "phantom_titan",
+  "hierophant",
+  "warhound",
+  "lord_of_skulls",
+  "manta",
 ]);
 
 function isTitanSilhouette(unit) {
@@ -109,8 +115,20 @@ function normalizeTimeline(duel, countA, countB) {
     const endB = win === "A" ? 0 : 0.45;
     return [
       { turn: 0, pctA: 1, pctB: 1, modelsA: countA, modelsB: countB },
-      { turn: 1, pctA: lerp(1, endA, 0.35), pctB: lerp(1, endB, 0.35), modelsA: countA * lerp(1, endA, 0.35), modelsB: countB * lerp(1, endB, 0.35) },
-      { turn: 2, pctA: lerp(1, endA, 0.7), pctB: lerp(1, endB, 0.7), modelsA: countA * lerp(1, endA, 0.7), modelsB: countB * lerp(1, endB, 0.7) },
+      {
+        turn: 1,
+        pctA: lerp(1, endA, 0.35),
+        pctB: lerp(1, endB, 0.35),
+        modelsA: countA * lerp(1, endA, 0.35),
+        modelsB: countB * lerp(1, endB, 0.35),
+      },
+      {
+        turn: 2,
+        pctA: lerp(1, endA, 0.7),
+        pctB: lerp(1, endB, 0.7),
+        modelsA: countA * lerp(1, endA, 0.7),
+        modelsB: countB * lerp(1, endB, 0.7),
+      },
       { turn: 3, pctA: endA, pctB: endB, modelsA: countA * endA, modelsB: countB * endB },
     ];
   }
@@ -373,10 +391,7 @@ function generateFormation(side, unit, count, timeline, rngSeed) {
 
 function getEngagementMode(matchup) {
   const raw =
-    matchup?.rules?.engagement ||
-    matchup?.duel?.engagement ||
-    matchup?.twist?.engagement ||
-    "clash";
+    matchup?.rules?.engagement || matchup?.duel?.engagement || matchup?.twist?.engagement || "clash";
   if (raw === "shootout" || raw === "melee" || raw === "clash") return raw;
   return "clash";
 }
@@ -392,11 +407,11 @@ function getPhaseLabel(mode, twist) {
 function getHasCover(matchup) {
   return Boolean(
     matchup?.rules?.modsA?.cover ||
-      matchup?.rules?.modsB?.cover ||
-      matchup?.rules?.mods?.cover ||
-      matchup?.twist?.mods?.cover ||
-      matchup?.duel?.modsA?.cover ||
-      matchup?.duel?.modsB?.cover
+    matchup?.rules?.modsB?.cover ||
+    matchup?.rules?.mods?.cover ||
+    matchup?.twist?.mods?.cover ||
+    matchup?.duel?.modsA?.cover ||
+    matchup?.duel?.modsB?.cover
   );
 }
 
@@ -563,10 +578,18 @@ function drawBattlefield(ctx, hasCover, mode, endState) {
   ctx.lineWidth = 1.5;
   const br = 12;
   ctx.beginPath();
-  ctx.moveTo(6, 6 + br); ctx.lineTo(6, 6); ctx.lineTo(6 + br, 6);
-  ctx.moveTo(LOGICAL_W - 6 - br, 6); ctx.lineTo(LOGICAL_W - 6, 6); ctx.lineTo(LOGICAL_W - 6, 6 + br);
-  ctx.moveTo(6, LOGICAL_H - 6 - br); ctx.lineTo(6, LOGICAL_H - 6); ctx.lineTo(6 + br, LOGICAL_H - 6);
-  ctx.moveTo(LOGICAL_W - 6 - br, LOGICAL_H - 6); ctx.lineTo(LOGICAL_W - 6, LOGICAL_H - 6); ctx.lineTo(LOGICAL_W - 6, LOGICAL_H - 6 - br);
+  ctx.moveTo(6, 6 + br);
+  ctx.lineTo(6, 6);
+  ctx.lineTo(6 + br, 6);
+  ctx.moveTo(LOGICAL_W - 6 - br, 6);
+  ctx.lineTo(LOGICAL_W - 6, 6);
+  ctx.lineTo(LOGICAL_W - 6, 6 + br);
+  ctx.moveTo(6, LOGICAL_H - 6 - br);
+  ctx.lineTo(6, LOGICAL_H - 6);
+  ctx.lineTo(6 + br, LOGICAL_H - 6);
+  ctx.moveTo(LOGICAL_W - 6 - br, LOGICAL_H - 6);
+  ctx.lineTo(LOGICAL_W - 6, LOGICAL_H - 6);
+  ctx.lineTo(LOGICAL_W - 6, LOGICAL_H - 6 - br);
   ctx.stroke();
 
   // Subtle side-wipe dim overlay after battle finishes
@@ -895,9 +918,13 @@ function drawProjectileVfx(ctx, kind, x0, y0, x1, y1, u, dir, rotSeed, accent) {
     const tx = lerp(x0, x1, tailU);
     const ty = lerp(y0, y1, tailU);
     const outerColor =
-      kind === "lasbeam" ? "#ff4d42" :
-      kind === "ion" ? "#38bdf8" :
-      kind === "volkanite" ? "#ff6b2c" : "#67e8f9";
+      kind === "lasbeam"
+        ? "#ff4d42"
+        : kind === "ion"
+          ? "#38bdf8"
+          : kind === "volkanite"
+            ? "#ff6b2c"
+            : "#67e8f9";
     ctx.lineCap = "round";
     ctx.strokeStyle = hexToRgba(outerColor, 0.38);
     ctx.lineWidth = kind === "railgun" ? 6.5 : kind === "volkanite" ? 4.4 : 3.6;
@@ -1108,24 +1135,6 @@ function drawProjectileVfx(ctx, kind, x0, y0, x1, y1, u, dir, rotSeed, accent) {
     ctx.lineTo(x, y);
     ctx.stroke();
   }
-  ctx.restore();
-}
-
-function drawMeleeSlash(ctx, x, y, dir, progress, color, scale = 1) {
-  if (progress < 0 || progress > 1) return;
-  const alpha = progress < 0.35 ? progress / 0.35 : 1 - (progress - 0.35) / 0.65;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate((dir > 0 ? 0 : Math.PI) + (progress - 0.5) * 0.85);
-  ctx.strokeStyle = hexToRgba(color, alpha * 0.9);
-  ctx.lineWidth = 2.6 * scale;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.arc(0, 0, 12 * scale, -0.82, 0.82);
-  ctx.stroke();
-  ctx.strokeStyle = `rgba(255,250,235,${alpha * 0.85})`;
-  ctx.lineWidth = 1.1 * scale;
-  ctx.stroke();
   ctx.restore();
 }
 
@@ -1413,8 +1422,8 @@ export function createBattleMap(containerEl, opts = {}) {
       lastRoundText = rText;
       if (typeof options.onRound === "function") options.onRound(dispR, maxR);
     }
-    let phaseLabel = "🎯 SHOOTOUT";
-    let phaseCls = "is-phase-shoot";
+    let phaseLabel;
+    let phaseCls;
     if (sim.mode === "shootout") {
       phaseLabel = "🎯 SHOOTOUT";
       phaseCls = "is-phase-shoot";
@@ -1433,7 +1442,10 @@ export function createBattleMap(containerEl, opts = {}) {
       phaseLabel = "⚡ CHARGING!";
       phaseCls = "is-phase-charge";
     } else {
-      phaseLabel = (sim.forceA.hasCloseQuarters || sim.forceB.hasCloseQuarters) ? "⚔️ MELEE · CLOSE-QUARTERS" : "⚔️ MELEE BRAWL";
+      phaseLabel =
+        sim.forceA.hasCloseQuarters || sim.forceB.hasCloseQuarters
+          ? "⚔️ MELEE · CLOSE-QUARTERS"
+          : "⚔️ MELEE BRAWL";
       phaseCls = "is-phase-melee";
     }
     const phaseKey = `${phaseCls}:${phaseLabel}`;
@@ -1476,8 +1488,7 @@ export function createBattleMap(containerEl, opts = {}) {
     // Emit deterministic projectiles & melee arcs from surviving tokens.
     const drawSideFire = (attacker, defender, liveAtkPos, liveDefPos, sideSeed) => {
       if (liveAtkPos.length === 0 || liveDefPos.length === 0) return;
-      const isMeleePhase =
-        mode === "melee" ? t >= 0.72 : mode === "clash" ? t >= 2.0 : false;
+      const isMeleePhase = mode === "melee" ? t >= 0.72 : mode === "clash" ? t >= 2.0 : false;
       const isChargeWindow = mode === "clash" && t >= 1.0 && t < 2.0;
       const rp = attacker.rangedProfile || getRangedProfile(attacker.unit);
       const mp = attacker.meleeProfile || getMeleeProfile(attacker.unit);
@@ -1503,7 +1514,13 @@ export function createBattleMap(containerEl, opts = {}) {
       }
 
       // Micro screen-shake on super-heavy railgun/volcano lance fire once per round while playing
-      if (playing && !isMeleePhase && (kind === "titan_beam" || kind === "railgun") && roundIdx !== lastShakeRound && roundFrac > 0.1) {
+      if (
+        playing &&
+        !isMeleePhase &&
+        (kind === "titan_beam" || kind === "railgun") &&
+        roundIdx !== lastShakeRound &&
+        roundFrac > 0.1
+      ) {
         lastShakeRound = roundIdx;
         triggerShake(kind === "titan_beam" ? 3.2 : 2.1, 210);
       }
@@ -1536,9 +1553,29 @@ export function createBattleMap(containerEl, opts = {}) {
             shotWasTorrent = shotKind === "torrent";
             if (u >= 0 && u <= 1) {
               if (shotWasTorrent) {
-                drawTorrentCone(ctx, src.x + src.tok.dir * src.tok.r * 0.45, src.y, dst.x + jitterX, dst.y + jitterY, u, rp.torrentColor, attacker.isBig ? 1.05 : 0.8);
+                drawTorrentCone(
+                  ctx,
+                  src.x + src.tok.dir * src.tok.r * 0.45,
+                  src.y,
+                  dst.x + jitterX,
+                  dst.y + jitterY,
+                  u,
+                  rp.torrentColor,
+                  attacker.isBig ? 1.05 : 0.8
+                );
               } else {
-                drawProjectileVfx(ctx, shotKind, src.x, src.y, dst.x + jitterX, dst.y + jitterY, u, src.tok.dir, rotSeed, attacker.accent);
+                drawProjectileVfx(
+                  ctx,
+                  shotKind,
+                  src.x,
+                  src.y,
+                  dst.x + jitterX,
+                  dst.y + jitterY,
+                  u,
+                  src.tok.dir,
+                  rotSeed,
+                  attacker.accent
+                );
               }
             }
           } else if (u >= 0 && u <= 1) {
@@ -1591,7 +1628,10 @@ export function createBattleMap(containerEl, opts = {}) {
         // Brief impact flash or AOE blast ring right as projectile or slash hits target
         const hitU = (roundFrac - (start + dur * 0.88)) / 0.18;
         if (hitU >= 0 && hitU <= 1) {
-          const isBlastImpact = !isMeleePhase && !shotWasTorrent && (rp.hasBlast || shotKind === "cannon" || shotKind === "titan_beam");
+          const isBlastImpact =
+            !isMeleePhase &&
+            !shotWasTorrent &&
+            (rp.hasBlast || shotKind === "cannon" || shotKind === "titan_beam");
           if (isBlastImpact) {
             drawBlastRing(
               ctx,
@@ -1611,7 +1651,13 @@ export function createBattleMap(containerEl, opts = {}) {
               dst.x,
               dst.y,
               hitU,
-              shotWasTorrent ? rp.torrentColor : shotKind === "gauss" ? "#58C472" : shotKind === "plasma" || shotKind === "ion" ? "#60A5FA" : "#FFE066",
+              shotWasTorrent
+                ? rp.torrentColor
+                : shotKind === "gauss"
+                  ? "#58C472"
+                  : shotKind === "plasma" || shotKind === "ion"
+                    ? "#60A5FA"
+                    : "#FFE066",
               shotKind === "cannon" || shotKind === "titan_beam"
             );
           }
@@ -1657,12 +1703,15 @@ export function createBattleMap(containerEl, opts = {}) {
 
     const collectForce = (force, liveModels, pct, outAlive) => {
       const clampedLive =
-        finished && force.side !== sim.winner && sim.winner !== "draw" && !sim.endedByTime
-          ? 0
-          : liveModels;
+        finished && force.side !== sim.winner && sim.winner !== "draw" && !sim.endedByTime ? 0 : liveModels;
       for (const tok of force.tokens) {
         const st = computeTokenState(tok, clampedLive, force.count, pct);
-        const pos = tokenPosAt(tok, st.alive ? t : Math.min(t, tok.deathTurn), sim.mode, isMoving || st.alive);
+        const pos = tokenPosAt(
+          tok,
+          st.alive ? t : Math.min(t, tok.deathTurn),
+          sim.mode,
+          isMoving || st.alive
+        );
         if (st.alive) {
           outAlive.push({ tok, x: pos.x, y: pos.y, st });
         } else {
@@ -1708,11 +1757,7 @@ export function createBattleMap(containerEl, opts = {}) {
     if (finished) {
       const winName = sim.winner === "A" ? sim.nameA : sim.winner === "B" ? sim.nameB : "";
       const badge =
-        sim.winner === "draw"
-          ? "DRAW"
-          : sim.endedByTime
-            ? `${winName} · DECISION`
-            : `${winName} WINS!`;
+        sim.winner === "draw" ? "DRAW" : sim.endedByTime ? `${winName} · DECISION` : `${winName} WINS!`;
       ctx.save();
       ctx.font = "800 10px 'JetBrains Mono', ui-monospace, monospace";
       const tw = ctx.measureText(badge).width + 18;
@@ -1801,15 +1846,25 @@ export function createBattleMap(containerEl, opts = {}) {
     endPulsePhase += dtSec;
 
     const rIdx = Math.floor(currentTurn);
-    const inMelee = sim.mode === "melee" ? currentTurn >= 0.72 : sim.mode === "clash" ? currentTurn >= 2.0 : false;
+    const inMelee =
+      sim.mode === "melee" ? currentTurn >= 0.72 : sim.mode === "clash" ? currentTurn >= 2.0 : false;
     if (inMelee && !meleeSfxDone) {
       meleeSfxDone = true;
       if (canPlaySfx()) soundApi.playCounterSwipe?.();
       if (typeof options.onPhase === "function") options.onPhase("melee");
-    } else if (!inMelee && sim.mode !== "melee" && rIdx !== lastSoundRound && currentTurn < sim.maxTurn - 0.05) {
+    } else if (
+      !inMelee &&
+      sim.mode !== "melee" &&
+      rIdx !== lastSoundRound &&
+      currentTurn < sim.maxTurn - 0.05
+    ) {
       lastSoundRound = rIdx;
       if (canPlaySfx()) {
-        const proj = sim.forceA.hasRanged ? sim.forceA.projectile : sim.forceB.hasRanged ? sim.forceB.projectile : null;
+        const proj = sim.forceA.hasRanged
+          ? sim.forceA.projectile
+          : sim.forceB.hasRanged
+            ? sim.forceB.projectile
+            : null;
         if (proj) soundApi.playVolley?.(proj, 3);
       }
     }
@@ -1947,8 +2002,12 @@ export function createBattleMap(containerEl, opts = {}) {
     const forceA = generateFormation("A", sideA.unit, countA, timeline, seed ^ 0x11111111);
     const forceB = generateFormation("B", sideB.unit, countB, timeline, seed ^ 0x22222222);
 
-    const rawNameA = String(sideA.unit?.shortName || sideA.unit?.name || "A").trim().toUpperCase();
-    const rawNameB = String(sideB.unit?.shortName || sideB.unit?.name || "B").trim().toUpperCase();
+    const rawNameA = String(sideA.unit?.shortName || sideA.unit?.name || "A")
+      .trim()
+      .toUpperCase();
+    const rawNameB = String(sideB.unit?.shortName || sideB.unit?.name || "B")
+      .trim()
+      .toUpperCase();
 
     sim = {
       forceA,

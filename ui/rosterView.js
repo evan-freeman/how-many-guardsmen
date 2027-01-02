@@ -1,10 +1,9 @@
 // Interactive 72-unit Roster & Dossier modal (?roster=1).
 import { UNITS, BOSS_IDS } from "../data.js";
-import { getUnitById, fmtNum, fmtUSD } from "../engine.js";
+import { getUnitById, fmtNum } from "../engine.js";
 import { renderDoodleSVG, getUnitHeightIn, ensureAllDoodlesLoaded } from "../doodles.js";
-import { sound } from "../audio.js";
 import { $, escHtml, extractBubble, formatHeightLabel } from "./dom.js";
-import { buildUnitBadges } from "./badges.js";
+import { buildUnitBadges, renderDossierWeaponHTML } from "./badges.js";
 import { isAboutModalOpen, closeAboutModal } from "./aboutModal.js";
 
 function unitMatchesRosterTier(u, tierFilter) {
@@ -12,14 +11,17 @@ function unitMatchesRosterTier(u, tierFilter) {
   const isBoss = BOSS_IDS.includes(u.id);
   if (tierFilter === "boss") return isBoss;
   if (tierFilter === "big") return Boolean(u.isBig && !isBoss);
-  if (tierFilter === "elite") return Boolean(!u.isBig && (u.tier === "elite" || u.tier === "hero" || u.unique));
+  if (tierFilter === "elite")
+    return Boolean(!u.isBig && (u.tier === "elite" || u.tier === "hero" || u.unique));
   if (tierFilter === "troop") return Boolean(!u.isBig && (u.tier === "horde" || u.tier === "troop"));
   return true;
 }
 
 function unitSearchBlob(u) {
   const wNames = [...(u.ranged || []), ...(u.melee || [])].map((w) => w.name).join(" ");
-  const badges = buildUnitBadges(u, "clash", null, true, 99).map((b) => `${b.label} ${b.title}`).join(" ");
+  const badges = buildUnitBadges(u, "clash", null, true, 99)
+    .map((b) => `${b.label} ${b.title}`)
+    .join(" ");
   return `${u.name} ${u.shortName} ${u.plural} ${u.faction} ${u.epicTitle || ""} ${u.id} ${wNames} ${badges}`.toLowerCase();
 }
 
@@ -134,7 +136,9 @@ export async function renderRoster(initialUnitId = null) {
         sorted.sort((a, b) => a.name.localeCompare(b.name));
         break;
       case "faction-asc":
-        sorted.sort((a, b) => a.faction.localeCompare(b.faction) || a.pts - b.pts || a.name.localeCompare(b.name));
+        sorted.sort(
+          (a, b) => a.faction.localeCompare(b.faction) || a.pts - b.pts || a.name.localeCompare(b.name)
+        );
         break;
       case "pts-asc":
       default:
@@ -148,13 +152,14 @@ export async function renderRoster(initialUnitId = null) {
     rState.filtered = getFilteredUnits();
     countEl.textContent = `${rState.filtered.length} / ${UNITS.length} units`;
     emptyEl.classList.toggle("hidden", rState.filtered.length > 0);
-    gridEl.innerHTML = rState.filtered.map((u) => {
-      const isBoss = BOSS_IDS.includes(u.id);
-      const hStr = formatHeightLabel(u, getUnitHeightIn);
-      const idleSvg = renderDoodleSVG(u.id, "A", "idle");
-      const badges = buildUnitBadges(u, "clash", null, false, 3);
-      const invShort = u.invuln ? `/${u.invuln}++` : "";
-      return `
+    gridEl.innerHTML = rState.filtered
+      .map((u) => {
+        const isBoss = BOSS_IDS.includes(u.id);
+        const hStr = formatHeightLabel(u, getUnitHeightIn);
+        const idleSvg = renderDoodleSVG(u.id, "A", "idle");
+        const badges = buildUnitBadges(u, "clash", null, false, 3);
+        const invShort = u.invuln ? `/${u.invuln}++` : "";
+        return `
         <button type="button" class="roster-card ${isBoss ? "is-boss" : ""}" data-unit-id="${escHtml(u.id)}" style="--unit-accent:${escHtml(u.accent || "#D4A843")};" aria-label="View stats and art for ${escHtml(u.name)}">
           <div class="roster-card-top font-mono-num">
             <span class="roster-pts-pill">${fmtNum(u.pts)} PTS</span>
@@ -173,7 +178,8 @@ export async function renderRoster(initialUnitId = null) {
             <span class="roster-cta-arrow font-display">STATS &rarr;</span>
           </div>
         </button>`;
-    }).join("");
+      })
+      .join("");
   }
 
   function updateModalUrl(unitId) {
@@ -211,7 +217,8 @@ export async function renderRoster(initialUnitId = null) {
 
     const allBadges = buildUnitBadges(u, "clash", null, true, 99);
     const invVal = u.invuln ? `${u.invuln}++` : "—";
-    const invSub = u.invuln && u.invulnRangedOnly ? "Ranged" : u.invuln && u.invulnScope === "melee" ? "Melee" : "";
+    const invSub =
+      u.invuln && u.invulnRangedOnly ? "Ranged" : u.invuln && u.invulnScope === "melee" ? "Melee" : "";
     const dmgModVal = u.dmgMod === "halve" ? "½ DMG" : u.dmgMod === "minus1" ? "-1 DMG" : "";
     const perModel = u.boxPrice / Math.max(1, u.boxSize);
     const ptsPerDollar = perModel > 0 ? u.pts / perModel : 0;
@@ -392,9 +399,8 @@ export async function renderRoster(initialUnitId = null) {
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       const navList = rState.filtered.some((item) => item.id === rState.selectedId) ? rState.filtered : UNITS;
       const idx = navList.findIndex((item) => item.id === rState.selectedId);
-      const nextIdx = e.key === "ArrowRight"
-        ? (idx + 1) % navList.length
-        : (idx - 1 + navList.length) % navList.length;
+      const nextIdx =
+        e.key === "ArrowRight" ? (idx + 1) % navList.length : (idx - 1 + navList.length) % navList.length;
       openModal(navList[nextIdx].id, false);
     }
   });
@@ -404,4 +410,3 @@ export async function renderRoster(initialUnitId = null) {
     openModal(initialUnitId, true);
   }
 }
-

@@ -148,7 +148,10 @@ function pickPrimaryProfile(unit, comp) {
   // Composite named centerpiece: Szarekh carries the unit statline; Triarchal Menhirs are ablative companion models.
   if (unit.id === "the-silent-king") {
     const szarekh = profiles.find((p) => norm(p.name).includes("szarekh")) || profiles[0];
-    return { profile: szarekh, note: "Primary Szarekh profile (unit includes 2x Triarchal Menhir, 5W each)." };
+    return {
+      profile: szarekh,
+      note: "Primary Szarekh profile (unit includes 2x Triarchal Menhir, 5W each).",
+    };
   }
 
   const stock = comp?.loadout?.stock || [];
@@ -161,7 +164,11 @@ function pickPrimaryProfile(unit, comp) {
   const ranked = profiles
     .map((p) => ({
       profile: p,
-      isLeader: Boolean(p.is_leader_model) || /exarch|sergeant|klaivex|sorcerer|nob|leader|alpha|champion|bone.?ead|lead player/i.test(p.name || ""),
+      isLeader:
+        Boolean(p.is_leader_model) ||
+        /exarch|sergeant|klaivex|sorcerer|nob|leader|alpha|champion|bone.?ead|lead player/i.test(
+          p.name || ""
+        ),
       count: counts.get(norm(p.name)) || 0,
     }))
     .sort((a, b) => {
@@ -512,14 +519,21 @@ function applyDslNode(node, traits, contextScope = "all") {
     }
     case "roll-modifier": {
       const m = node.modifier || {};
-      if (contextScope === "melee" && m.roll === "hit" && m.operation === "subtract" && Number(m.value) >= 1 && node.target === "attacker") {
+      if (
+        contextScope === "melee" &&
+        m.roll === "hit" &&
+        m.operation === "subtract" &&
+        Number(m.value) >= 1 &&
+        node.target === "attacker"
+      ) {
         traits.minus1ToHitInMelee = true;
       }
       break;
     }
     case "re-roll": {
       const m = node.modifier || {};
-      const subset = m.subset === "ones" ? "ones" : m.subset === "failed" || m.subset === "all" ? "all" : null;
+      const subset =
+        m.subset === "ones" ? "ones" : m.subset === "failed" || m.subset === "all" ? "all" : null;
       if (!subset) break;
       if (m.roll === "hit") {
         const merged = mergeReroll(traits.rerollHit, traits.rerollHitScope, subset, contextScope);
@@ -537,7 +551,11 @@ function applyDslNode(node, traits, contextScope = "all") {
       if (m.what === "rolls" && Array.isArray(m.rolls) && m.rolls.includes("hit")) {
         traits.ignoreHitMods = true;
       }
-      if (m.what === "characteristics" && Array.isArray(m.stats) && (m.stats.includes("WS") || m.stats.includes("BS"))) {
+      if (
+        m.what === "characteristics" &&
+        Array.isArray(m.stats) &&
+        (m.stats.includes("WS") || m.stats.includes("BS"))
+      ) {
         traits.ignoreSkillMods = true;
       }
       break;
@@ -634,8 +652,12 @@ function parsePassiveTraits(unit, abilsMap, stockItemIds) {
   if (traits.minus1ToWoundIfSGtT) traits.traitLabels.push("-1 Wound (S>T)");
   if (traits.minus1ToHitInMelee) traits.traitLabels.push("-1 Hit (Melee)");
   if (traits.ignoreHitMods) traits.traitLabels.push("Ignore Hit Mods");
-  if (traits.rerollHit) traits.traitLabels.push(`RR ${traits.rerollHit === "ones" ? "1s" : "Hit"} (${traits.rerollHitScope})`);
-  if (traits.rerollWound) traits.traitLabels.push(`RR ${traits.rerollWound === "ones" ? "1s" : "Wound"} (${traits.rerollWoundScope})`);
+  if (traits.rerollHit)
+    traits.traitLabels.push(`RR ${traits.rerollHit === "ones" ? "1s" : "Hit"} (${traits.rerollHitScope})`);
+  if (traits.rerollWound)
+    traits.traitLabels.push(
+      `RR ${traits.rerollWound === "ones" ? "1s" : "Wound"} (${traits.rerollWoundScope})`
+    );
   if (traits.wargearInvuln > 0) traits.traitLabels.push(`WG ${traits.wargearInvuln}++`);
   if (traits.wargearWounds > 0) traits.traitLabels.push(`WG W${traits.wargearWounds}`);
 
@@ -672,7 +694,10 @@ function extractBaseMm(unit, override, v1Unit) {
     return { baseMm: Math.max(Number(b.width || 0), Number(b.length || 0)), baseSource: "40kdc-oval" };
   }
   if (v1Unit?.baseMm) {
-    return { baseMm: v1Unit.baseMm, baseSource: b?.shape === "hull" ? "v1-hull-fallback" : "v1-missing-fallback" };
+    return {
+      baseMm: v1Unit.baseMm,
+      baseSource: b?.shape === "hull" ? "v1-hull-fallback" : "v1-missing-fallback",
+    };
   }
   return { baseMm: 32, baseSource: "default" };
 }
@@ -680,11 +705,17 @@ function extractBaseMm(unit, override, v1Unit) {
 function scoreProductMatch(product, query) {
   const title = norm(product.title);
   const ptype = norm(product.product_type || "");
-  if (/(paint|spray|brush|primer|book|codex|novel|datacards|dice|transfer|bag|foam|magazine|white dwarf|starter set|combat patrol|battleforce|boarding patrol|task force|kill team:.*starter|bundle|terrain|card sleeve|index:|upgrade|sprue|bits|sponsons|accessories|pre-owned|used\b|painted)/i.test(title)) {
+  if (
+    /(paint|spray|brush|primer|book|codex|novel|datacards|dice|transfer|bag|foam|magazine|white dwarf|starter set|combat patrol|battleforce|boarding patrol|task force|kill team:.*starter|bundle|terrain|card sleeve|index:|upgrade|sprue|bits|sponsons|accessories|pre-owned|used\b|painted)/i.test(
+      title
+    )
+  ) {
     return -100;
   }
   if (ptype && /paint|book|supply|accessor/i.test(ptype)) return -50;
-  const qTokens = norm(query).split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+  const qTokens = norm(query)
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 2);
   let score = 0;
   if (title.includes(norm(query))) score += 20;
   for (const t of qTokens) {
@@ -716,7 +747,13 @@ async function fetchRetailMsrp(query) {
       .sort((a, b) => b.score - a.score);
     const best = ranked[0];
     if (best.score < 8) {
-      return { query, status: "low-confidence", topTitle: best.p.title, score: round(best.score, 2), msrp: null };
+      return {
+        query,
+        status: "low-confidence",
+        topTitle: best.p.title,
+        score: round(best.score, 2),
+        msrp: null,
+      };
     }
     const compareAt = parseFloat(best.p.compare_at_price || best.p.compare_at_price_max || "0");
     const sale = parseFloat(best.p.price || best.p.price_max || "0");
@@ -747,7 +784,15 @@ async function fetchRetailMsrp(query) {
 }
 
 function assertZeroGwProse(roster) {
-  const forbiddenKeys = new Set(["description", "rules_text", "flavor", "lore", "ability_text", "text", "html"]);
+  const forbiddenKeys = new Set([
+    "description",
+    "rules_text",
+    "flavor",
+    "lore",
+    "ability_text",
+    "text",
+    "html",
+  ]);
   let violations = 0;
   const walk = (obj, trail) => {
     if (!obj || typeof obj !== "object") return;
@@ -810,11 +855,15 @@ async function main() {
       entries,
     };
     fs.writeFileSync(RETAIL_SNAPSHOT_PATH, JSON.stringify(retailSnapshot, null, 2) + "\n");
-    console.log(`Saved retail snapshot: ${hits} live MSRP hits, ${skippedManual} manual FW, ${misses} misses/fallback`);
+    console.log(
+      `Saved retail snapshot: ${hits} live MSRP hits, ${skippedManual} manual FW, ${misses} misses/fallback`
+    );
   }
 
   const dc = load40kdc(sourceDir);
-  console.log(`Loaded 40kdc-data (${dc.sha.slice(0, 7)}): ${dc.units.length} units, ${dc.weapons.size} weapons, ${dc.comps.size} comps, ${dc.abils.size} abilities`);
+  console.log(
+    `Loaded 40kdc-data (${dc.sha.slice(0, 7)}): ${dc.units.length} units, ${dc.weapons.size} weapons, ${dc.comps.size} comps, ${dc.abils.size} abilities`
+  );
 
   const byName = new Map();
   for (const u of dc.units) {
@@ -869,7 +918,8 @@ async function main() {
       summary.wargearInvulns++;
     }
     let invulnScope = "all";
-    let invulnSource = traits.wargearInvuln > 0 && invuln === traits.wargearInvuln ? "40kdc-wargear-dsl" : "40kdc-profile";
+    let invulnSource =
+      traits.wargearInvuln > 0 && invuln === traits.wargearInvuln ? "40kdc-wargear-dsl" : "40kdc-profile";
     if (ov.invuln !== undefined) {
       invuln = ov.invuln;
       invulnScope = ov.invulnScope || "all";
@@ -890,7 +940,8 @@ async function main() {
     const boxSize =
       ov.boxSize ??
       KNOWN_BOX_SIZES[s.id] ??
-      (v1Unit?.boxSize || (dcUnit.model_count?.min === 1 && dcUnit.model_count?.max === 1 ? 1 : ptsTier.rawModels));
+      (v1Unit?.boxSize ||
+        (dcUnit.model_count?.min === 1 && dcUnit.model_count?.max === 1 ? 1 : ptsTier.rawModels));
 
     // MSRP resolution: manual override > live retail snapshot > v1 fallback
     const retailEntry = retailSnapshot.entries?.[s.id];

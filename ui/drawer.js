@@ -1,18 +1,22 @@
 // MathHammer Cogitator drawer: Dossier/Math/Receipt, Battle Map, Stats/Archive, Sandbox.
 import { UNITS, ENGAGEMENTS, PAINT_PACES } from "../data.js";
-import {
-  getUnitById, defaultMods, computeDuelEconomy, engagementInfo,
-  fmtNum, fmtUSD, fmtPct, fmtHours, clamp,
-} from "../engine.js";
+import { getUnitById, computeDuelEconomy, fmtNum, fmtUSD, fmtPct, fmtHours, clamp } from "../engine.js";
 import { DOODLE_IDS } from "../doodles.js";
 import { sound } from "../audio.js";
 import { simClient } from "../simClient.js";
 import { loadCareerStats, getArchiveEntries } from "../storage.js";
 import { createBattleMap } from "../battlemap.js";
-import { $, escHtml } from "./dom.js";
-import { formatWeaponKeywords } from "./badges.js";
+import { buildChallengeUrl } from "../share.js";
+import { $, escHtml, copyText } from "./dom.js";
+import { renderDossierWeaponHTML } from "./badges.js";
 
-export function createDrawerController({ state, currentMatch, loadDailyDate, renderReveal, getInlineBattleMap }) {
+export function createDrawerController({
+  state,
+  currentMatch,
+  loadDailyDate,
+  renderReveal,
+  getInlineBattleMap,
+}) {
   let battleMap = null;
   let battleMapDuelRef = null;
   let battleMapSourceKey = "";
@@ -76,40 +80,33 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
     else renderSandboxTab();
   }
 
-  function renderDossierWeaponHTML(w, skillLabel) {
-    const kws = formatWeaponKeywords(w);
-    const atkTxt = `${w.attacks}${w.rf ? ` (+RF${w.rf})` : ""}`;
-    const hitTxt = w.torrent ? "Auto" : `${skillLabel} ${w.skill}+`;
-    const apTxt = w.ap > 0 ? `AP-${w.ap}` : "AP0";
-    return `
-      <div class="dossier-weapon">
-        <div class="dossier-weapon-name">${w.name}</div>
-        <div class="dossier-weapon-stats font-mono-num">A${atkTxt} · ${hitTxt} · S${w.s} · ${apTxt} · D${w.dmg}</div>
-        ${kws.length ? `<div class="dossier-kw font-mono-num">${kws.join(" · ")}</div>` : ""}
-      </div>`;
-  }
-
   function renderDossierSideHTML(side, sideKey, engagement) {
     const u = side.unit;
     const meleeOnlyInv = u.invulnScope === "melee";
-    const invActive = u.invuln > 0 && !(u.invulnRangedOnly && engagement === "melee") && !(meleeOnlyInv && engagement === "shootout");
-    const invTag = u.invuln > 0
-      ? `${u.invuln}++${u.invulnRangedOnly ? (invActive ? " (Ranged)" : " (Off in melee)") : meleeOnlyInv ? (invActive ? " (Melee)" : " (Off at range)") : ""}`
-      : "";
+    const invActive =
+      u.invuln > 0 &&
+      !(u.invulnRangedOnly && engagement === "melee") &&
+      !(meleeOnlyInv && engagement === "shootout");
+    const invTag =
+      u.invuln > 0
+        ? `${u.invuln}++${u.invulnRangedOnly ? (invActive ? " (Ranged)" : " (Off in melee)") : meleeOnlyInv ? (invActive ? " (Melee)" : " (Off at range)") : ""}`
+        : "";
     const dmgTag = u.dmgMod === "halve" ? "½D" : u.dmgMod === "minus1" ? "-1D" : "";
 
-    const rangedHTML = u.ranged.length > 0 && engagement !== "melee"
-      ? `<div class="dossier-weapon-group">
+    const rangedHTML =
+      u.ranged.length > 0 && engagement !== "melee"
+        ? `<div class="dossier-weapon-group">
            <div class="dossier-sec-lbl">Ranged Weapons (${u.ranged.length})</div>
            ${u.ranged.map((w) => renderDossierWeaponHTML(w, "BS")).join("")}
          </div>`
-      : "";
-    const meleeHTML = u.melee.length > 0 && engagement !== "shootout"
-      ? `<div class="dossier-weapon-group">
+        : "";
+    const meleeHTML =
+      u.melee.length > 0 && engagement !== "shootout"
+        ? `<div class="dossier-weapon-group">
            <div class="dossier-sec-lbl">Melee Weapons (${u.melee.length})</div>
            ${u.melee.map((w) => renderDossierWeaponHTML(w, "WS")).join("")}
          </div>`
-      : "";
+        : "";
 
     return `
       <div class="dossier-unit ${sideKey === "B" ? "is-b" : ""}">
@@ -129,18 +126,36 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
 
   function renderWeaponFunnelHTML(label, evalW, targetUnit) {
     const steps = [
-      { lbl: evalW.hitReq === 0 ? "Hits (Auto)" : `Hits (${evalW.hitReq}+)`, p: evalW.pAnyHit, color: "#D4A843" },
-      { lbl: `Wounds (${evalW.woundReq}+${evalW.lethal ? " · Lethal" : ""})`, p: Math.min(1, evalW.evWoundsTotal), color: "#E07B2C" },
-      { lbl: `Unsaved (${evalW.effSv > 6 ? "No sv" : evalW.effSv + "+" + (evalW.usedInvuln ? " inv" : "")})`, p: Math.min(1, evalW.evUnsaved), color: "#C8322B" },
-      { lbl: `Past FNP (${targetUnit.fnp > 0 ? targetUnit.fnp + "+++" : "None"})`, p: Math.min(1, evalW.evDmgPerAttack), color: "#58C472" },
+      {
+        lbl: evalW.hitReq === 0 ? "Hits (Auto)" : `Hits (${evalW.hitReq}+)`,
+        p: evalW.pAnyHit,
+        color: "#D4A843",
+      },
+      {
+        lbl: `Wounds (${evalW.woundReq}+${evalW.lethal ? " · Lethal" : ""})`,
+        p: Math.min(1, evalW.evWoundsTotal),
+        color: "#E07B2C",
+      },
+      {
+        lbl: `Unsaved (${evalW.effSv > 6 ? "No sv" : evalW.effSv + "+" + (evalW.usedInvuln ? " inv" : "")})`,
+        p: Math.min(1, evalW.evUnsaved),
+        color: "#C8322B",
+      },
+      {
+        lbl: `Past FNP (${targetUnit.fnp > 0 ? targetUnit.fnp + "+++" : "None"})`,
+        p: Math.min(1, evalW.evDmgPerAttack),
+        color: "#58C472",
+      },
     ];
     return `
       <div class="funnel-col">
         <div style="font-size:0.74rem; font-weight:700; color:var(--parchment);">${label}</div>
         <div style="font-size:0.68rem; color:var(--muted); margin-bottom:2px;">${evalW.weapon.name} (S${evalW.weapon.s} AP-${evalW.weapon.ap} D${evalW.weapon.dmg})</div>
-        ${steps.map((st, idx) => {
-          const wPct = st.p <= 0 ? 0 : idx === 0 ? Math.min(100, st.p * 100) : Math.max(4, Math.min(100, st.p * 100));
-          return `
+        ${steps
+          .map((st, idx) => {
+            const wPct =
+              st.p <= 0 ? 0 : idx === 0 ? Math.min(100, st.p * 100) : Math.max(4, Math.min(100, st.p * 100));
+            return `
             <div class="funnel-row">
               <div style="display:flex; justify-content:space-between;">
                 <span style="color:var(--muted);">${st.lbl}</span>
@@ -148,7 +163,8 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
               </div>
               <div class="funnel-bar"><div class="funnel-fill" style="width:${wPct}%; background:${st.color};"></div></div>
             </div>`;
-        }).join("")}
+          })
+          .join("")}
       </div>`;
   }
 
@@ -157,7 +173,8 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
     if (!aw) return "";
     const rowFor = (phase, ev) => {
       if (!ev?.weapon) return "";
-      const spw = Number.isFinite(ev.shotsPerWound) && ev.shotsPerWound < 999 ? `${ev.shotsPerWound.toFixed(1)}` : "∞";
+      const spw =
+        Number.isFinite(ev.shotsPerWound) && ev.shotsPerWound < 999 ? `${ev.shotsPerWound.toFixed(1)}` : "∞";
       const tags = [];
       if (ev.lethal) tags.push("Lethal");
       if (ev.sustained) tags.push("Sust");
@@ -175,10 +192,9 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
     };
     const col = (title, isB, rangedArr, meleeObj) => {
       const rList = Array.isArray(rangedArr) ? rangedArr : [];
-      const items = [
-        ...rList.map((e) => rowFor("RNG", e)),
-        meleeObj ? rowFor("MEL", meleeObj) : "",
-      ].filter(Boolean);
+      const items = [...rList.map((e) => rowFor("RNG", e)), meleeObj ? rowFor("MEL", meleeObj) : ""].filter(
+        Boolean
+      );
       if (!items.length) return "";
       return `
         <div class="aw-col ${isB ? "is-b" : ""}">
@@ -247,9 +263,10 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
     const rawDelta = Number(duel.insights?.firstTurnDelta);
     const delta = Number.isFinite(rawDelta) ? rawDelta : 0;
     const deltaPct = Math.round(Math.abs(delta) * 100);
-    const deltaPill = deltaPct >= 14
-      ? `<span class="delta-warn-pill font-mono-num">⚠️ First-turn swing: ${delta > 0 ? "+" : "-"}${deltaPct}%</span>`
-      : "";
+    const deltaPill =
+      deltaPct >= 14
+        ? `<span class="delta-warn-pill font-mono-num">⚠️ First-turn swing: ${delta > 0 ? "+" : "-"}${deltaPct}%</span>`
+        : "";
 
     container.innerHTML = `
       <div class="insight-card">
@@ -313,7 +330,12 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <h3>Combat Telemetry &amp; Hobby Logistics</h3>
           <div class="pace-btns">
-            ${Object.entries(PAINT_PACES).map(([k, v]) => `<button type="button" class="pace-btn ${state.paintPace === k ? "active" : ""}" data-pace="${k}">${v.label.split(" ")[0]}</button>`).join("")}
+            ${Object.entries(PAINT_PACES)
+              .map(
+                ([k, v]) =>
+                  `<button type="button" class="pace-btn ${state.paintPace === k ? "active" : ""}" data-pace="${k}">${v.label.split(" ")[0]}</button>`
+              )
+              .join("")}
           </div>
         </div>
         <table class="cmp-table font-mono-num">
@@ -415,9 +437,7 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
 
     const srcKey = isSandbox ? "sandbox" : "arena";
     const sameTarget = Boolean(
-      battleMap &&
-      battleMapDuelRef === target.duel &&
-      battleMapSourceKey === srcKey
+      battleMap && battleMapDuelRef === target.duel && battleMapSourceKey === srcKey
     );
     if (sameTarget) return;
 
@@ -468,15 +488,18 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
       <div class="nerd-card">
         <h3>Past Days Archive (Live Streak Safe)</h3>
         <div class="archive-list">
-          ${entries.map((ent) => {
-            const isCurrent = state.mode === "daily" && state.activeDateStr === ent.dateStr;
-            const status = ent.run?.completed
-              ? `✅ ${ent.run.cleared}/5`
-              : ent.run?.picks?.filter(Boolean).length
-                ? `In progress (${ent.run.picks.filter(Boolean).length}/5)`
-                : ent.isVault ? "Vault Seed" : "Unplayed";
-            const tag = ent.isToday ? "TODAY" : ent.isVault ? "VAULT" : `DAY #${ent.dayNumber}`;
-            return `
+          ${entries
+            .map((ent) => {
+              const isCurrent = state.mode === "daily" && state.activeDateStr === ent.dateStr;
+              const status = ent.run?.completed
+                ? `✅ ${ent.run.cleared}/5`
+                : ent.run?.picks?.filter(Boolean).length
+                  ? `In progress (${ent.run.picks.filter(Boolean).length}/5)`
+                  : ent.isVault
+                    ? "Vault Seed"
+                    : "Unplayed";
+              const tag = ent.isToday ? "TODAY" : ent.isVault ? "VAULT" : `DAY #${ent.dayNumber}`;
+              return `
               <div class="archive-row ${isCurrent ? "is-active" : ""}">
                 <span class="archive-day-tag font-mono-num">${tag}</span>
                 <div>
@@ -485,7 +508,8 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
                 </div>
                 <button type="button" class="archive-play-btn font-display" data-archive-date="${ent.dateStr}" data-archive-flag="${ent.isToday ? "0" : "1"}">${isCurrent ? "ACTIVE" : "PLAY"}</button>
               </div>`;
-          }).join("")}
+            })
+            .join("")}
         </div>
       </div>
       <div class="stats-gallery-foot">
@@ -501,92 +525,6 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
         loadDailyDate(dateStr, isArch);
       });
     });
-  }
-
-  function drawDuelChart(canvas, duel, mode = "attrition") {
-    if (!canvas || !duel) return;
-    const rect = canvas.parentElement.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(rect.width * dpr);
-    canvas.height = Math.round(rect.height * dpr);
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, rect.width, rect.height);
-
-    const pad = { l: 42, r: 16, t: 14, b: 26 };
-    const plotW = Math.max(40, rect.width - pad.l - pad.r);
-    const plotH = Math.max(40, rect.height - pad.t - pad.b);
-    ctx.font = "10.5px 'JetBrains Mono', ui-monospace, monospace";
-
-    if (mode === "attrition") {
-      const tl = duel.turnTimeline;
-      const maxT = Math.max(1, tl.length - 1);
-      ctx.textAlign = "right";
-      ctx.textBaseline = "middle";
-      for (const p of [0, 0.5, 1]) {
-        const y = pad.t + plotH * (1 - p);
-        ctx.strokeStyle = "#2d323c";
-        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + plotW, y); ctx.stroke();
-        ctx.fillStyle = "#a6a094";
-        ctx.fillText(Math.round(p * 100) + "%", pad.l - 6, y);
-      }
-
-      const drawLine = (key, color) => {
-        ctx.beginPath();
-        tl.forEach((pt, idx) => {
-          const x = pad.l + (idx / maxT) * plotW;
-          const y = pad.t + plotH * (1 - clamp(pt[key], 0, 1));
-          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        });
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-      };
-      drawLine("pctA", "#D4A843");
-      drawLine("pctB", "#C8322B");
-
-      ctx.fillStyle = "#a6a094";
-      ctx.textBaseline = "top";
-      const step = Math.max(1, Math.ceil(tl.length / 7));
-      for (let i = 0; i < tl.length; i += step) {
-        const x = pad.l + (i / maxT) * plotW;
-        ctx.textAlign = i === 0 ? "left" : i === tl.length - 1 ? "right" : "center";
-        ctx.fillText(`R${i}`, x, pad.t + plotH + 6);
-      }
-    } else {
-      const hA = duel.winTurnHistA;
-      const hB = duel.winTurnHistB;
-      const len = Math.max(1, hA.length);
-      const maxP = Math.max(0.08, ...hA, ...hB);
-      const yMax = Math.min(1, maxP * 1.18);
-      ctx.textAlign = "right";
-      ctx.textBaseline = "middle";
-      for (const frac of [0, 0.5, 1]) {
-        const y = pad.t + plotH * (1 - frac);
-        ctx.strokeStyle = "#2d323c";
-        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + plotW, y); ctx.stroke();
-        ctx.fillStyle = "#a6a094";
-        ctx.fillText(Math.round(frac * yMax * 100) + "%", pad.l - 6, y);
-      }
-      const slot = plotW / len;
-      const bw = Math.max(3, Math.min(18, slot * 0.36));
-      ctx.textBaseline = "top";
-      ctx.textAlign = "center";
-      for (let i = 0; i < len; i++) {
-        const cx = pad.l + i * slot + slot / 2;
-        const ha = (hA[i] / yMax) * plotH;
-        const hb = (hB[i] / yMax) * plotH;
-        ctx.fillStyle = "#D4A843";
-        ctx.fillRect(cx - bw - 1, pad.t + plotH - ha, bw, ha);
-        ctx.fillStyle = "#C8322B";
-        ctx.fillRect(cx + 1, pad.t + plotH - hb, bw, hb);
-        if (len <= 8 || i % 2 === 0 || i === len - 1) {
-          ctx.fillStyle = "#a6a094";
-          ctx.fillText(`R${i + 1}`, cx, pad.t + plotH + 6);
-        }
-      }
-    }
   }
 
   // =========================================================================
@@ -651,7 +589,12 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
           </div>
           <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
             <div class="pace-btns" id="lab-eng-btns">
-              ${Object.values(ENGAGEMENTS).map((e) => `<button type="button" data-leng="${e.id}" class="pace-btn">${e.label.split(" ")[0]}</button>`).join("")}
+              ${Object.values(ENGAGEMENTS)
+                .map(
+                  (e) =>
+                    `<button type="button" data-leng="${e.id}" class="pace-btn">${e.label.split(" ")[0]}</button>`
+                )
+                .join("")}
             </div>
           </div>
           <div class="mod-pills" id="lab-mod-pills">
@@ -660,8 +603,14 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
         </div>
         <div id="lab-results" style="display:flex; flex-direction:column; gap:12px;"></div>`;
 
-      $("lab-unit-a").addEventListener("change", (e) => { lab.unitAId = e.target.value; updateSandboxResults(); });
-      $("lab-unit-b").addEventListener("change", (e) => { lab.unitBId = e.target.value; updateSandboxResults(); });
+      $("lab-unit-a").addEventListener("change", (e) => {
+        lab.unitAId = e.target.value;
+        updateSandboxResults();
+      });
+      $("lab-unit-b").addEventListener("change", (e) => {
+        lab.unitBId = e.target.value;
+        updateSandboxResults();
+      });
       const scheduleLabUpdate = () => {
         if (labDebounceTimer) clearTimeout(labDebounceTimer);
         labDebounceTimer = setTimeout(() => {
@@ -749,9 +698,10 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
     const reqId = ++lab.reqId;
     const uA = getUnitById(lab.unitAId);
     const uB = getUnitById(lab.unitBId);
-    const eng = lab.engagement === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0)
-      ? "clash"
-      : lab.engagement;
+    const eng =
+      lab.engagement === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0)
+        ? "clash"
+        : lab.engagement;
 
     const duel = await simClient.simulateDuelAsync(
       uA.id,
@@ -800,5 +750,106 @@ export function createDrawerController({ state, currentMatch, loadDailyDate, ren
     drawDuelChart($("lab-chart-canvas"), duel, "attrition");
   }
 
-  return { openNerdDrawer, closeNerdDrawer, switchNerdTab, renderNerdDrawer, renderRoundMathTab, destroyDrawerBattleMap, pauseMap: () => battleMap?.pause() };
+  return {
+    openNerdDrawer,
+    closeNerdDrawer,
+    switchNerdTab,
+    renderNerdDrawer,
+    renderRoundMathTab,
+    destroyDrawerBattleMap,
+    pauseMap: () => battleMap?.pause(),
+  };
+}
+
+export function drawDuelChart(canvas, duel, mode = "attrition") {
+  if (!canvas || !duel) return;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, rect.width, rect.height);
+
+  const pad = { l: 42, r: 16, t: 14, b: 26 };
+  const plotW = Math.max(40, rect.width - pad.l - pad.r);
+  const plotH = Math.max(40, rect.height - pad.t - pad.b);
+  ctx.font = "10.5px 'JetBrains Mono', ui-monospace, monospace";
+
+  if (mode === "attrition") {
+    const tl = duel.turnTimeline;
+    const maxT = Math.max(1, tl.length - 1);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (const p of [0, 0.5, 1]) {
+      const y = pad.t + plotH * (1 - p);
+      ctx.strokeStyle = "#2d323c";
+      ctx.beginPath();
+      ctx.moveTo(pad.l, y);
+      ctx.lineTo(pad.l + plotW, y);
+      ctx.stroke();
+      ctx.fillStyle = "#a6a094";
+      ctx.fillText(Math.round(p * 100) + "%", pad.l - 6, y);
+    }
+
+    const drawLine = (key, color) => {
+      ctx.beginPath();
+      tl.forEach((pt, idx) => {
+        const x = pad.l + (idx / maxT) * plotW;
+        const y = pad.t + plotH * (1 - clamp(pt[key], 0, 1));
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    };
+    drawLine("pctA", "#D4A843");
+    drawLine("pctB", "#C8322B");
+
+    ctx.fillStyle = "#a6a094";
+    ctx.textBaseline = "top";
+    const step = Math.max(1, Math.ceil(tl.length / 7));
+    for (let i = 0; i < tl.length; i += step) {
+      const x = pad.l + (i / maxT) * plotW;
+      ctx.textAlign = i === 0 ? "left" : i === tl.length - 1 ? "right" : "center";
+      ctx.fillText(`R${i}`, x, pad.t + plotH + 6);
+    }
+  } else {
+    const hA = duel.winTurnHistA;
+    const hB = duel.winTurnHistB;
+    const len = Math.max(1, hA.length);
+    const maxP = Math.max(0.08, ...hA, ...hB);
+    const yMax = Math.min(1, maxP * 1.18);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (const frac of [0, 0.5, 1]) {
+      const y = pad.t + plotH * (1 - frac);
+      ctx.strokeStyle = "#2d323c";
+      ctx.beginPath();
+      ctx.moveTo(pad.l, y);
+      ctx.lineTo(pad.l + plotW, y);
+      ctx.stroke();
+      ctx.fillStyle = "#a6a094";
+      ctx.fillText(Math.round(frac * yMax * 100) + "%", pad.l - 6, y);
+    }
+    const slot = plotW / len;
+    const bw = Math.max(3, Math.min(18, slot * 0.36));
+    ctx.textBaseline = "top";
+    ctx.textAlign = "center";
+    for (let i = 0; i < len; i++) {
+      const cx = pad.l + i * slot + slot / 2;
+      const ha = (hA[i] / yMax) * plotH;
+      const hb = (hB[i] / yMax) * plotH;
+      ctx.fillStyle = "#D4A843";
+      ctx.fillRect(cx - bw - 1, pad.t + plotH - ha, bw, ha);
+      ctx.fillStyle = "#C8322B";
+      ctx.fillRect(cx + 1, pad.t + plotH - hb, bw, hb);
+      if (len <= 8 || i % 2 === 0 || i === len - 1) {
+        ctx.fillStyle = "#a6a094";
+        ctx.fillText(`R${i + 1}`, cx, pad.t + plotH + 6);
+      }
+    }
+  }
 }

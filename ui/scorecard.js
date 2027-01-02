@@ -1,5 +1,5 @@
 // End-of-day Scorecard view, share links, and PNG export.
-import { getRankForScore, fmtNum, fmtUSD } from "../engine.js";
+import { getUnitById, getRankForScore, fmtNum, fmtUSD } from "../engine.js";
 import { renderDoodleSVG, ensureDoodlesLoaded, isDoodleLoaded } from "../doodles.js";
 import { buildChallengeUrl, shareOrDownloadScorecardPNG } from "../share.js";
 import { $, copyText } from "./dom.js";
@@ -19,19 +19,19 @@ export function createScorecardController({ state, currentMatch }) {
     const bossUnit = getUnitById(state.dungeonMeta.bossId || "warlord");
     const bossCleared = Boolean(bossItem?.result?.correct);
     const bossMatch = bossItem?.matchup;
-    const bossSide = bossMatch?.sideA?.unit?.id === bossUnit?.id
-      ? "A"
-      : bossMatch?.sideB?.unit?.id === bossUnit?.id
-        ? "B"
-        : null;
-    const bossWon = bossSide && bossMatch?.duel?.winner
-      ? bossMatch.duel.winner === bossSide
-      : !bossCleared;
+    const bossSide =
+      bossMatch?.sideA?.unit?.id === bossUnit?.id
+        ? "A"
+        : bossMatch?.sideB?.unit?.id === bossUnit?.id
+          ? "B"
+          : null;
+    const bossWon = bossSide && bossMatch?.duel?.winner ? bossMatch.duel.winner === bossSide : !bossCleared;
     return { results, total, cleared, rank, emojis, totalUsd, bossUnit, bossCleared, bossWon };
   }
 
   function renderScorecard() {
-    const { results, cleared, rank, emojis, totalUsd, bossUnit, bossCleared, bossWon } = getScorecardSummary();
+    const { results, cleared, rank, emojis, totalUsd, bossUnit, bossCleared, bossWon } =
+      getScorecardSummary();
     const meta = state.dungeonMeta;
 
     const scHeader = $("sc-header");
@@ -41,25 +41,28 @@ export function createScorecardController({ state, currentMatch }) {
     scDate.textContent = meta.dateStr;
     scHeader.appendChild(scDate);
     $("sc-total").textContent = `${cleared} / 5`;
-    $("sc-floors").textContent = cleared === 5
-      ? "PERFECT DUNGEON CLEAR!"
-      : `${cleared} ${cleared === 1 ? "FLOOR" : "FLOORS"} CLEARED`;
+    $("sc-floors").textContent =
+      cleared === 5 ? "PERFECT DUNGEON CLEAR!" : `${cleared} ${cleared === 1 ? "FLOOR" : "FLOORS"} CLEARED`;
     $("sc-rank").textContent = rank.title;
     $("sc-rank-quip").textContent = `"${rank.quip}"`;
     const subEl = $("sc-subnote");
-    if (subEl) subEl.textContent = state.isArchive ? "Archive run complete — does not affect today's streak." : "Everyone gets the same 5 duels today — come back tomorrow for a fresh set, or keep playing Endless below.";
+    if (subEl)
+      subEl.textContent = state.isArchive
+        ? "Archive run complete — does not affect today's streak."
+        : "Everyone gets the same 5 duels today — come back tomorrow for a fresh set, or keep playing Endless below.";
     $("sc-emojis").textContent = emojis;
 
     const bossBox = $("sc-boss-showcase");
     if (bossBox && bossUnit) {
       const mood = bossWon ? "victory" : "ko";
-      const bossLabel = bossWon && bossCleared
-        ? "👑 BOSS VICTORY"
-        : bossCleared
-          ? "👑 BOSS SLAIN"
-          : bossWon
-            ? "☠ BOSS SURVIVED"
-            : "☠ BOSS FALLEN";
+      const bossLabel =
+        bossWon && bossCleared
+          ? "👑 BOSS VICTORY"
+          : bossCleared
+            ? "👑 BOSS SLAIN"
+            : bossWon
+              ? "☠ BOSS SURVIVED"
+              : "☠ BOSS FALLEN";
       const renderBoss = () => {
         bossBox.innerHTML = `
         <div class="sc-boss-doodle ${bossCleared ? "is-ko" : "is-victory"}">${renderDoodleSVG(bossUnit.id, "B", mood)}</div>
@@ -70,7 +73,9 @@ export function createScorecardController({ state, currentMatch }) {
       };
       renderBoss();
       if (!isDoodleLoaded(bossUnit.id)) {
-        ensureDoodlesLoaded([bossUnit.id]).then(renderBoss).catch(() => {});
+        ensureDoodlesLoaded([bossUnit.id])
+          .then(renderBoss)
+          .catch(() => {});
       }
     }
 
@@ -79,12 +84,13 @@ export function createScorecardController({ state, currentMatch }) {
       plasticEl.textContent = `💸 TOTAL PLASTIC WITNESSED: ${fmtUSD(totalUsd)}`;
     }
 
-    $("sc-list").innerHTML = results.map((item) => {
-      const m = item.matchup;
-      if (!m) return "";
-      const econ = m.duel.economy;
-      const favPct = Math.round(m.duel.favoritePct * 100);
-      return `
+    $("sc-list").innerHTML = results
+      .map((item) => {
+        const m = item.matchup;
+        if (!m) return "";
+        const econ = m.duel.economy;
+        const favPct = Math.round(m.duel.favoritePct * 100);
+        return `
         <div class="scorecard-row">
           <span style="font-size:1.1rem;">${m.stage.isBoss && item.result.correct ? "👑" : item.result.emoji}</span>
           <div>
@@ -94,9 +100,9 @@ export function createScorecardController({ state, currentMatch }) {
           <span class="scorecard-cost-col font-mono-num" style="color:var(--muted); font-size:0.7rem;">${fmtUSD(econ.a.usd)} vs ${fmtUSD(econ.b.usd)}</span>
           <span class="font-mono-num" style="color:${item.result.correct ? "var(--auspex)" : "var(--crimson-bright)"}; font-weight:700;">${item.result.correct ? "WIN" : "MISS"}</span>
         </div>`;
-    }).join("");
+      })
+      .join("");
   }
-
 
   function copyDailyScore() {
     const { cleared, rank, emojis } = getScorecardSummary();
@@ -146,10 +152,14 @@ export function createScorecardController({ state, currentMatch }) {
         totalUsd,
       });
       btn.textContent = outcome === "shared" ? "SHARED! ✓" : "SAVED PNG! ✓";
-      setTimeout(() => { btn.textContent = prev; }, 1900);
+      setTimeout(() => {
+        btn.textContent = prev;
+      }, 1900);
     } catch {
       btn.textContent = "TRY AGAIN";
-      setTimeout(() => { btn.textContent = prev; }, 1700);
+      setTimeout(() => {
+        btn.textContent = prev;
+      }, 1700);
     }
   }
 
@@ -157,5 +167,11 @@ export function createScorecardController({ state, currentMatch }) {
   // DETAILS / NERD MODE DRAWER (MATH, BATTLE MAP, STATS & ARCHIVE, SANDBOX)
   // =========================================================================
 
-  return { getScorecardSummary, renderScorecard, copyDailyScore, copyCurrentChallengeLink, exportScorecardPNG };
+  return {
+    getScorecardSummary,
+    renderScorecard,
+    copyDailyScore,
+    copyCurrentChallengeLink,
+    exportScorecardPNG,
+  };
 }

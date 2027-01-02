@@ -5,11 +5,36 @@ import { sound } from "./audio.js";
 
 const PIPS = {
   1: [[0, 0]],
-  2: [[-0.27, -0.27], [0.27, 0.27]],
-  3: [[-0.27, -0.27], [0, 0], [0.27, 0.27]],
-  4: [[-0.27, -0.27], [0.27, -0.27], [-0.27, 0.27], [0.27, 0.27]],
-  5: [[-0.27, -0.27], [0.27, -0.27], [0, 0], [-0.27, 0.27], [0.27, 0.27]],
-  6: [[-0.27, -0.29], [0.27, -0.29], [-0.27, 0], [0.27, 0], [-0.27, 0.29], [0.27, 0.29]],
+  2: [
+    [-0.27, -0.27],
+    [0.27, 0.27],
+  ],
+  3: [
+    [-0.27, -0.27],
+    [0, 0],
+    [0.27, 0.27],
+  ],
+  4: [
+    [-0.27, -0.27],
+    [0.27, -0.27],
+    [-0.27, 0.27],
+    [0.27, 0.27],
+  ],
+  5: [
+    [-0.27, -0.27],
+    [0.27, -0.27],
+    [0, 0],
+    [-0.27, 0.27],
+    [0.27, 0.27],
+  ],
+  6: [
+    [-0.27, -0.29],
+    [0.27, -0.29],
+    [-0.27, 0],
+    [0.27, 0],
+    [-0.27, 0.29],
+    [0.27, 0.29],
+  ],
 };
 
 function d6() {
@@ -27,18 +52,7 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 export function createDiceTray(els) {
-  const {
-    panel,
-    canvas,
-    titleEl,
-    phaseEl,
-    hitsEl,
-    woundsEl,
-    savesEl,
-    dmgEl,
-    btnReroll,
-    btnFlip,
-  } = els;
+  const { panel, canvas, titleEl, phaseEl, hitsEl, woundsEl, savesEl, dmgEl, btnReroll, btnFlip } = els;
 
   const ctx = canvas.getContext("2d");
   let W = 680;
@@ -48,11 +62,9 @@ export function createDiceTray(els) {
   let rollToken = 0;
   let currentMatch = null;
   let currentSideKey = "A";
-  let currentEval = null;
   let rawDiceTotal = 0;
   let phase = "idle";
   let phaseWatermark = "";
-  let buttonsLocked = false;
 
   function getInset(w = W) {
     return w < 460 ? 5 : 6;
@@ -74,11 +86,7 @@ export function createDiceTray(els) {
     const cols = Math.ceil(safeCount / 2);
     const s = Math.max(
       18,
-      Math.min(
-        24,
-        Math.floor((usableH - gap) / 2),
-        Math.floor((usableW - (cols - 1) * gap) / cols)
-      )
+      Math.min(24, Math.floor((usableH - gap) / 2), Math.floor((usableW - (cols - 1) * gap) / cols))
     );
     return { inset, padX, padY, gap, s, cols, rows: Math.ceil(safeCount / cols) };
   }
@@ -90,7 +98,7 @@ export function createDiceTray(els) {
     const rect = parent.getBoundingClientRect();
     W = Math.max(260, Math.floor(rect.width));
     const mathOn = typeof document !== "undefined" && document.body?.classList.contains("math-mode");
-    H = W < 460 ? (mathOn ? 62 : 58) : (mathOn && window.innerHeight > 780 ? 74 : 64);
+    H = W < 460 ? (mathOn ? 62 : 58) : mathOn && window.innerHeight > 780 ? 74 : 64;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
@@ -107,10 +115,6 @@ export function createDiceTray(els) {
       });
     }
     draw();
-  }
-
-  function dieSize(count) {
-    return gridMetrics(count, W, H).s;
   }
 
   function layoutGrid(count) {
@@ -159,12 +163,10 @@ export function createDiceTray(els) {
     phase = "idle";
     phaseWatermark = "";
     currentMatch = null;
-    currentEval = null;
     panel.classList.add("hidden");
   }
 
   function setControlsLocked(locked) {
-    buttonsLocked = locked;
     if (btnReroll) btnReroll.disabled = locked || !currentMatch;
     if (btnFlip) btnFlip.disabled = locked || !currentMatch;
   }
@@ -281,7 +283,11 @@ export function createDiceTray(els) {
   }
 
   function escHtml(s) {
-    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
   function rollForSide(matchup, sideKey = "A", onDone = null) {
@@ -293,7 +299,6 @@ export function createDiceTray(els) {
     currentSideKey = sideKey === "B" ? "B" : "A";
     const side = currentSideKey === "A" ? matchup.sideA : matchup.sideB;
     const evalW = currentSideKey === "A" ? matchup.duel.funnels.a : matchup.duel.funnels.b;
-    currentEval = evalW;
 
     panel.classList.remove("hidden");
     rawDiceTotal = Math.max(1, Math.round(side.count * evalW.attacksPerModel));
@@ -489,9 +494,8 @@ export function createDiceTray(els) {
         }
         const critReq = Number.isFinite(evalW.critWoundReq) ? evalW.critWoundReq : 6;
         woundsEl.textContent = `${wounds}${devs > 0 ? ` (${devs}D)` : crits > 0 ? ` (${crits}×${critReq}+)` : ""}`;
-        phaseEl.textContent = evalW.effSv > 6
-          ? "NO SAVE!"
-          : `SAVES ${evalW.effSv}+${evalW.usedInvuln ? " INV" : ""}`;
+        phaseEl.textContent =
+          evalW.effSv > 6 ? "NO SAVE!" : `SAVES ${evalW.effSv}+${evalW.usedInvuln ? " INV" : ""}`;
         phaseWatermark = evalW.effSv > 6 ? "NO SAVE" : `SAVING ${evalW.effSv}+`;
       }
 
@@ -534,9 +538,8 @@ export function createDiceTray(els) {
           }
         }
         const dmgVal = Math.round(failed * evalW.evDmgPerUnsaved);
-        const scaled = rawDiceTotal > visibleCount
-          ? Math.round((dmgVal / visibleCount) * rawDiceTotal)
-          : dmgVal;
+        const scaled =
+          rawDiceTotal > visibleCount ? Math.round((dmgVal / visibleCount) * rawDiceTotal) : dmgVal;
         savesEl.textContent = evalW.effSv > 6 ? "NONE" : `${saved} sv`;
         dmgEl.textContent = `${dmgVal}${rawDiceTotal > visibleCount ? ` (~${scaled})` : ""}`;
         phaseEl.textContent = `${visibleCount}D6 · ${failed} UNSAVED`;

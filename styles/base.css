@@ -22,11 +22,14 @@
   --font-imperial: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
 }
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
   min-height: 100%;
@@ -45,7 +48,13 @@ body {
       transparent 10px
     );
   color: var(--parchment);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family:
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
   line-height: 1.35;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
@@ -62,7 +71,9 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-button, input, select {
+button,
+input,
+select {
   font-family: inherit;
 }
 
@@ -70,7 +81,10 @@ button {
   cursor: pointer;
 }
 
-button:focus-visible, input:focus-visible, select:focus-visible, [role="button"]:focus-visible {
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible {
   outline: 2px solid var(--brass);
   outline-offset: 2px;
 }
@@ -137,14 +151,26 @@ body:not(.math-mode) #vs-bounty:not(.is-daily) {
   background: var(--iron-deep);
   color: var(--brass-bright);
   border-radius: 2px;
-  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  clip-path: polygon(
+    5px 0,
+    calc(100% - 5px) 0,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 5px) 100%,
+    5px 100%,
+    0 calc(100% - 5px),
+    0 5px
+  );
   padding: 3px 10px;
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 0.14s, color 0.14s, border-color 0.14s;
+  transition:
+    background-color 0.14s,
+    color 0.14s,
+    border-color 0.14s;
 }
 
 .math-bar-btn:hover,
@@ -197,7 +223,9 @@ body:not(.math-mode) #vs-bounty:not(.is-daily) {
   color: var(--brass-bright);
   flex-shrink: 0;
   filter: drop-shadow(1px 2px 0 var(--ink));
-  transition: color 0.22s ease, filter 0.22s ease;
+  transition:
+    color 0.22s ease,
+    filter 0.22s ease;
 }
 
 .brand-text {
@@ -265,14 +293,25 @@ body.math-mode .app-tagline {
   align-items: center;
   justify-content: center;
   border-radius: 2px;
-  transition: background-color 0.14s, color 0.14s;
+  transition:
+    background-color 0.14s,
+    color 0.14s;
   white-space: nowrap;
 }
 
 .mode-pill.active {
   background: linear-gradient(180deg, #f0c965 0%, #c8962e 100%);
   color: var(--ink);
-  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  clip-path: polygon(
+    5px 0,
+    calc(100% - 5px) 0,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 5px) 100%,
+    5px 100%,
+    0 calc(100% - 5px),
+    0 5px
+  );
 }
 
 .score-plate {
@@ -282,7 +321,9 @@ body.math-mode .app-tagline {
   background: linear-gradient(180deg, #e0b857 0%, #b78a2b 100%);
   color: var(--ink);
   border: 2px solid var(--ink);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
   border-radius: 3px;
   padding: 3px 13px;
   font-size: 0.8rem;
@@ -296,9 +337,18 @@ body.math-mode .app-tagline {
 }
 
 @keyframes scoreBump {
-  0% { transform: scale(1); filter: brightness(1); }
-  40% { transform: scale(1.18); filter: brightness(1.22); }
-  100% { transform: scale(1); filter: brightness(1); }
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  40% {
+    transform: scale(1.18);
+    filter: brightness(1.22);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
 }
 
 .icon-btn {
@@ -316,7 +366,10 @@ body.math-mode .app-tagline {
   font-weight: 700;
   letter-spacing: 0.04em;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transition: border-color 0.14s, background-color 0.14s, color 0.14s;
+  transition:
+    border-color 0.14s,
+    background-color 0.14s,
+    color 0.14s;
   white-space: nowrap;
 }
 
@@ -350,7 +403,9 @@ body.math-mode .app-tagline {
   background: var(--brass-dim);
   border: 1px solid var(--ink);
   flex-shrink: 0;
-  transition: background 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .math-toggle-btn.active {
@@ -372,8 +427,12 @@ body[data-loading="true"] .portrait-slot:empty {
 }
 
 @keyframes napkinShimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 /* ==================== SLIM 5-FLOOR DUNGEON STEPPER ==================== */
@@ -402,7 +461,9 @@ body[data-loading="true"] .portrait-slot:empty {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: border-color 0.16s, background-color 0.16s;
+  transition:
+    border-color 0.16s,
+    background-color 0.16s;
 }
 
 .dungeon-node-name {
@@ -458,11 +519,19 @@ body[data-loading="true"] .portrait-slot:empty {
   display: inline-block;
   padding: 1px 9px;
   border-radius: 2px;
-  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  clip-path: polygon(
+    5px 0,
+    calc(100% - 5px) 0,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 5px) 100%,
+    5px 100%,
+    0 calc(100% - 5px),
+    0 5px
+  );
   background: var(--crimson);
   color: var(--parchment);
   border: 1.5px solid var(--ink);
   font-size: 0.72rem;
   font-weight: 700;
 }
-

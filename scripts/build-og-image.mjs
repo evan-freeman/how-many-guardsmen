@@ -12,10 +12,7 @@ const OUT_PATH = path.join(ROOT, "assets", "og-card.png");
 
 await ensureDoodlesLoaded(["cadian", "gargantuan_squiggoth"]);
 
-const leftSvg = renderDoodleSVG("cadian", "A", "idle").replace(
-  "<svg ",
-  '<svg width="310" height="310" '
-);
+const leftSvg = renderDoodleSVG("cadian", "A", "idle").replace("<svg ", '<svg width="310" height="310" ');
 const rightSvg = renderDoodleSVG("gargantuan_squiggoth", "B", "idle").replace(
   "<svg ",
   '<svg width="310" height="310" '

@@ -184,10 +184,14 @@
   }
   .card-stack.stack-swarm::after {
     transform: translate(4px, 4px);
-    box-shadow: 2px 2px 0 0 #776948, 2px 2px 0 1.5px var(--ink);
+    box-shadow:
+      2px 2px 0 0 #776948,
+      2px 2px 0 1.5px var(--ink);
   }
   .card-stack-b.stack-swarm::after {
-    box-shadow: 2px 2px 0 0 #380b08, 2px 2px 0 1.5px var(--ink);
+    box-shadow:
+      2px 2px 0 0 #380b08,
+      2px 2px 0 1.5px var(--ink);
   }
 
   .fighter-card {
@@ -272,7 +276,7 @@
     background: var(--napkin);
     overflow: hidden;
   }
-.doodle-svg {
+  .doodle-svg {
     width: 100%;
     height: 100%;
     max-height: 100%;
@@ -396,13 +400,19 @@
 
   .rubber-stamp.tier-victory,
   .rubber-stamp.tier-bullseye,
-  .rubber-stamp.tier-solid { --stamp-rot: -2deg; }
+  .rubber-stamp.tier-solid {
+    --stamp-rot: -2deg;
+  }
   .rubber-stamp.tier-close_call,
   .rubber-stamp.tier-sharp,
-  .rubber-stamp.tier-close { --stamp-rot: 2deg; }
+  .rubber-stamp.tier-close {
+    --stamp-rot: 2deg;
+  }
   .rubber-stamp.tier-wiped,
   .rubber-stamp.tier-off,
-  .rubber-stamp.tier-disastrous { --stamp-rot: -2.5deg; }
+  .rubber-stamp.tier-disastrous {
+    --stamp-rot: -2.5deg;
+  }
 
   .stamp-main {
     font-size: 1.02rem;
@@ -812,13 +822,19 @@
   }
   .rubber-stamp.tier-victory,
   .rubber-stamp.tier-bullseye,
-  .rubber-stamp.tier-solid { --stamp-rot: -2deg; }
+  .rubber-stamp.tier-solid {
+    --stamp-rot: -2deg;
+  }
   .rubber-stamp.tier-close_call,
   .rubber-stamp.tier-sharp,
-  .rubber-stamp.tier-close { --stamp-rot: 2deg; }
+  .rubber-stamp.tier-close {
+    --stamp-rot: 2deg;
+  }
   .rubber-stamp.tier-wiped,
   .rubber-stamp.tier-off,
-  .rubber-stamp.tier-disastrous { --stamp-rot: -2.5deg; }
+  .rubber-stamp.tier-disastrous {
+    --stamp-rot: -2.5deg;
+  }
   .stamp-main {
     font-size: 1.15rem;
     letter-spacing: 0.06em;
@@ -908,4 +924,3 @@
     display: inline;
   }
 }
-

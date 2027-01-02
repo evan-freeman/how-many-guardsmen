@@ -2,12 +2,13 @@
 .gitignore
 .gcloudignore
 .firebaserc
-.nojekyll
 .env*
 .venv/
 venv/
 __pycache__/
 *.pyc
+node_modules/
+package-lock.json
 .next/cache/
 node_modules/.cache/
 .cache/
@@ -18,4 +19,11 @@ coverage/
 *.tsbuildinfo
 README.md
 ROADMAP.md
+data/
 scripts/
+tests/
+.github/
+eslint.config.js
+.prettierrc.json
+.prettierignore
+assets/readme-hero.png

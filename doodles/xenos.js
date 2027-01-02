@@ -1,18 +1,7 @@
 // Bespoke Napkin / Flork sock-puppet doodles for Xenos factions.
 // Zero <text> elements inside idleDraw/koDraw so Side B horizontal flips stay clean.
 
-import {
-  INK,
-  PAPER,
-  groundShadow,
-  xEye,
-  spiralEye,
-  bandaid,
-  star,
-  dizzyOrbit,
-  bump,
-  sweatDrop,
-} from "./core.js";
+import { INK, PAPER, groundShadow, xEye, bandaid, dizzyOrbit, bump, sweatDrop } from "./core.js";
 
 const gretchin = {
   idleBubble: "HEHE",

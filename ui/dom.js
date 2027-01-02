@@ -11,7 +11,12 @@ export const escHtml = (s) =>
 
 export function extractBubble(svg) {
   const m = svg.match(/aria-label="([^"]*) doodle"/);
-  return m ? m[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&apos;/g, "'") : "";
+  return m
+    ? m[1]
+        .replace(/&amp;/g, "&")
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+    : "";
 }
 
 export function formatHeightLabel(unit, getUnitHeightIn) {
@@ -23,10 +28,15 @@ export function copyText(text, btnEl, idleText, okText = "COPIED! ✓") {
   const done = () => {
     if (!btnEl) return;
     btnEl.textContent = okText;
-    setTimeout(() => { btnEl.textContent = idleText; }, 1700);
+    setTimeout(() => {
+      btnEl.textContent = idleText;
+    }, 1700);
   };
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    navigator.clipboard
+      .writeText(text)
+      .then(done)
+      .catch(() => fallbackCopy(text, done));
   } else {
     fallbackCopy(text, done);
   }
@@ -39,7 +49,9 @@ export function fallbackCopy(text, cb) {
   ta.style.opacity = "0";
   document.body.appendChild(ta);
   ta.select();
-  try { document.execCommand("copy"); } catch {}
+  try {
+    document.execCommand("copy");
+  } catch {}
   document.body.removeChild(ta);
   if (cb) cb();
 }

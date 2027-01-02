@@ -8,13 +8,45 @@ function hasKw(u, name) {
 }
 
 export function getUnitTypeKeyword(u) {
-  if (!u) return { label: "INFANTRY", shortLabel: "INFANTRY", cls: "kw-infantry", title: "Infantry — foot soldiers" };
-  if (u.tier === "titan" || hasKw(u, "Titanic")) return { label: "TITAN", shortLabel: "TITAN", cls: "kw-titan", title: "Titanic colossal war engine" };
-  if (hasKw(u, "Primarch")) return { label: "PRIMARCH", shortLabel: "PRIMARCH", cls: "kw-primarch", title: "Primarch — demigod commander" };
-  if (hasKw(u, "Vehicle")) return { label: "VEHICLE", shortLabel: "VEHICLE", cls: "kw-vehicle", title: "Vehicle — armored war machine (vulnerable to Anti-Big)" };
-  if (hasKw(u, "Monster")) return { label: "MONSTER", shortLabel: "MONSTER", cls: "kw-monster", title: "Monster — towering beast/daemon (vulnerable to Anti-Big)" };
-  if (hasKw(u, "Mounted")) return { label: "MOUNTED", shortLabel: "MOUNTED", cls: "kw-mounted", title: "Mounted — fast cavalry shock unit" };
-  if (u.tier === "hero" || hasKw(u, "Character")) return { label: "HERO", shortLabel: "HERO", cls: "kw-hero", title: "Character — elite hero" };
+  if (!u)
+    return {
+      label: "INFANTRY",
+      shortLabel: "INFANTRY",
+      cls: "kw-infantry",
+      title: "Infantry — foot soldiers",
+    };
+  if (u.tier === "titan")
+    return { label: "TITAN", shortLabel: "TITAN", cls: "kw-titan", title: "Titanic colossal war engine" };
+  if (hasKw(u, "Primarch"))
+    return {
+      label: "PRIMARCH",
+      shortLabel: "PRIMARCH",
+      cls: "kw-primarch",
+      title: "Primarch — demigod commander",
+    };
+  if (hasKw(u, "Vehicle"))
+    return {
+      label: "VEHICLE",
+      shortLabel: "VEHICLE",
+      cls: "kw-vehicle",
+      title: "Vehicle — armored war machine (vulnerable to Anti-Big)",
+    };
+  if (hasKw(u, "Monster"))
+    return {
+      label: "MONSTER",
+      shortLabel: "MONSTER",
+      cls: "kw-monster",
+      title: "Monster — towering beast/daemon (vulnerable to Anti-Big)",
+    };
+  if (hasKw(u, "Mounted"))
+    return {
+      label: "MOUNTED",
+      shortLabel: "MOUNTED",
+      cls: "kw-mounted",
+      title: "Mounted — fast cavalry shock unit",
+    };
+  if (u.tier === "hero" || hasKw(u, "Character"))
+    return { label: "HERO", shortLabel: "HERO", cls: "kw-hero", title: "Character — elite hero" };
   return { label: "INFANTRY", shortLabel: "INFANTRY", cls: "kw-infantry", title: "Infantry — foot soldiers" };
 }
 
@@ -23,9 +55,9 @@ export function buildUnitBadges(u, engagement = "clash", twist = null, mathMode 
   const badges = [getUnitTypeKeyword(u)];
   const activeWeapons =
     engagement === "shootout"
-      ? (u.ranged || [])
+      ? u.ranged || []
       : engagement === "melee"
-        ? (u.melee || [])
+        ? u.melee || []
         : [...(u.ranged || []), ...(u.melee || [])];
 
   const has = {
@@ -49,7 +81,10 @@ export function buildUnitBadges(u, engagement = "clash", twist = null, mathMode 
   }
 
   const invulnOff = Boolean(
-    u.invuln && ((u.invulnRangedOnly && engagement === "melee") || (u.invulnScope === "melee" && engagement === "shootout") || twist?.mods?.noInvuln)
+    u.invuln &&
+    ((u.invulnRangedOnly && engagement === "melee") ||
+      (u.invulnScope === "melee" && engagement === "shootout") ||
+      twist?.mods?.noInvuln)
   );
   if (invulnOff) {
     const why =
@@ -57,22 +92,92 @@ export function buildUnitBadges(u, engagement = "clash", twist = null, mathMode 
         ? "Ranged-only Ion Shield is disabled in Melee Pit!"
         : u.invulnScope === "melee" && engagement === "shootout"
           ? "Melee-only invuln does nothing in a Gunline duel!"
-        : "Invulnerable save disabled by Warp Twist!";
-    badges.push({ shortLabel: `⚡ ${u.invuln}++ OFF`, label: `${u.invuln}++ SHIELD OFF`, cls: "kw-disabled", title: why });
+          : "Invulnerable save disabled by Warp Twist!";
+    badges.push({
+      shortLabel: `⚡ ${u.invuln}++ OFF`,
+      label: `${u.invuln}++ SHIELD OFF`,
+      cls: "kw-disabled",
+      title: why,
+    });
   }
-  if (engagement === "clash" && !(u.ranged?.length)) {
-    badges.push({ shortLabel: "🪓 NO GUNS", label: "🪓 MELEE ONLY", cls: "kw-meleeonly", title: "No ranged weapons — must survive Turn 1 fire before reaching melee!" });
+  if (engagement === "clash" && !u.ranged?.length) {
+    badges.push({
+      shortLabel: "🪓 NO GUNS",
+      label: "🪓 MELEE ONLY",
+      cls: "kw-meleeonly",
+      title: "No ranged weapons — must survive Turn 1 fire before reaching melee!",
+    });
   }
-  if (has.devWounds) badges.push({ shortLabel: "⚡ DEV", label: "⚡ DEV WOUNDS", cls: "kw-dev", title: "Devastating Wounds: Critical wounds of 6 bypass all saves" });
-  if (has.lethal) badges.push({ shortLabel: "☠ LETHAL", label: "☠ LETHAL HITS", cls: "kw-lethal", title: "Lethal Hits: Critical hits of 6 auto-wound" });
-  if (has.sustained) badges.push({ shortLabel: "✦ SUST", label: "✦ SUSTAINED", cls: "kw-sust", title: "Sustained Hits: Critical hits of 6 score bonus hits" });
-  if (has.antiBig) badges.push({ shortLabel: "🎯 ANTI-BIG", label: "🎯 ANTI-BIG", cls: "kw-anti", title: "Anti-Monster/Vehicle: Wounds big targets easily" });
-  if (has.torrent) badges.push({ shortLabel: "🔥 TORRENT", label: "🔥 TORRENT", cls: "kw-torrent", title: "Torrent: Automatically hits without rolling" });
-  if (has.blast) badges.push({ shortLabel: "💥 BLAST", label: "💥 BLAST", cls: "kw-blast", title: "Blast: Extra shots against large squads" });
-  if (has.twinLinked) badges.push({ shortLabel: "⚔ TWIN", label: "⚔ TWIN-LINKED", cls: "kw-twin", title: "Twin-Linked: Re-rolls failed wound rolls" });
-  if (u.fnp) badges.push({ shortLabel: `✚ ${u.fnp}+++`, label: `✚ ${u.fnp}+++ FNP`, cls: "kw-fnp", title: `Feel No Pain ${u.fnp}+: Ignores unsaved wounds on ${u.fnp}+` });
-  if (u.dmgMod === "halve") badges.push({ shortLabel: "🛡 ½ DMG", label: "🛡 HALVE DMG", cls: "kw-dmgmod", title: "Halves incoming damage" });
-  else if (u.dmgMod === "minus1") badges.push({ shortLabel: "🛡 -1 DMG", label: "🛡 -1 DMG", cls: "kw-dmgmod", title: "Reduces incoming damage by 1" });
+  if (has.devWounds)
+    badges.push({
+      shortLabel: "⚡ DEV",
+      label: "⚡ DEV WOUNDS",
+      cls: "kw-dev",
+      title: "Devastating Wounds: Critical wounds of 6 bypass all saves",
+    });
+  if (has.lethal)
+    badges.push({
+      shortLabel: "☠ LETHAL",
+      label: "☠ LETHAL HITS",
+      cls: "kw-lethal",
+      title: "Lethal Hits: Critical hits of 6 auto-wound",
+    });
+  if (has.sustained)
+    badges.push({
+      shortLabel: "✦ SUST",
+      label: "✦ SUSTAINED",
+      cls: "kw-sust",
+      title: "Sustained Hits: Critical hits of 6 score bonus hits",
+    });
+  if (has.antiBig)
+    badges.push({
+      shortLabel: "🎯 ANTI-BIG",
+      label: "🎯 ANTI-BIG",
+      cls: "kw-anti",
+      title: "Anti-Monster/Vehicle: Wounds big targets easily",
+    });
+  if (has.torrent)
+    badges.push({
+      shortLabel: "🔥 TORRENT",
+      label: "🔥 TORRENT",
+      cls: "kw-torrent",
+      title: "Torrent: Automatically hits without rolling",
+    });
+  if (has.blast)
+    badges.push({
+      shortLabel: "💥 BLAST",
+      label: "💥 BLAST",
+      cls: "kw-blast",
+      title: "Blast: Extra shots against large squads",
+    });
+  if (has.twinLinked)
+    badges.push({
+      shortLabel: "⚔ TWIN",
+      label: "⚔ TWIN-LINKED",
+      cls: "kw-twin",
+      title: "Twin-Linked: Re-rolls failed wound rolls",
+    });
+  if (u.fnp)
+    badges.push({
+      shortLabel: `✚ ${u.fnp}+++`,
+      label: `✚ ${u.fnp}+++ FNP`,
+      cls: "kw-fnp",
+      title: `Feel No Pain ${u.fnp}+: Ignores unsaved wounds on ${u.fnp}+`,
+    });
+  if (u.dmgMod === "halve")
+    badges.push({
+      shortLabel: "🛡 ½ DMG",
+      label: "🛡 HALVE DMG",
+      cls: "kw-dmgmod",
+      title: "Halves incoming damage",
+    });
+  else if (u.dmgMod === "minus1")
+    badges.push({
+      shortLabel: "🛡 -1 DMG",
+      label: "🛡 -1 DMG",
+      cls: "kw-dmgmod",
+      title: "Reduces incoming damage by 1",
+    });
   if (u.invuln && !invulnOff) {
     badges.push({
       shortLabel: `🛡 ${u.invuln}++`,
@@ -81,13 +186,28 @@ export function buildUnitBadges(u, engagement = "clash", twist = null, mathMode 
       title: `${u.invuln}++ Invulnerable Save${u.invulnRangedOnly ? " (ranged only)" : u.invulnScope === "melee" ? " (melee only)" : ""}`,
     });
   }
-  if (has.rf) badges.push({ shortLabel: "» RAPID", label: "» RAPID FIRE", cls: "kw-rf", title: "Rapid Fire: Extra shots at close range" });
+  if (has.rf)
+    badges.push({
+      shortLabel: "» RAPID",
+      label: "» RAPID FIRE",
+      cls: "kw-rf",
+      title: "Rapid Fire: Extra shots at close range",
+    });
 
-  const limit = Number.isFinite(maxCount) ? maxCount : (mathMode ? 4 : 3);
+  const limit = Number.isFinite(maxCount) ? maxCount : mathMode ? 4 : 3;
   return badges.slice(0, limit);
 }
 
-export function renderUnitBadges(el, unit, engagement, twist, scenario = null, sideKey = "", count = 1, mathMode = false) {
+export function renderUnitBadges(
+  el,
+  unit,
+  engagement,
+  twist,
+  scenario = null,
+  sideKey = "",
+  count = 1,
+  mathMode = false
+) {
   if (!el) return;
   const list = buildUnitBadges(unit, engagement, twist, mathMode);
   if (scenario?.key === "horde" && scenario.swarmSide === sideKey) {
@@ -102,7 +222,10 @@ export function renderUnitBadges(el, unit, engagement, twist, scenario = null, s
     });
   }
   el.innerHTML = list
-    .map((b) => `<span class="kw-badge ${b.cls}" title="${escHtml(b.title)}">${escHtml(mathMode ? b.label : b.shortLabel)}</span>`)
+    .map(
+      (b) =>
+        `<span class="kw-badge ${b.cls}" title="${escHtml(b.title)}">${escHtml(mathMode ? b.label : b.shortLabel)}</span>`
+    )
     .join("");
 }
 
@@ -196,14 +319,16 @@ export const TWIST_VISUALS = {
 export function getTwistVisual(twist) {
   const hasRuleTwist = Boolean(twist && Object.keys(twist.mods || {}).length > 0);
   if (!hasRuleTwist) return null;
-  return TWIST_VISUALS[twist.id] || {
-    theme: "storm",
-    icon: "🔥",
-    tag: String(twist.shortDesc || "WARP TWIST").toUpperCase(),
-    vsChip: "TWIST",
-    verb: "PICK ⚡",
-    ctaCls: "cta-railgun",
-  };
+  return (
+    TWIST_VISUALS[twist.id] || {
+      theme: "storm",
+      icon: "🔥",
+      tag: String(twist.shortDesc || "WARP TWIST").toUpperCase(),
+      vsChip: "TWIST",
+      verb: "PICK ⚡",
+      ctaCls: "cta-railgun",
+    }
+  );
 }
 
 export function getCardImpactAlert(unit, engagementId = "clash", twist = null) {
@@ -229,14 +354,14 @@ export function getCardImpactAlert(unit, engagementId = "clash", twist = null) {
       title: "Ranged-only shield disabled in Melee Pit!",
     };
   }
-  if (engagementId === "shootout" && !(unit.ranged?.length)) {
+  if (engagementId === "shootout" && !unit.ranged?.length) {
     return {
       text: "🚫 NO GUNS!",
       cls: "is-warn",
       title: "Zero ranged weapons in a Shootout!",
     };
   }
-  if (engagementId === "clash" && !(unit.ranged?.length)) {
+  if (engagementId === "clash" && !unit.ranged?.length) {
     return {
       text: "🚫 T1 NO GUNS",
       cls: "is-warn",
@@ -267,7 +392,6 @@ export function renderCardImpact(el, unit, engagementId, twist) {
   el.title = alert.title;
 }
 
-
 export function formatWeaponKeywords(w) {
   if (Array.isArray(w.keywordLabels) && w.keywordLabels.length) return [...w.keywordLabels];
   const kw = [];
@@ -287,3 +411,15 @@ export function formatWeaponKeywords(w) {
   return kw;
 }
 
+export function renderDossierWeaponHTML(w, skillLabel) {
+  const kws = formatWeaponKeywords(w);
+  const atkTxt = `${w.attacks}${w.rf ? ` (+RF${w.rf})` : ""}`;
+  const hitTxt = w.torrent ? "Auto" : `${skillLabel} ${w.skill}+`;
+  const apTxt = w.ap > 0 ? `AP-${w.ap}` : "AP0";
+  return `
+    <div class="dossier-weapon">
+      <div class="dossier-weapon-name">${w.name}</div>
+      <div class="dossier-weapon-stats font-mono-num">A${atkTxt} · ${hitTxt} · S${w.s} · ${apTxt} · D${w.dmg}</div>
+      ${kws.length ? `<div class="dossier-kw font-mono-num">${kws.join(" · ")}</div>` : ""}
+    </div>`;
+}

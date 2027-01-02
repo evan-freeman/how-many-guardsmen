@@ -29,7 +29,7 @@ export function speechBubble(text, side = "A", state = "idle") {
   const tailTipX = isB ? tailX + 12 : tailX - 12;
   const cx = bx + bw / 2;
   const fontSize = len >= 12 ? 12.5 : len >= 10 ? 13 : 14;
-  const rot = isKO ? (isB ? -4.5 : 4.5) : isVictory ? (isB ? -3.5 : 3.5) : (isB ? -2.5 : 2.5);
+  const rot = isKO ? (isB ? -4.5 : 4.5) : isVictory ? (isB ? -3.5 : 3.5) : isB ? -2.5 : 2.5;
   const fill = isKO ? "#FFF7F5" : isVictory ? "#FFFBEB" : "#FFFFFF";
   const stroke = isKO ? "#7D1B16" : isVictory ? "#B7861B" : INK;
   const textColor = isKO ? "#6E1813" : isVictory ? "#3A2804" : INK;
@@ -147,4 +147,3 @@ export function victoryOverlay(side = "A") {
     </g>
   `;
 }
-

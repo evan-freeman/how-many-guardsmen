@@ -41,9 +41,7 @@ function fmtNum(n) {
 
 function fmtUSD(n) {
   const val = Number(n) || 0;
-  return val >= 100
-    ? "$" + Math.round(val).toLocaleString("en-US")
-    : "$" + val.toFixed(0);
+  return val >= 100 ? "$" + Math.round(val).toLocaleString("en-US") : "$" + val.toFixed(0);
 }
 
 function toBase64Url(str) {
@@ -186,12 +184,11 @@ export function decodeChallengeParam(paramStr) {
   const countB = clampInt(data.cb, 1, 5000);
   if (countA === null || countB === null) return null;
 
-  const engagement =
-    VALID_ENGAGEMENTS.has(data.e)
-      ? data.e
-      : data.e === undefined || data.e === null
-        ? "clash"
-        : null;
+  const engagement = VALID_ENGAGEMENTS.has(data.e)
+    ? data.e
+    : data.e === undefined || data.e === null
+      ? "clash"
+      : null;
   if (!engagement) return null;
 
   const senderPick = data.p === "A" || data.p === "B" ? data.p : null;
@@ -207,9 +204,7 @@ export function decodeChallengeParam(paramStr) {
 
 function humanizeUnitId(id) {
   if (!id || typeof id !== "string") return "Unit";
-  return id
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return id.replace(/[_-]+/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 function normalizeScoreRow(item, idx) {
@@ -316,7 +311,10 @@ function truncateText(ctx, text, maxWidth) {
 }
 
 function wrapLines(ctx, text, maxWidth, maxLines = 2) {
-  const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+  const words = String(text || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
   if (!words.length) return [];
   const lines = [];
   let current = words[0];
@@ -341,9 +339,7 @@ function wrapLines(ctx, text, maxWidth, maxLines = 2) {
 function drawStatusIcon(ctx, cx, cy, row) {
   ctx.save();
   const fill = row.correct ? PALETTE.auspexDark : PALETTE.crimsonDark;
-  const stroke = row.correct
-    ? (row.isBoss ? PALETTE.brassBright : PALETTE.auspex)
-    : PALETTE.crimsonBright;
+  const stroke = row.correct ? (row.isBoss ? PALETTE.brassBright : PALETTE.auspex) : PALETTE.crimsonBright;
 
   ctx.fillStyle = fill;
   ctx.strokeStyle = stroke;
@@ -494,7 +490,12 @@ function prepareSvgMarkup(svgStr) {
 function loadSvgImage(svgStr, timeoutMs = 1500) {
   return new Promise((resolve) => {
     const markup = prepareSvgMarkup(svgStr);
-    if (!markup || typeof Blob === "undefined" || typeof Image === "undefined" || typeof URL === "undefined") {
+    if (
+      !markup ||
+      typeof Blob === "undefined" ||
+      typeof Image === "undefined" ||
+      typeof URL === "undefined"
+    ) {
       resolve(null);
       return;
     }
@@ -507,7 +508,9 @@ function loadSvgImage(svgStr, timeoutMs = 1500) {
       settled = true;
       if (timer) clearTimeout(timer);
       if (url) {
-        try { URL.revokeObjectURL(url); } catch {}
+        try {
+          URL.revokeObjectURL(url);
+        } catch {}
       }
       resolve(img);
     };
@@ -530,7 +533,6 @@ function loadSvgImage(svgStr, timeoutMs = 1500) {
 export async function renderScorecardPNG({
   dayNumber = 1,
   dateStr = "",
-  total = 0,
   cleared = 0,
   rank = { title: "Vox Operator", quip: "" },
   results = [],
@@ -601,9 +603,14 @@ export async function renderScorecardPNG({
   ctx.stroke();
 
   const rivetPts = [
-    [30, 30], [W / 2, 29], [W - 30, 30],
-    [30, H - 30], [W / 2, H - 29], [W - 30, H - 30],
-    [29, H / 2], [W - 29, H / 2],
+    [30, 30],
+    [W / 2, 29],
+    [W - 30, 30],
+    [30, H - 30],
+    [W / 2, H - 29],
+    [W - 30, H - 30],
+    [29, H / 2],
+    [W - 29, H / 2],
   ];
   for (const [rx, ry] of rivetPts) drawRivet(ctx, rx, ry, 4);
 
@@ -866,9 +873,8 @@ export async function renderScorecardPNG({
   ctx.textBaseline = "middle";
   ctx.font = `600 12px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.muted;
-  const shareHost = (typeof window !== "undefined" && window.location?.host)
-    ? window.location.host
-    : "dakkle.cloud.run";
+  const shareHost =
+    typeof window !== "undefined" && window.location?.host ? window.location.host : "dakkle.cloud.run";
   ctx.fillText(shareHost, W / 2, H - 31);
 
   return new Promise((resolve, reject) => {
@@ -893,7 +899,7 @@ export async function shareOrDownloadScorecardPNG(opts = {}) {
     typeof navigator.canShare === "function"
   ) {
     const file = new File([blob], filename, { type: "image/png" });
-    let canShareFiles = false;
+    let canShareFiles;
     try {
       canShareFiles = navigator.canShare({ files: [file] });
     } catch {
@@ -922,7 +928,9 @@ export async function shareOrDownloadScorecardPNG(opts = {}) {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => {
-    try { URL.revokeObjectURL(url); } catch {}
+    try {
+      URL.revokeObjectURL(url);
+    } catch {}
   }, 1000);
   return "downloaded";
 }

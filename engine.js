@@ -1,6 +1,15 @@
 // 11th-Ed (Core Rules v1.7) weapon evaluator adapter, Monte Carlo Cage Match duel simulator, economy calculator,
 // and seeded 5-stage escalating Daily Dungeon / Endless Arena generator.
-import { UNITS, BOSS_IDS, DUNGEON_STAGES, ENGAGEMENTS, TWISTS, PAINT_PACES, RANKS, DAY_ONE_STR } from "./data.js";
+import {
+  UNITS,
+  BOSS_IDS,
+  DUNGEON_STAGES,
+  ENGAGEMENTS,
+  TWISTS,
+  PAINT_PACES,
+  RANKS,
+  DAY_ONE_STR,
+} from "./data.js";
 import {
   clamp,
   hashString,
@@ -83,8 +92,10 @@ export function engagementCtx(engagement = "clash", step = "ranged", turn = 1) {
     const isChargeTurn = engagement === "melee" ? turn === 1 : turn === 2;
     return { phase: "melee", distance: 1, isEngaged: true, stationary: false, isChargeTurn };
   }
-  if (engagement === "shootout") return { phase: "ranged", distance: 24, isEngaged: false, stationary: true, isChargeTurn: false };
-  if (step === "engagedRanged") return { phase: "ranged", distance: 1, isEngaged: true, stationary: false, isChargeTurn: false };
+  if (engagement === "shootout")
+    return { phase: "ranged", distance: 24, isEngaged: false, stationary: true, isChargeTurn: false };
+  if (step === "engagedRanged")
+    return { phase: "ranged", distance: 1, isEngaged: true, stationary: false, isChargeTurn: false };
   return { phase: "ranged", distance: 18, isEngaged: false, stationary: false, isChargeTurn: false };
 }
 
@@ -94,15 +105,51 @@ function legacyEvalFromV2(ev, weapon, targetUnit, phase) {
   const wounds = Math.max(1, Number(targetUnit?.wounds || 1));
   if (!ev || !ev.eligible) {
     return {
-      weapon, phase, eligible: false, reason: ev?.reason || "ineligible", atkParsed, dmgParsed,
-      blastBonus: 0, attacksPerModel: 0, rfActive: false, lethal: false, sustained: false,
-      twinLinked: Boolean(weapon.twinLinked), devWounds: false, coverApplies: false,
-      hitReq: 6, woundReq: 6, critWoundReq: 6, effSv: 7, bestInv: 0, usedInvuln: false, invBlocked: false,
-      pCritHit: 0, pNormHit: 0, pAnyHit: 0, pCritWound: 0, pNormWound: 0, pAnyWound: 0,
-      pFailSave: 1, pPassArmorOrInvSave: 0, pPassFnp: 0, pFailFnp: 1, minPostDmg: 0, maxPostDmg: 0,
-      evPreFnpDmgPerUnsaved: 0, evDmgPerUnsaved: 0, evEffDmgPerUnsaved: 0, evWoundsTotal: 0, evDevWounds: 0,
-      evUnsaved: 0, evDmgPerAttack: 0, evEffDmgPerAttack: 0, evDmgPerModel: 0, evEffDmgPerModel: 0,
-      evKillsPerModel: 0, shotsPerWound: Infinity,
+      weapon,
+      phase,
+      eligible: false,
+      reason: ev?.reason || "ineligible",
+      atkParsed,
+      dmgParsed,
+      blastBonus: 0,
+      attacksPerModel: 0,
+      rfActive: false,
+      lethal: false,
+      sustained: false,
+      twinLinked: Boolean(weapon.twinLinked),
+      devWounds: false,
+      coverApplies: false,
+      hitReq: 6,
+      woundReq: 6,
+      critWoundReq: 6,
+      effSv: 7,
+      bestInv: 0,
+      usedInvuln: false,
+      invBlocked: false,
+      pCritHit: 0,
+      pNormHit: 0,
+      pAnyHit: 0,
+      pCritWound: 0,
+      pNormWound: 0,
+      pAnyWound: 0,
+      pFailSave: 1,
+      pPassArmorOrInvSave: 0,
+      pPassFnp: 0,
+      pFailFnp: 1,
+      minPostDmg: 0,
+      maxPostDmg: 0,
+      evPreFnpDmgPerUnsaved: 0,
+      evDmgPerUnsaved: 0,
+      evEffDmgPerUnsaved: 0,
+      evWoundsTotal: 0,
+      evDevWounds: 0,
+      evUnsaved: 0,
+      evDmgPerAttack: 0,
+      evEffDmgPerAttack: 0,
+      evDmgPerModel: 0,
+      evEffDmgPerModel: 0,
+      evKillsPerModel: 0,
+      shotsPerWound: Infinity,
     };
   }
   const hitReq = weapon.torrent ? 0 : clamp(ev.effectiveSkill - ev.hitRollMod, 2, 6);
@@ -114,7 +161,8 @@ function legacyEvalFromV2(ev, weapon, targetUnit, phase) {
   const expNormalWounds = lethalAuto + normalHits * (ev.hasDevWounds ? ev.pWoundNorm : pAnyWound);
   const expDevWounds = ev.hasDevWounds ? normalHits * ev.pWoundCrit : 0;
   const evUnsaved = expNormalWounds * ev.pFailSave + expDevWounds;
-  const evDmgPerAttack = expNormalWounds * ev.pFailSave * ev.effNormDmg * ev.keepNorm + expDevWounds * ev.effNormDmg * ev.keepMort;
+  const evDmgPerAttack =
+    expNormalWounds * ev.pFailSave * ev.effNormDmg * ev.keepNorm + expDevWounds * ev.effNormDmg * ev.keepMort;
   const attacksPerModel = ev.attacks * ev.copies;
   const evDmgPerModel = ev.expectedDamage;
 
@@ -127,7 +175,10 @@ function legacyEvalFromV2(ev, weapon, targetUnit, phase) {
     minPostDmg = Math.min(minPostDmg, d);
     maxPostDmg = Math.max(maxPostDmg, d);
   }
-  const blastBonus = phase === "ranged" && weapon.blast > 0 ? Math.max(0, ev.attacks - atkParsed.mean - (ev.halfRange ? Number(weapon.rf || 0) : 0)) : 0;
+  const blastBonus =
+    phase === "ranged" && weapon.blast > 0
+      ? Math.max(0, ev.attacks - atkParsed.mean - (ev.halfRange ? Number(weapon.rf || 0) : 0))
+      : 0;
 
   return {
     weapon,
@@ -186,14 +237,30 @@ function legacyEvalFromV2(ev, weapon, targetUnit, phase) {
   };
 }
 
-export function evaluateWeapon(weapon, targetUnit, phase = "ranged", rawMods = {}, targetModelCount = 1, attackerUnit = null, ctxOverride = null) {
-  const base = ctxOverride || (phase === "melee" ? engagementCtx("clash", "melee", 2) : engagementCtx("clash", "ranged", 1));
+export function evaluateWeapon(
+  weapon,
+  targetUnit,
+  phase = "ranged",
+  rawMods = {},
+  targetModelCount = 1,
+  attackerUnit = null,
+  ctxOverride = null
+) {
+  const base =
+    ctxOverride ||
+    (phase === "melee" ? engagementCtx("clash", "melee", 2) : engagementCtx("clash", "ranged", 1));
   const ctx = { ...base, phase, mods: toRulesMods(rawMods), targetModels: Math.max(1, targetModelCount) };
   const ev = evaluateWeaponV2(weapon, attackerUnit || {}, targetUnit, ctx);
   return legacyEvalFromV2(ev, weapon, targetUnit, phase);
 }
 
-export function chooseBestMelee(attackerUnit, targetUnit, rawMods = {}, ctxOverride = null, targetModelCount = 1) {
+export function chooseBestMelee(
+  attackerUnit,
+  targetUnit,
+  rawMods = {},
+  ctxOverride = null,
+  targetModelCount = 1
+) {
   let best = null;
   for (const w of attackerUnit.melee || []) {
     const ev = evaluateWeapon(w, targetUnit, "melee", rawMods, targetModelCount, attackerUnit, ctxOverride);
@@ -206,7 +273,9 @@ export function chooseBestMelee(attackerUnit, targetUnit, rawMods = {}, ctxOverr
 // Weapons the 11th-Ed selector would actually fire (mode picks, Close-Quarters vs main guns), legacy shape.
 export function activeWeaponEvals(attackerUnit, targetUnit, rawMods = {}, ctx, targetModelCount = 1) {
   const fullCtx = { ...ctx, mods: toRulesMods(rawMods), targetModels: Math.max(1, targetModelCount) };
-  return selectActiveWeaponsV2(attackerUnit, targetUnit, fullCtx).map((ev) => legacyEvalFromV2(ev, ev.weapon, targetUnit, ctx.phase));
+  return selectActiveWeaponsV2(attackerUnit, targetUnit, fullCtx).map((ev) =>
+    legacyEvalFromV2(ev, ev.weapon, targetUnit, ctx.phase)
+  );
 }
 
 // =========================================================================
@@ -269,7 +338,10 @@ function buildInsights({
       bullet: `Feel No Pain (${winUnit.fnp}+) negated ${fmtStat(winStats.fnpSoaked)} wounds on ${winUnit.shortName}.`,
     });
   }
-  if (winStats.invulnSoaked >= 2 && (winStats.invulnSoaked / Math.max(1, totalWWin) >= 0.25 || winStats.invulnSoaked > winStats.armorSoaked)) {
+  if (
+    winStats.invulnSoaked >= 2 &&
+    (winStats.invulnSoaked / Math.max(1, totalWWin) >= 0.25 || winStats.invulnSoaked > winStats.armorSoaked)
+  ) {
     factors.push({
       score: winStats.invulnSoaked / Math.max(1, totalWWin) + 0.22,
       headline: `${winUnit.shortName} blocked ${fmtStat(winStats.invulnSoaked)} wounds on invuln saves`,
@@ -278,35 +350,35 @@ function buildInsights({
   }
   if (loseStats.overkillWasted >= Math.max(2, loseStats.effectiveDmgDealt * 0.28)) {
     factors.push({
-      score: (loseStats.overkillWasted / Math.max(1, loseStats.rawDmgDealt)) + 0.18,
+      score: loseStats.overkillWasted / Math.max(1, loseStats.rawDmgDealt) + 0.18,
       headline: `${loseUnit.shortName} wasted ${fmtStat(loseStats.overkillWasted)} dmg to overkill`,
       bullet: `Inefficient multi-damage: ${loseUnit.shortName} lost ${fmtStat(loseStats.overkillWasted)} dmg to overkill.`,
     });
   }
   if (winStats.invulnsBypassed >= 1.5) {
     factors.push({
-      score: (winStats.invulnsBypassed / Math.max(1, totalWLose)) + 0.32,
+      score: winStats.invulnsBypassed / Math.max(1, totalWLose) + 0.32,
       headline: `No invulns! ${winUnit.shortName} cracked ${fmtStat(winStats.invulnsBypassed)} shielded hits`,
       bullet: `Invulnerable saves disabled: ${winUnit.shortName} bypassed shields on ${fmtStat(winStats.invulnsBypassed)} hits.`,
     });
   }
   if (winStats.devWounds >= 1.0 && winStats.devWounds / Math.max(1, totalWLose) >= 0.08) {
     factors.push({
-      score: (winStats.devWounds / Math.max(1, totalWLose)) + 0.25,
+      score: winStats.devWounds / Math.max(1, totalWLose) + 0.25,
       headline: `${winUnit.shortName} bypassed saves with ${fmtStat(winStats.devWounds)} Dev Wounds`,
       bullet: `Devastating Wounds pushed ${fmtStat(winStats.devWounds)} save-ignoring wounds through.`,
     });
   }
   if (winStats.lethalWounds >= 1.5 && winStats.lethalWounds / Math.max(1, totalWLose) >= 0.12) {
     factors.push({
-      score: (winStats.lethalWounds / Math.max(1, totalWLose)) + 0.16,
+      score: winStats.lethalWounds / Math.max(1, totalWLose) + 0.16,
       headline: `${winUnit.shortName} auto-wounded ${fmtStat(winStats.lethalWounds)}× via Lethal Hits`,
       bullet: `Lethal Hits skipped Toughness ${loseUnit.t} with ${fmtStat(winStats.lethalWounds)} auto-wounds.`,
     });
   }
   if (winStats.sustainedHits >= 2.0 && winStats.sustainedHits / Math.max(1, totalWLose) >= 0.12) {
     factors.push({
-      score: (winStats.sustainedHits / Math.max(1, totalWLose)) + 0.12,
+      score: winStats.sustainedHits / Math.max(1, totalWLose) + 0.12,
       headline: `${winUnit.shortName} spiked ${fmtStat(winStats.sustainedHits)} bonus Sustained Hits`,
       bullet: `Sustained Hits generated ${fmtStat(winStats.sustainedHits)} extra hits per duel.`,
     });
@@ -345,10 +417,14 @@ function buildInsights({
   const headline = clipHeadline(factors.length > 0 ? factors[0].headline : fallbackHeadline, 78);
   const bullets = factors.slice(0, 3).map((f) => f.bullet);
   if (bullets.length < 3) {
-    bullets.push(`${winUnit.shortName} dealt ${fmtStat(winStats.effectiveDmgDealt)} effective dmg (${fmtStat(winStats.overkillWasted)} overkill).`);
+    bullets.push(
+      `${winUnit.shortName} dealt ${fmtStat(winStats.effectiveDmgDealt)} effective dmg (${fmtStat(winStats.overkillWasted)} overkill).`
+    );
   }
   if (bullets.length < 3 && loseStats.effectiveDmgDealt > 0) {
-    bullets.push(`${loseUnit.shortName} dealt ${fmtStat(loseStats.effectiveDmgDealt)} effective dmg (${fmtStat(loseStats.overkillWasted)} overkill).`);
+    bullets.push(
+      `${loseUnit.shortName} dealt ${fmtStat(loseStats.effectiveDmgDealt)} effective dmg (${fmtStat(loseStats.overkillWasted)} overkill).`
+    );
   }
 
   return { winner, loser, headline, bullets };
@@ -365,7 +441,14 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const modsB = { ...defaultMods(), ...(rules.modsB || {}) };
   const trials = options.trials ?? 1500;
   const maxTurns = options.maxTurns ?? 40;
-  const rng = options.rng || mulberry32(options.seed ?? hashString(`${unitA.id}:${countA}:${unitB.id}:${countB}:${engagement}:${JSON.stringify(modsA)}:${JSON.stringify(modsB)}`));
+  const rng =
+    options.rng ||
+    mulberry32(
+      options.seed ??
+        hashString(
+          `${unitA.id}:${countA}:${unitB.id}:${countB}:${engagement}:${JSON.stringify(modsA)}:${JSON.stringify(modsB)}`
+        )
+    );
 
   const totalWA = countA * unitA.wounds;
   const totalWB = countB * unitB.wounds;
@@ -391,8 +474,12 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   // Display evaluators (what each side actually brings in its main shooting & fight steps)
   const primaryRangedCtx = engagementCtx(engagement, "ranged", 1);
   const primaryMeleeCtx = engagementCtx(engagement, "melee", engagement === "melee" ? 1 : 2);
-  const aRanged = (unitA.ranged || []).length ? activeWeaponEvals(unitA, unitB, modsA, primaryRangedCtx, countB) : [];
-  const bRanged = (unitB.ranged || []).length ? activeWeaponEvals(unitB, unitA, modsB, primaryRangedCtx, countA) : [];
+  const aRanged = (unitA.ranged || []).length
+    ? activeWeaponEvals(unitA, unitB, modsA, primaryRangedCtx, countB)
+    : [];
+  const bRanged = (unitB.ranged || []).length
+    ? activeWeaponEvals(unitB, unitA, modsB, primaryRangedCtx, countA)
+    : [];
   const aMelee = chooseBestMelee(unitA, unitB, modsA, primaryMeleeCtx, countB);
   const bMelee = chooseBestMelee(unitB, unitA, modsB, primaryMeleeCtx, countA);
 
@@ -459,7 +546,16 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
       atkTel: isA ? telA : telB,
       defTel: isA ? telB : telA,
     };
-    resolveVolleyV2(isA ? unitA : unitB, atkPool.models, atkPool, isA ? unitB : unitA, defPool, ctx, rng, rulesTel);
+    resolveVolleyV2(
+      isA ? unitA : unitB,
+      atkPool.models,
+      atkPool,
+      isA ? unitB : unitA,
+      defPool,
+      ctx,
+      rng,
+      rulesTel
+    );
   };
 
   const playRound = (turn, aFirst, stA, stB, usedA, usedB) => {
@@ -470,7 +566,8 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
     }
     const engaged = engagement === "melee" || turn >= 2;
     if (engagement === "clash") {
-      for (const isA of order) volley(isA, engaged ? "engagedRanged" : "ranged", turn, stA, stB, usedA, usedB);
+      for (const isA of order)
+        volley(isA, engaged ? "engagedRanged" : "ranged", turn, stA, stB, usedA, usedB);
     }
     if (!engaged || stA.models <= 0 || stB.models <= 0) return;
     let fightOrder = order;
@@ -609,9 +706,8 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const avgTurns = sumTurns / trials;
   const avgSurvivorsA = sumSurvA / trials;
   const avgSurvivorsB = sumSurvB / trials;
-  const avgSurvivorsWinner = winner === "A"
-    ? (winsA > 0 ? sumSurvWinnerA / winsA : 0)
-    : (winsB > 0 ? sumSurvWinnerB / winsB : 0);
+  const avgSurvivorsWinner =
+    winner === "A" ? (winsA > 0 ? sumSurvWinnerA / winsA : 0) : winsB > 0 ? sumSurvWinnerB / winsB : 0;
 
   const winCount = winner === "A" ? winsA : winsB;
   const winnerKoWins = winner === "A" ? winsAKo : winsBKo;
@@ -654,19 +750,35 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   // KO losers hit exactly 0 W & 0 models, and stalemate losers show surviving % HP.
   const useKoSums = !endedByTime && winnerKoWins > 0;
   const useTimeSums = endedByTime && winnerTimeWins > 0;
-  const condDenom = useKoSums ? winnerKoWins : (useTimeSums ? winnerTimeWins : 0);
+  const condDenom = useKoSums ? winnerKoWins : useTimeSums ? winnerTimeWins : 0;
   const wSumA = useKoSums
-    ? (winner === "A" ? winAKoHpSumA : winBKoHpSumA)
-    : (winner === "A" ? winATimeHpSumA : winBTimeHpSumA);
+    ? winner === "A"
+      ? winAKoHpSumA
+      : winBKoHpSumA
+    : winner === "A"
+      ? winATimeHpSumA
+      : winBTimeHpSumA;
   const wSumB = useKoSums
-    ? (winner === "A" ? winAKoHpSumB : winBKoHpSumB)
-    : (winner === "A" ? winATimeHpSumB : winBTimeHpSumB);
+    ? winner === "A"
+      ? winAKoHpSumB
+      : winBKoHpSumB
+    : winner === "A"
+      ? winATimeHpSumB
+      : winBTimeHpSumB;
   const wMdlSumA = useKoSums
-    ? (winner === "A" ? winAKoMdlSumA : winBKoMdlSumA)
-    : (winner === "A" ? winATimeMdlSumA : winBTimeMdlSumA);
+    ? winner === "A"
+      ? winAKoMdlSumA
+      : winBKoMdlSumA
+    : winner === "A"
+      ? winATimeMdlSumA
+      : winBTimeMdlSumA;
   const wMdlSumB = useKoSums
-    ? (winner === "A" ? winAKoMdlSumB : winBKoMdlSumB)
-    : (winner === "A" ? winATimeMdlSumB : winBTimeMdlSumB);
+    ? winner === "A"
+      ? winAKoMdlSumB
+      : winBKoMdlSumB
+    : winner === "A"
+      ? winATimeMdlSumB
+      : winBTimeMdlSumB;
 
   const winnerTimeline = [];
   let prevPctA = 1;
@@ -701,7 +813,13 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
       prevPctB = pt.turn === 0 ? 1 : Math.min(prevPctB, clamp(pt.pctB, 0, 1));
       prevMdlA = pt.turn === 0 ? countA : Math.min(prevMdlA, clamp(pt.modelsA, 0, countA));
       prevMdlB = pt.turn === 0 ? countB : Math.min(prevMdlB, clamp(pt.modelsB, 0, countB));
-      winnerTimeline.push({ turn: pt.turn, pctA: prevPctA, pctB: prevPctB, modelsA: prevMdlA, modelsB: prevMdlB });
+      winnerTimeline.push({
+        turn: pt.turn,
+        pctA: prevPctA,
+        pctB: prevPctB,
+        modelsA: prevMdlA,
+        modelsB: prevMdlB,
+      });
     }
   }
   const lastW = winnerTimeline[winnerTimeline.length - 1];
@@ -926,24 +1044,72 @@ export function assignMemeCaptions(sideA, sideB, rng = Math.random) {
 // SCENARIO CLASSIFICATION (DUEL / RAID / HORDE) & TERSE COMIC HOOKS
 // =========================================================================
 const LORE_RIVALRIES = {
-  "guilliman::mortarion": { prefix: "Family Reunion on Iax:", labels: { guilliman: "Tax Ledger", mortarion: "Plague Scythe" } },
+  "guilliman::mortarion": {
+    prefix: "Family Reunion on Iax:",
+    labels: { guilliman: "Tax Ledger", mortarion: "Plague Scythe" },
+  },
   "angron::lion": { prefix: "Arks of Omen:", labels: { angron: "Pure Rage", lion: "Dad Shield" } },
-  "guilliman::magnus": { prefix: "Luna Rematch:", labels: { guilliman: "All the Paperwork", magnus: "Did Nothing Wrong" } },
-  "abaddon::helbrecht": { prefix: "Crusade Clash:", labels: { abaddon: "Topknot Doom", helbrecht: "Eternal Shouting" } },
-  "fulgrim::guilliman": { prefix: "Unfinished Business:", labels: { guilliman: "Imperial Tax Code", fulgrim: "Four-Armed Snake" } },
-  "angron::ghaz": { prefix: "Zero Inside Voices:", labels: { angron: "Angriest Demon", ghaz: "Biggest Boss" } },
+  "guilliman::magnus": {
+    prefix: "Luna Rematch:",
+    labels: { guilliman: "All the Paperwork", magnus: "Did Nothing Wrong" },
+  },
+  "abaddon::helbrecht": {
+    prefix: "Crusade Clash:",
+    labels: { abaddon: "Topknot Doom", helbrecht: "Eternal Shouting" },
+  },
+  "fulgrim::guilliman": {
+    prefix: "Unfinished Business:",
+    labels: { guilliman: "Imperial Tax Code", fulgrim: "Four-Armed Snake" },
+  },
+  "angron::ghaz": {
+    prefix: "Zero Inside Voices:",
+    labels: { angron: "Angriest Demon", ghaz: "Biggest Boss" },
+  },
   "abaddon::lion": { prefix: "Old Guard:", labels: { lion: "Forest Primarch", abaddon: "Black Crusade" } },
-  "magnus::mortarion": { prefix: "Brother Brawl:", labels: { magnus: "Warp Nerd", mortarion: "Plague Moth" } },
-  "avatar::bloodthirster": { prefix: "Fire & Brass:", labels: { bloodthirster: "Khorne Axe", avatar: "Molten War-God" } },
-  "guilliman::silent_king": { prefix: "Galactic CEOs:", labels: { silent_king: "60M-Year Pharaoh", guilliman: "Excel Primarch" } },
-  "custodian::harlequin": { prefix: "Palace Break-In:", labels: { custodian: "Golden Guard", harlequin: "Murder Clowns" } },
-  "banshee::lelith": { prefix: "Elf Knife Fight:", labels: { lelith: "Arena Queen", banshee: "Shriek Blades" } },
-  "cawl::silent_king": { prefix: "Tech Hoarders:", labels: { cawl: "Toaster Centipede", silent_king: "Space Pharaoh" } },
-  "gargantuan_squiggoth::warlord": { prefix: "Kaiju Stomp:", labels: { warlord: "Walking Cathedral", gargantuan_squiggoth: "Walking Dinosaur Fort" } },
-  "chaos_reaver::warlord": { prefix: "Titan Legio:", labels: { warlord: "Loyalist God-Engine", chaos_reaver: "Spiky Doom Church" } },
-  "baneblade::castellan": { prefix: "Heavy Metal:", labels: { castellan: "Volcano Knight", baneblade: "11-Barrel Fortress" } },
-  "eversor::patriarch": { prefix: "Sewer Ambush:", labels: { eversor: "90 mph Assassin", patriarch: "Four-Armed Cult Dad" } },
-  "avatar::swarmlord": { prefix: "Jobber Bowl:", labels: { swarmlord: "Respawning Bug Boss", avatar: "Molten Statue" } },
+  "magnus::mortarion": {
+    prefix: "Brother Brawl:",
+    labels: { magnus: "Warp Nerd", mortarion: "Plague Moth" },
+  },
+  "avatar::bloodthirster": {
+    prefix: "Fire & Brass:",
+    labels: { bloodthirster: "Khorne Axe", avatar: "Molten War-God" },
+  },
+  "guilliman::silent_king": {
+    prefix: "Galactic CEOs:",
+    labels: { silent_king: "60M-Year Pharaoh", guilliman: "Excel Primarch" },
+  },
+  "custodian::harlequin": {
+    prefix: "Palace Break-In:",
+    labels: { custodian: "Golden Guard", harlequin: "Murder Clowns" },
+  },
+  "banshee::lelith": {
+    prefix: "Elf Knife Fight:",
+    labels: { lelith: "Arena Queen", banshee: "Shriek Blades" },
+  },
+  "cawl::silent_king": {
+    prefix: "Tech Hoarders:",
+    labels: { cawl: "Toaster Centipede", silent_king: "Space Pharaoh" },
+  },
+  "gargantuan_squiggoth::warlord": {
+    prefix: "Kaiju Stomp:",
+    labels: { warlord: "Walking Cathedral", gargantuan_squiggoth: "Walking Dinosaur Fort" },
+  },
+  "chaos_reaver::warlord": {
+    prefix: "Titan Legio:",
+    labels: { warlord: "Loyalist God-Engine", chaos_reaver: "Spiky Doom Church" },
+  },
+  "baneblade::castellan": {
+    prefix: "Heavy Metal:",
+    labels: { castellan: "Volcano Knight", baneblade: "11-Barrel Fortress" },
+  },
+  "eversor::patriarch": {
+    prefix: "Sewer Ambush:",
+    labels: { eversor: "90 mph Assassin", patriarch: "Four-Armed Cult Dad" },
+  },
+  "avatar::swarmlord": {
+    prefix: "Jobber Bowl:",
+    labels: { swarmlord: "Respawning Bug Boss", avatar: "Molten Statue" },
+  },
 };
 
 function isSoloUnit(u) {
@@ -1057,7 +1223,7 @@ export function buildMatchupHook(sideA, sideB) {
   ) {
     const formatOther = (side, count) => {
       if (scenario.key === "duel") return side.unit.hookSingular || side.unit.shortName;
-      return `${fmtNum(count)} ${count === 1 ? (side.unit.hookSingular || side.unit.shortName) : (side.unit.hookPlural || side.unit.plural)}`;
+      return `${fmtNum(count)} ${count === 1 ? side.unit.hookSingular || side.unit.shortName : side.unit.hookPlural || side.unit.plural}`;
     };
     const partA = uA.id === "sly_marbo" ? "AAAAAAAAAAAAAAAAAA" : formatOther(sideA, cA);
     const partB = uB.id === "sly_marbo" ? "AAAAAAAAAAAAAAAAAA" : formatOther(sideB, cB);
@@ -1126,7 +1292,9 @@ function matchCount(targetPts, unit) {
 }
 
 function filterValidTwists(twistPool, uA, uB) {
-  return twistPool.filter((tw) => !(tw.engagement === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0)));
+  return twistPool.filter(
+    (tw) => !(tw.engagement === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0))
+  );
 }
 
 function buildFinalDuel(stageMeta, unitA, countA, unitB, countB, rules, twist, rng) {
@@ -1134,12 +1302,22 @@ function buildFinalDuel(stageMeta, unitA, countA, unitB, countB, rules, twist, r
   const sA = swap ? { unit: unitB, count: countB } : { unit: unitA, count: countA };
   const sB = swap ? { unit: unitA, count: countA } : { unit: unitB, count: countB };
   const finalRules = swap
-    ? { engagement: rules.engagement, modsA: rules.modsB || rules.mods || {}, modsB: rules.modsA || rules.mods || {} }
-    : { engagement: rules.engagement, modsA: rules.modsA || rules.mods || {}, modsB: rules.modsB || rules.mods || {} };
+    ? {
+        engagement: rules.engagement,
+        modsA: rules.modsB || rules.mods || {},
+        modsB: rules.modsA || rules.mods || {},
+      }
+    : {
+        engagement: rules.engagement,
+        modsA: rules.modsA || rules.mods || {},
+        modsB: rules.modsB || rules.mods || {},
+      };
 
   const duel = simulateDuel(sA, sB, finalRules, {
     trials: 1200,
-    seed: hashString(`duel::${stageMeta.id}::${sA.unit.id}:${sA.count}::${sB.unit.id}:${sB.count}::${finalRules.engagement}::${twist?.id || "none"}`),
+    seed: hashString(
+      `duel::${stageMeta.id}::${sA.unit.id}:${sA.count}::${sB.unit.id}:${sB.count}::${finalRules.engagement}::${twist?.id || "none"}`
+    ),
   });
   const captions = assignMemeCaptions(sA, sB, rng);
   const scenario = classifyMatchupScenario(sA, sB);
@@ -1174,12 +1352,12 @@ function pickBalancedMatchup(candidates, rng, seedTag, stageId) {
     if (c.rules.engagement === "shootout" && (c.uA.ranged.length === 0 || c.uB.ranged.length === 0)) {
       continue;
     }
-    const quick = simulateDuel(
-      { unit: c.uA, count: c.cA },
-      { unit: c.uB, count: c.cB },
-      c.rules,
-      { trials: 140, seed: hashString(`${seedTag}::s${stageId}::${c.uA.id}:${c.cA}:${c.uB.id}:${c.cB}:${c.rules.engagement}:${c.twist?.id || ""}`) }
-    );
+    const quick = simulateDuel({ unit: c.uA, count: c.cA }, { unit: c.uB, count: c.cB }, c.rules, {
+      trials: 140,
+      seed: hashString(
+        `${seedTag}::s${stageId}::${c.uA.id}:${c.cA}:${c.uB.id}:${c.cB}:${c.rules.engagement}:${c.twist?.id || ""}`
+      ),
+    });
     const fav = quick.favoritePct;
     if (fav >= 0.58 && fav <= 0.94) return c;
     if (fav >= 0.55 && fav <= 0.98 && !bestFallback) {
@@ -1198,7 +1376,7 @@ function pickBalancedMatchup(candidates, rng, seedTag, stageId) {
 
 function stripDiceSpec(spec) {
   if (!spec || typeof spec !== "object") return spec;
-  const { sample, ...plain } = spec;
+  const { sample: _sample, ...plain } = spec;
   return plain;
 }
 
@@ -1267,8 +1445,7 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
         const uA = getUnitById(pool[i]);
         const uB = getUnitById(pool[j]);
         if (!isPeerPair(uA, uB)) continue;
-        const useTwist =
-          withTwistMode === "always" || (withTwistMode === "half" && rng() < 0.5);
+        const useTwist = withTwistMode === "always" || (withTwistMode === "half" && rng() < 0.5);
         const valid = useTwist ? filterValidTwists(twistPool, uA, uB) : [];
         const twist = valid.length ? pickFrom(valid, rng) : null;
         const eng = twist ? twist.engagement : defaultEngFor(uA, uB, true);
@@ -1291,7 +1468,9 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       const wantDuel = rng() < 0.22;
       const cands = [];
       if (wantDuel) {
-        const duelPool = availIds((u) => isSoloUnit(u) && u.pts >= 65 && u.pts <= 170 && !BOSS_IDS.includes(u.id));
+        const duelPool = availIds(
+          (u) => isSoloUnit(u) && u.pts >= 65 && u.pts <= 170 && !BOSS_IDS.includes(u.id)
+        );
         pushPeerDuels(cands, duelPool, "none");
       }
       if (!cands.length) {
@@ -1312,14 +1491,25 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       const chosen = pickBalancedMatchup(cands, rng, seedTag, 1);
       used.add(chosen.uA.id);
       used.add(chosen.uB.id);
-      return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+      return buildFinalDuel(
+        sMeta,
+        chosen.uA,
+        chosen.cA,
+        chosen.uB,
+        chosen.cB,
+        chosen.rules,
+        chosen.twist,
+        rng
+      );
     },
 
     // Stage 2: ELITE TRIAL (~170–315 PTS) — 1v1 peer duel (~25%) or 1 vs 2+ squad/horde
     () => {
       const sMeta = DUNGEON_STAGES[1];
       const wantDuel = rng() < 0.25;
-      const soloPool = availIds((u) => isSoloUnit(u) && u.pts >= 170 && u.pts <= 315 && !BOSS_IDS.includes(u.id));
+      const soloPool = availIds(
+        (u) => isSoloUnit(u) && u.pts >= 170 && u.pts <= 315 && !BOSS_IDS.includes(u.id)
+      );
       const cands = [];
       if (wantDuel) {
         pushPeerDuels(cands, soloPool, "none");
@@ -1341,14 +1531,25 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       const chosen = pickBalancedMatchup(cands, rng, seedTag, 2);
       used.add(chosen.uA.id);
       used.add(chosen.uB.id);
-      return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+      return buildFinalDuel(
+        sMeta,
+        chosen.uA,
+        chosen.cA,
+        chosen.uB,
+        chosen.cB,
+        chosen.rules,
+        chosen.twist,
+        rng
+      );
     },
 
     // Stage 3: WARP TWIST (~235–440 PTS) — guaranteed twist from all 12; 1v1 (~25%) or 1 vs 2+
     () => {
       const sMeta = DUNGEON_STAGES[2];
       const wantDuel = rng() < 0.25;
-      const soloPool = availIds((u) => isSoloUnit(u) && u.pts >= 235 && u.pts <= 440 && !BOSS_IDS.includes(u.id));
+      const soloPool = availIds(
+        (u) => isSoloUnit(u) && u.pts >= 235 && u.pts <= 440 && !BOSS_IDS.includes(u.id)
+      );
       const cands = [];
       if (wantDuel) {
         pushPeerDuels(cands, soloPool, "always");
@@ -1379,7 +1580,16 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       const chosen = pickBalancedMatchup(cands, rng, seedTag, 3);
       used.add(chosen.uA.id);
       used.add(chosen.uB.id);
-      return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+      return buildFinalDuel(
+        sMeta,
+        chosen.uA,
+        chosen.cA,
+        chosen.uB,
+        chosen.cB,
+        chosen.rules,
+        chosen.twist,
+        rng
+      );
     },
 
     // Stage 4: SUPER-HEAVY (~400–800 PTS) — superheavy solo anchor; 1v1 (~22%) or 1 vs 2+, ~50% twist
@@ -1389,7 +1599,9 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       const anchors = availIds((u) => u.tier === "superheavy" && !BOSS_IDS.includes(u.id));
       const cands = [];
       if (wantDuel) {
-        const peerPool = availIds((u) => (u.tier === "superheavy" || (isSoloUnit(u) && u.pts >= 380)) && !BOSS_IDS.includes(u.id));
+        const peerPool = availIds(
+          (u) => (u.tier === "superheavy" || (isSoloUnit(u) && u.pts >= 380)) && !BOSS_IDS.includes(u.id)
+        );
         for (const aId of anchors) {
           const uA = getUnitById(aId);
           for (const bId of peerPool) {
@@ -1436,7 +1648,16 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
       const chosen = pickBalancedMatchup(cands, rng, seedTag, 4);
       used.add(chosen.uA.id);
       used.add(chosen.uB.id);
-      return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+      return buildFinalDuel(
+        sMeta,
+        chosen.uA,
+        chosen.cA,
+        chosen.uB,
+        chosen.cB,
+        chosen.rules,
+        chosen.twist,
+        rng
+      );
     },
 
     // Stage 5: COLOSSAL BOSS — rotating BOSS_IDS vs 2+ non-unique forces (or 1v1 peer), optional twist (~35%)
@@ -1466,7 +1687,16 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
         });
       }
       const chosen = pickBalancedMatchup(cands, rng, seedTag, 5);
-      return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
+      return buildFinalDuel(
+        sMeta,
+        chosen.uA,
+        chosen.cA,
+        chosen.uB,
+        chosen.cB,
+        chosen.rules,
+        chosen.twist,
+        rng
+      );
     },
   ];
 
@@ -1493,7 +1723,7 @@ export function generateEndlessDuel(rng = Math.random, prevKey = "") {
   const nonUniqueNonBoss = UNITS.filter((u) => !u.unique && !BOSS_IDS.includes(u.id));
   const hordeTroop = nonUniqueNonBoss.filter((u) => u.tier === "horde" || u.tier === "troop");
   const cands = [];
-  let bracketLabel = "SKIRMISH";
+  let bracketLabel;
   let isBoss = false;
 
   const wantDuel = rng() < 0.22;
@@ -1515,7 +1745,13 @@ export function generateEndlessDuel(rng = Math.random, prevKey = "") {
       const maybeTwist = rng() < 0.4 && validTwists.length ? pickFrom(validTwists, rng) : null;
       const eng = maybeTwist
         ? maybeTwist.engagement
-        : (uA.ranged.length === 0 || uB.ranged.length === 0 ? (rng() < 0.35 ? "melee" : "clash") : (rng() < 0.3 ? "shootout" : "clash"));
+        : uA.ranged.length === 0 || uB.ranged.length === 0
+          ? rng() < 0.35
+            ? "melee"
+            : "clash"
+          : rng() < 0.3
+            ? "shootout"
+            : "clash";
       cands.push({
         uA,
         cA: 1,
@@ -1536,7 +1772,9 @@ export function generateEndlessDuel(rng = Math.random, prevKey = "") {
       },
       {
         label: "HERO BRAWL",
-        anchors: UNITS.filter((u) => isSoloUnit(u) && u.pts >= 170 && u.pts <= 440 && !BOSS_IDS.includes(u.id)),
+        anchors: UNITS.filter(
+          (u) => isSoloUnit(u) && u.pts >= 170 && u.pts <= 440 && !BOSS_IDS.includes(u.id)
+        ),
         challengers: nonUniqueNonBoss,
         minCount: 2,
         isBoss: false,
@@ -1570,7 +1808,7 @@ export function generateEndlessDuel(rng = Math.random, prevKey = "") {
       if (cB < bracket.minCount && !(bracket.isBoss && cB === 1 && isPeerPair(uA, uB))) continue;
       const validTwists = filterValidTwists(twistPool, uA, uB);
       const maybeTwist = rng() < 0.45 && validTwists.length ? pickFrom(validTwists, rng) : null;
-      const eng = maybeTwist ? maybeTwist.engagement : (rng() < 0.35 ? "melee" : "clash");
+      const eng = maybeTwist ? maybeTwist.engagement : rng() < 0.35 ? "melee" : "clash";
       if (eng === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0)) continue;
       cands.push({
         uA,
@@ -1585,7 +1823,18 @@ export function generateEndlessDuel(rng = Math.random, prevKey = "") {
   }
 
   const chosen = pickBalancedMatchup(
-    cands.length ? cands : [{ uA: getUnitById("custodian"), cA: 1, uB: getUnitById("cadian"), cB: 8, rules: { engagement: "clash", modsA: {}, modsB: {} }, twist: null }],
+    cands.length
+      ? cands
+      : [
+          {
+            uA: getUnitById("custodian"),
+            cA: 1,
+            uB: getUnitById("cadian"),
+            cB: 8,
+            rules: { engagement: "clash", modsA: {}, modsB: {} },
+            twist: null,
+          },
+        ],
     rng,
     `endless::${Math.floor(rng() * 1e9)}`,
     99

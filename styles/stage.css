@@ -9,7 +9,9 @@
   border-radius: 4px;
   padding: 8px 12px 9px;
   overflow: hidden;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(242, 234, 215, 0.06);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(242, 234, 215, 0.06);
 }
 
 .arena-frame.boss-stage {
@@ -18,7 +20,9 @@
     radial-gradient(circle at 50% 42%, rgba(200, 50, 43, 0.25), transparent 62%),
     radial-gradient(circle at 50% 100%, rgba(212, 168, 67, 0.18), transparent 50%),
     linear-gradient(180deg, #211011 0%, #1a1416 60%, #120d0e 100%);
-  box-shadow: 0 0 24px rgba(200, 50, 43, 0.35), 0 10px 30px rgba(0, 0, 0, 0.55);
+  box-shadow:
+    0 0 24px rgba(200, 50, 43, 0.35),
+    0 10px 30px rgba(0, 0, 0, 0.55);
 }
 
 .arena-frame.boss-stage::after {
@@ -30,13 +34,7 @@
   height: 4px;
   pointer-events: none;
   z-index: 4;
-  background: repeating-linear-gradient(
-    -45deg,
-    #d4a843 0px,
-    #d4a843 8px,
-    #141210 8px,
-    #141210 16px
-  );
+  background: repeating-linear-gradient(-45deg, #d4a843 0px, #d4a843 8px, #141210 8px, #141210 16px);
   opacity: 0.92;
 }
 
@@ -53,25 +51,51 @@
   animation: shakeSm 0.25s linear;
 }
 .arena-frame.shake-lg {
-  animation: shakeLg 0.30s linear;
+  animation: shakeLg 0.3s linear;
 }
 
 @keyframes shakeSm {
-  0%, 100% { transform: translate(0, 0); }
-  20% { transform: translate(-4px, 2px); }
-  40% { transform: translate(4px, -2px); }
-  60% { transform: translate(-3px, -1px); }
-  80% { transform: translate(2px, 2px); }
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-4px, 2px);
+  }
+  40% {
+    transform: translate(4px, -2px);
+  }
+  60% {
+    transform: translate(-3px, -1px);
+  }
+  80% {
+    transform: translate(2px, 2px);
+  }
 }
 
 @keyframes shakeLg {
-  0%, 100% { transform: translate(0, 0); }
-  12% { transform: translate(-8px, 4px); }
-  24% { transform: translate(8px, -4px); }
-  36% { transform: translate(-6px, -4px); }
-  48% { transform: translate(6px, 3px); }
-  64% { transform: translate(-4px, 2px); }
-  80% { transform: translate(3px, -2px); }
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  12% {
+    transform: translate(-8px, 4px);
+  }
+  24% {
+    transform: translate(8px, -4px);
+  }
+  36% {
+    transform: translate(-6px, -4px);
+  }
+  48% {
+    transform: translate(6px, 3px);
+  }
+  64% {
+    transform: translate(-4px, 2px);
+  }
+  80% {
+    transform: translate(3px, -2px);
+  }
 }
 
 /* Slim 1-Line Encounter / Twist Banner + Distinct Battle Mode Bar */
@@ -237,14 +261,18 @@ body[data-phase="pick"] .card-stack {
   transform: translate(6px, 6px);
   z-index: 0;
   background: #9f8f69;
-  box-shadow: 3px 3px 0 0 #776948, 3px 3px 0 2px var(--ink);
+  box-shadow:
+    3px 3px 0 0 #776948,
+    3px 3px 0 2px var(--ink);
 }
 .card-stack-b.stack-swarm::before {
   background: #741a15;
 }
 .card-stack-b.stack-swarm::after {
   background: #53120e;
-  box-shadow: 3px 3px 0 0 #380b08, 3px 3px 0 2px var(--ink);
+  box-shadow:
+    3px 3px 0 0 #380b08,
+    3px 3px 0 2px var(--ink);
 }
 
 /* Height-Clamped Single-Click Doodle Cards */
@@ -256,8 +284,15 @@ body[data-phase="pick"] .card-stack {
   background: var(--parchment);
   color: var(--ink);
   padding: 6px 7px 7px;
-  box-shadow: 0 5px 0 var(--ink), 0 10px 22px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(255, 224, 130, 0.28);
-  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, background 0.22s ease;
+  box-shadow:
+    0 5px 0 var(--ink),
+    0 10px 22px rgba(0, 0, 0, 0.48),
+    inset 0 0 0 1px rgba(255, 224, 130, 0.28);
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease,
+    border-color 0.14s ease,
+    background 0.22s ease;
   width: 100%;
   max-width: none;
   display: flex;
@@ -283,7 +318,9 @@ body[data-phase="pick"] .card-stack {
   line-height: 1.05;
   letter-spacing: 0.02em;
   text-align: center;
-  box-shadow: 0 3px 0 var(--ink), 0 5px 10px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    0 3px 0 var(--ink),
+    0 5px 10px rgba(0, 0, 0, 0.45);
   transform: rotate(-4deg);
   pointer-events: none;
   white-space: nowrap;
@@ -323,7 +360,10 @@ body[data-phase="pick"] .card-stack {
 .fighter-card.selectable:focus-visible {
   transform: translateY(-3px);
   border-color: #ffe066;
-  box-shadow: 0 0 0 2px rgba(255, 224, 102, 0.65), 0 8px 0 var(--ink), 0 14px 26px rgba(0, 0, 0, 0.56);
+  box-shadow:
+    0 0 0 2px rgba(255, 224, 102, 0.65),
+    0 8px 0 var(--ink),
+    0 14px 26px rgba(0, 0, 0, 0.56);
 }
 
 .fighter-card.selectable:active {
@@ -332,13 +372,19 @@ body[data-phase="pick"] .card-stack {
 
 .fighter-card.selected {
   border-color: #ffe066;
-  box-shadow: 0 0 0 3px #ffe066, 0 0 22px rgba(255, 224, 102, 0.48), 0 7px 0 var(--ink);
+  box-shadow:
+    0 0 0 3px #ffe066,
+    0 0 22px rgba(255, 224, 102, 0.48),
+    0 7px 0 var(--ink);
   transform: translateY(-2px) scale(1.01);
 }
 
 .fighter-card.card-victor {
   border-color: var(--auspex);
-  box-shadow: 0 0 0 3px var(--auspex), 0 0 22px rgba(88, 196, 114, 0.45), 0 6px 0 var(--ink);
+  box-shadow:
+    0 0 0 3px var(--auspex),
+    0 0 22px rgba(88, 196, 114, 0.45),
+    0 6px 0 var(--ink);
 }
 
 .fighter-card.card-defeated {
@@ -410,10 +456,22 @@ body[data-phase="pick"] .card-stack {
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
   z-index: 3;
 }
-.rivet.tl { top: 4px; left: 4px; }
-.rivet.tr { top: 4px; right: 4px; }
-.rivet.bl { bottom: 4px; left: 4px; }
-.rivet.br { bottom: 4px; right: 4px; }
+.rivet.tl {
+  top: 4px;
+  left: 4px;
+}
+.rivet.tr {
+  top: 4px;
+  right: 4px;
+}
+.rivet.bl {
+  bottom: 4px;
+  left: 4px;
+}
+.rivet.br {
+  bottom: 4px;
+  right: 4px;
+}
 
 .portrait-wrap {
   position: relative;
@@ -477,7 +535,11 @@ body[data-phase="pick"] .card-stack {
   letter-spacing: 0.05em;
   white-space: nowrap;
   pointer-events: none;
-  transition: background-color 0.14s, color 0.14s, transform 0.14s, border-color 0.14s;
+  transition:
+    background-color 0.14s,
+    color 0.14s,
+    transform 0.14s,
+    border-color 0.14s;
 }
 
 .card-b .card-cta {
@@ -526,19 +588,35 @@ body[data-phase="pick"] .card-stack {
 }
 
 @keyframes koSwapPop {
-  0% { transform: scale(1.07); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 @keyframes victorySwapPop {
-  0% { transform: scale(0.92) rotate(-2deg); }
-  60% { transform: scale(1.06) rotate(1.5deg); }
-  100% { transform: scale(1) rotate(0deg); }
+  0% {
+    transform: scale(0.92) rotate(-2deg);
+  }
+  60% {
+    transform: scale(1.06) rotate(1.5deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
 }
 
 @keyframes victoryShimmer {
-  0% { opacity: 0.88; filter: brightness(1); }
-  100% { opacity: 1; filter: brightness(1.22); }
+  0% {
+    opacity: 0.88;
+    filter: brightness(1);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1.22);
+  }
 }
 
 .fighter-meta {
@@ -654,26 +732,57 @@ body[data-phase="clashing"] .hp-fill {
 }
 
 @keyframes atkRecoilA {
-  0%, 100% { transform: translateX(0); }
-  30% { transform: translateX(-8px) rotate(-0.8deg); }
-  70% { transform: translateX(2px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  30% {
+    transform: translateX(-8px) rotate(-0.8deg);
+  }
+  70% {
+    transform: translateX(2px);
+  }
 }
 @keyframes atkRecoilB {
-  0%, 100% { transform: translateX(0); }
-  30% { transform: translateX(8px) rotate(0.8deg); }
-  70% { transform: translateX(-2px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  30% {
+    transform: translateX(8px) rotate(0.8deg);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
 }
 @keyframes atkLungeA {
-  0%, 100% { transform: translateX(0); }
-  40% { transform: translateX(20px) rotate(2.4deg); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  40% {
+    transform: translateX(20px) rotate(2.4deg);
+  }
 }
 @keyframes atkLungeB {
-  0%, 100% { transform: translateX(0); }
-  40% { transform: translateX(-20px) rotate(-2.4deg); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  40% {
+    transform: translateX(-20px) rotate(-2.4deg);
+  }
 }
 @keyframes hitShake {
-  0%, 100% { transform: translateX(0); filter: brightness(1); }
-  50% { transform: translateX(5px); filter: brightness(1.38) contrast(1.08); }
+  0%,
+  100% {
+    transform: translateX(0);
+    filter: brightness(1);
+  }
+  50% {
+    transform: translateX(5px);
+    filter: brightness(1.38) contrast(1.08);
+  }
 }
 
 /* Center VS Emblem */
@@ -764,20 +873,53 @@ body[data-phase="clashing"] .hp-fill {
   color: var(--parchment);
 }
 
-.rubber-stamp.tier-bullseye { color: #ffe066; --stamp-rot: -6deg; }
-.rubber-stamp.tier-victory { color: var(--auspex); --stamp-rot: -6deg; }
-.rubber-stamp.tier-sharp { color: var(--auspex); --stamp-rot: 4deg; }
-.rubber-stamp.tier-solid { color: #7ee797; --stamp-rot: -4deg; }
-.rubber-stamp.tier-close_call { color: #ffe066; --stamp-rot: 5deg; }
-.rubber-stamp.tier-close { color: #e8c266; --stamp-rot: 4deg; }
-.rubber-stamp.tier-off { color: var(--overkill); --stamp-rot: -6deg; }
+.rubber-stamp.tier-bullseye {
+  color: #ffe066;
+  --stamp-rot: -6deg;
+}
+.rubber-stamp.tier-victory {
+  color: var(--auspex);
+  --stamp-rot: -6deg;
+}
+.rubber-stamp.tier-sharp {
+  color: var(--auspex);
+  --stamp-rot: 4deg;
+}
+.rubber-stamp.tier-solid {
+  color: #7ee797;
+  --stamp-rot: -4deg;
+}
+.rubber-stamp.tier-close_call {
+  color: #ffe066;
+  --stamp-rot: 5deg;
+}
+.rubber-stamp.tier-close {
+  color: #e8c266;
+  --stamp-rot: 4deg;
+}
+.rubber-stamp.tier-off {
+  color: var(--overkill);
+  --stamp-rot: -6deg;
+}
 .rubber-stamp.tier-wiped,
-.rubber-stamp.tier-disastrous { color: var(--crimson-bright); --stamp-rot: -9deg; }
+.rubber-stamp.tier-disastrous {
+  color: var(--crimson-bright);
+  --stamp-rot: -9deg;
+}
 
 @keyframes stampSlam {
-  0% { transform: scale(2.2) rotate(-18deg); opacity: 0; }
-  65% { transform: scale(0.94) rotate(var(--stamp-rot)); opacity: 1; }
-  100% { transform: scale(1) rotate(var(--stamp-rot)); opacity: 1; }
+  0% {
+    transform: scale(2.2) rotate(-18deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(0.94) rotate(var(--stamp-rot));
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(var(--stamp-rot));
+    opacity: 1;
+  }
 }
 
 /* ==================== COMPACT LIVE FELT DICE TRAY ==================== */
@@ -792,13 +934,21 @@ body[data-phase="clashing"] .hp-fill {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 16px rgba(0, 0, 0, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 6px 16px rgba(0, 0, 0, 0.42);
   animation: traySlideIn 0.18s ease-out;
 }
 
 @keyframes traySlideIn {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .dice-tray-head {
@@ -865,7 +1015,10 @@ body[data-phase="clashing"] .hp-fill {
   line-height: 1.15;
   font-weight: 700;
   white-space: nowrap;
-  transition: border-color 0.14s, background-color 0.14s, opacity 0.14s;
+  transition:
+    border-color 0.14s,
+    background-color 0.14s,
+    opacity 0.14s;
 }
 
 .tray-btn:hover:not(:disabled) {
@@ -928,9 +1081,15 @@ body[data-phase="clashing"] .hp-fill {
   text-overflow: ellipsis;
 }
 
-.dice-stat strong.is-wound { color: #ff6b63; }
-.dice-stat strong.is-save { color: #7ab8f5; }
-.dice-stat strong.is-dmg { color: var(--auspex); }
+.dice-stat strong.is-wound {
+  color: #ff6b63;
+}
+.dice-stat strong.is-save {
+  color: #7ab8f5;
+}
+.dice-stat strong.is-dmg {
+  color: var(--auspex);
+}
 
 /* ==================== SINGLE-LINE PICK PROMPT ==================== */
 .pick-prompt {
@@ -1008,8 +1167,12 @@ body[data-phase="clashing"] .hp-fill {
   font-weight: 800;
   white-space: nowrap;
 }
-.winprob-side.side-a { color: var(--brass-bright); }
-.winprob-side.side-b { color: var(--crimson-bright); }
+.winprob-side.side-a {
+  color: var(--brass-bright);
+}
+.winprob-side.side-b {
+  color: var(--crimson-bright);
+}
 
 .winprob-center {
   font-size: 0.68rem;
@@ -1095,7 +1258,10 @@ body[data-phase="clashing"] .hp-fill {
   font-weight: 700;
   letter-spacing: 0.05em;
   white-space: nowrap;
-  transition: border-color 0.14s, background-color 0.14s, color 0.14s;
+  transition:
+    border-color 0.14s,
+    background-color 0.14s,
+    color 0.14s;
 }
 
 .details-pill:hover {
@@ -1130,8 +1296,14 @@ body[data-phase="clashing"] .hp-fill {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   text-shadow: 1.5px 1.5px 0 var(--ink);
-  box-shadow: 0 4px 0 var(--ink), inset 0 1.5px 0 rgba(255, 255, 255, 0.25);
-  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.14s ease, opacity 0.14s ease;
+  box-shadow:
+    0 4px 0 var(--ink),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.25);
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    filter 0.14s ease,
+    opacity 0.14s ease;
   white-space: nowrap;
   width: auto;
 }
@@ -1156,7 +1328,10 @@ body[data-phase="clashing"] .hp-fill {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
-  box-shadow: 0 4px 0 var(--ink), 0 0 18px rgba(240, 194, 67, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 4px 0 var(--ink),
+    0 0 18px rgba(240, 194, 67, 0.42),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65);
 }
 
 .next-main {
@@ -1171,7 +1346,10 @@ body[data-phase="clashing"] .hp-fill {
 .arcade-btn.next-cta:hover:not(:disabled) {
   filter: brightness(1.06);
   transform: translateY(-1px);
-  box-shadow: 0 5px 0 var(--ink), 0 0 24px rgba(255, 224, 102, 0.62), inset 0 2px 0 rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 5px 0 var(--ink),
+    0 0 24px rgba(255, 224, 102, 0.62),
+    inset 0 2px 0 rgba(255, 255, 255, 0.75);
 }
 
 .arcade-btn.next-cta:active:not(:disabled) {
@@ -1180,19 +1358,42 @@ body[data-phase="clashing"] .hp-fill {
 }
 
 .next-cta-pop {
-  animation: nextCtaPop 0.34s cubic-bezier(0.22, 1.4, 0.36, 1), nextGlow 1.15s ease-out 1;
+  animation:
+    nextCtaPop 0.34s cubic-bezier(0.22, 1.4, 0.36, 1),
+    nextGlow 1.15s ease-out 1;
 }
 
 @keyframes nextCtaPop {
-  0% { transform: scale(0.94); }
-  65% { transform: scale(1.03); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(0.94);
+  }
+  65% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 @keyframes nextGlow {
-  0% { box-shadow: 0 4px 0 var(--ink), 0 0 0 rgba(255, 224, 102, 0), inset 0 2px 0 rgba(255, 255, 255, 0.65); }
-  45% { box-shadow: 0 4px 0 var(--ink), 0 0 28px rgba(255, 224, 102, 0.8), inset 0 2px 0 rgba(255, 255, 255, 0.85); }
-  100% { box-shadow: 0 4px 0 var(--ink), 0 0 18px rgba(240, 194, 67, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.65); }
+  0% {
+    box-shadow:
+      0 4px 0 var(--ink),
+      0 0 0 rgba(255, 224, 102, 0),
+      inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  }
+  45% {
+    box-shadow:
+      0 4px 0 var(--ink),
+      0 0 28px rgba(255, 224, 102, 0.8),
+      inset 0 2px 0 rgba(255, 255, 255, 0.85);
+  }
+  100% {
+    box-shadow:
+      0 4px 0 var(--ink),
+      0 0 18px rgba(240, 194, 67, 0.42),
+      inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  }
 }
 
 .next-arrow {
@@ -1227,7 +1428,9 @@ body[data-phase="clashing"] .hp-fill {
 .arcade-btn:hover:not(:disabled) {
   filter: brightness(1.08);
   transform: translateY(-1px);
-  box-shadow: 0 5px 0 var(--ink), inset 0 1.5px 0 rgba(255, 255, 255, 0.3);
+  box-shadow:
+    0 5px 0 var(--ink),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.3);
 }
 
 .arcade-btn:active:not(:disabled) {
@@ -1261,4 +1464,3 @@ body[data-phase="clashing"] .hp-fill {
 .nerd-link:hover {
   color: var(--brass-bright);
 }
-

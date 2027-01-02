@@ -39,9 +39,7 @@ export function createSimClient() {
   };
 
   const canSpawnWorker =
-    typeof Worker !== "undefined" &&
-    typeof window !== "undefined" &&
-    window.location?.protocol !== "file:";
+    typeof Worker !== "undefined" && typeof window !== "undefined" && window.location?.protocol !== "file:";
 
   if (canSpawnWorker) {
     try {
@@ -59,7 +57,9 @@ export function createSimClient() {
         workerReady = false;
         const msg = err?.message || "Worker runtime error — falling back to main thread";
         rejectAllPending(new Error(msg));
-        try { worker?.terminate(); } catch {}
+        try {
+          worker?.terminate();
+        } catch {}
         worker = null;
       });
     } catch {
@@ -106,7 +106,9 @@ export function createSimClient() {
       }
       case "endless": {
         const seed = Number.isFinite(payload.seed) ? payload.seed : randomSeed();
-        return serializeMatchupForTransfer(generateEndlessDuel(mulberry32(seed >>> 0), payload.prevKey || ""));
+        return serializeMatchupForTransfer(
+          generateEndlessDuel(mulberry32(seed >>> 0), payload.prevKey || "")
+        );
       }
       case "simulate": {
         const { unitAId, countA, unitBId, countB, rules = {}, options = {} } = payload;
@@ -130,7 +132,7 @@ export function createSimClient() {
         pending.set(id, { resolve, reject });
         try {
           worker.postMessage({ id, type, payload });
-        } catch (err) {
+        } catch (_err) {
           pending.delete(id);
           workerReady = false;
           try {
@@ -258,7 +260,9 @@ export function createSimClient() {
     prewarmTimers.clear();
     rejectAllPending(new Error("Sim client destroyed"));
     if (worker) {
-      try { worker.terminate(); } catch {}
+      try {
+        worker.terminate();
+      } catch {}
       worker = null;
     }
     workerReady = false;

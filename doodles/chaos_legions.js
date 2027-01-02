@@ -3,7 +3,7 @@
 // Zero external assets, zero text elements inside idleDraw/koDraw, zero bare ampersands,
 // clear top-right bubble zone (x:92..232, y:10..56).
 
-import { INK, PAPER, groundShadow, xEye, spiralEye, bandaid, star, dizzyOrbit, bump, sweatDrop } from "./core.js";
+import { INK, PAPER, groundShadow, xEye, bandaid, star, dizzyOrbit, bump, sweatDrop } from "./core.js";
 
 function looseBolt(x, y, rot = 0) {
   return `
@@ -18,12 +18,13 @@ function doodleSkull(cx, cy, s = 1, rot = 0, ko = false) {
   return `
     <g transform="translate(${cx} ${cy}) rotate(${rot}) scale(${s})">
       <path d="M-7,1 Q-8,-8 0,-8 Q8,-8 7,1 L5,6 H-5 Z" fill="#EDE4CE" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      ${ko
-        ? `<line x1="-4.5" y1="-3" x2="-1" y2="0.5" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+      ${
+        ko
+          ? `<line x1="-4.5" y1="-3" x2="-1" y2="0.5" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
            <line x1="-1" y1="-3" x2="-4.5" y2="0.5" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
            <line x1="1" y1="-3" x2="4.5" y2="0.5" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
            <line x1="4.5" y1="-3" x2="1" y2="0.5" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>`
-        : `<circle cx="-2.8" cy="-1.2" r="1.6" fill="${INK}"/>
+          : `<circle cx="-2.8" cy="-1.2" r="1.6" fill="${INK}"/>
            <circle cx="2.8" cy="-1.2" r="1.6" fill="${INK}"/>`
       }
       <line x1="-2" y1="3.5" x2="-2" y2="5.8" stroke="${INK}" stroke-width="1.3"/>
@@ -47,23 +48,6 @@ function smokeRing(cx, cy, rx = 12, ry = 5.5, rot = 0) {
     <g transform="translate(${cx} ${cy}) rotate(${rot})">
       <ellipse cx="0" cy="0" rx="${rx}" ry="${ry}" fill="none" stroke="${INK}" stroke-width="4.4"/>
       <ellipse cx="0" cy="0" rx="${rx}" ry="${ry}" fill="none" stroke="#D8D4CC" stroke-width="2.2"/>
-    </g>
-  `;
-}
-
-function chaosStar8(cx, cy, r = 10, fill = "#E8B73D") {
-  let paths = "";
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    const x2 = cx + Math.cos(a) * r;
-    const y2 = cy + Math.sin(a) * r;
-    paths += `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${fill}" stroke-width="2.1" stroke-linecap="round"/>`;
-  }
-  return `
-    <g>
-      ${paths}
-      <circle cx="${cx}" cy="${cy}" r="${r * 0.48}" fill="none" stroke="${fill}" stroke-width="2"/>
-      <circle cx="${cx}" cy="${cy}" r="${r * 0.22}" fill="#C8322B" stroke="${INK}" stroke-width="1"/>
     </g>
   `;
 }
