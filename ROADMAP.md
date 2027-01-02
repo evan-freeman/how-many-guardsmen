@@ -1,15 +1,15 @@
 # Roadmap — Dakkle (Daily Dice Duels)
 
 **Live app:** https://dakkle.cloud.run/  
-**Current baseline:** commit `5bd2a97` (2026-12-30): 72 units from 40kdc-data (11th Ed Core Rules v1.7, Dec 9 2026 MFM), v2 rules engine live, 73 hand-coded SVG doodles, Cloud Run (`doodlehammer`, us-east1).
-
+**Current baseline:** commit `4a71fdf` (2027-01-01): 72 units from 40kdc-data (11th Ed Core Rules v1.7, Dec 9 2026 MFM), `rules/engine-11e.js` live, 72 lazy-loaded hand-coded SVG doodles, ESLint/Prettier + 19/19 offline tests + green GitHub Actions CI, Cloud Run (`doodlehammer-00007-t4w`, us-east1).
 
 ---
 
-## ▶ Next Up: Portfolio Launch Plan *(planned 2026-12-31, not started)*
+## ▶ Portfolio Launch Plan *(16 / 17 issues shipped — awaiting #16 review to flip public)*
 
 **Goal:** a polished, public GitHub repo and the live app as a portfolio piece for developers and hiring managers. This is **not** a public launch campaign; the research below ruled out the main 40k subreddits.
 **Done when:**
+
 - A 30-second, no-40k-knowledge visitor gets it.
 - The README tells the build story honestly.
 - Lint, tests and CI are green.
@@ -20,29 +20,33 @@
 Actionable tasks live in GitHub Issues grouped under 4 milestones:
 
 **Phase 1: App Atlas** ([Milestone 1](https://github.com/evan-freeman/dakkle/milestone/1))
-- [#3](https://github.com/evan-freeman/dakkle/issues/3) Build interactive App Atlas review page (all screens, desktop + mobile)
+
+- [x] [#3](https://github.com/evan-freeman/dakkle/issues/3) Build interactive App Atlas review page (all screens, desktop + mobile)
 
 **Phase 2: Clarity & Polish** ([Milestone 2](https://github.com/evan-freeman/dakkle/milestone/2))
-- [#4](https://github.com/evan-freeman/dakkle/issues/4) First-time UX clarity pass (pick prompt, coach marks, plain-English result, next/end states)
-- [#5](https://github.com/evan-freeman/dakkle/issues/5) Default sound to muted with a clear toggle
-- [#6](https://github.com/evan-freeman/dakkle/issues/6) Add Open Graph & Twitter link-preview card from hand-coded SVG doodles
-- [#7](https://github.com/evan-freeman/dakkle/issues/7) Harden server.js: gzip/brotli compression, ES-module-safe caching, security headers & /health
-- [#17](https://github.com/evan-freeman/dakkle/issues/17) Update clash and battle map VFX from 10th-Ed BGNT to 11th-Ed Close-Quarters
-- [#18](https://github.com/evan-freeman/dakkle/issues/18) Lazy-load faction doodle modules on demand in doodles.js
+
+- [x] [#4](https://github.com/evan-freeman/dakkle/issues/4) First-time UX clarity pass (pick prompt, coach marks, plain-English result, next/end states)
+- [x] [#5](https://github.com/evan-freeman/dakkle/issues/5) Default sound to muted with a clear toggle
+- [x] [#6](https://github.com/evan-freeman/dakkle/issues/6) Add Open Graph & Twitter link-preview card from hand-coded SVG doodles
+- [x] [#7](https://github.com/evan-freeman/dakkle/issues/7) Harden server.js: gzip/brotli compression, ES-module-safe caching, security headers & /health
+- [x] [#17](https://github.com/evan-freeman/dakkle/issues/17) Update clash and battle map VFX from 10th-Ed BGNT to 11th-Ed Close-Quarters
+- [x] [#18](https://github.com/evan-freeman/dakkle/issues/18) Lazy-load faction doodle modules on demand in doodles.js
 
 **Phase 3: Code Cleanup, Tests & CI** ([Milestone 3](https://github.com/evan-freeman/dakkle/milestone/3))
-- [#8](https://github.com/evan-freeman/dakkle/issues/8) Remove dead code, retired Gargant doodle, hardcoded devbox path, and stale comments
-- [#9](https://github.com/evan-freeman/dakkle/issues/9) Split app.js (158 KB) into focused native ES modules
-- [#10](https://github.com/evan-freeman/dakkle/issues/10) Fold v2/ directory and workbench naming into permanent project structure
-- [#11](https://github.com/evan-freeman/dakkle/issues/11) Add ESLint and Prettier with a single npm run check script
-- [#12](https://github.com/evan-freeman/dakkle/issues/12) Wire offline npm test suite and GitHub Actions CI
-- [#19](https://github.com/evan-freeman/dakkle/issues/19) Prune dead rules and modularize styles.css (6,142 lines / 132 KB)
+
+- [x] [#8](https://github.com/evan-freeman/dakkle/issues/8) Remove dead code, retired Gargant doodle, hardcoded devbox path, and stale comments
+- [x] [#9](https://github.com/evan-freeman/dakkle/issues/9) Split app.js (158 KB) into focused native ES modules
+- [x] [#10](https://github.com/evan-freeman/dakkle/issues/10) Fold v2/ directory and workbench naming into permanent project structure
+- [x] [#11](https://github.com/evan-freeman/dakkle/issues/11) Add ESLint and Prettier with a single npm run check script
+- [x] [#12](https://github.com/evan-freeman/dakkle/issues/12) Wire offline npm test suite and GitHub Actions CI
+- [x] [#19](https://github.com/evan-freeman/dakkle/issues/19) Prune dead rules and modularize styles.css (6,142 lines / 132 KB)
 
 **Phase 4: Go Public** ([Milestone 4](https://github.com/evan-freeman/dakkle/milestone/4))
-- [#13](https://github.com/evan-freeman/dakkle/issues/13) Add licenses, GW disclaimer, frozen data date, and honest AI disclosure
-- [#14](https://github.com/evan-freeman/dakkle/issues/14) Rewrite README.md as a portfolio case study
-- [#15](https://github.com/evan-freeman/dakkle/issues/15) Add tiny cookieless visit & daily-completion counter (server logs + npm run stats)
-- [#16](https://github.com/evan-freeman/dakkle/issues/16) Pre-public security/data hygiene audit, GitHub metadata & flip repo public
+
+- [x] [#13](https://github.com/evan-freeman/dakkle/issues/13) Add licenses, GW disclaimer, frozen data date, and honest AI disclosure
+- [x] [#14](https://github.com/evan-freeman/dakkle/issues/14) Rewrite README.md as a portfolio case study
+- [x] [#15](https://github.com/evan-freeman/dakkle/issues/15) Add tiny cookieless visit & daily-completion counter (server logs + npm run stats)
+- [ ] [#16](https://github.com/evan-freeman/dakkle/issues/16) Pre-public security/data hygiene audit, GitHub metadata & flip repo public *(audit + metadata done; awaiting review to flip public)*
 
 **Local-only note:** Rename the local checkout directory `how-many-guardsmen` → `dakkle` (not tracked on GitHub; the remote repo is already `evan-freeman/dakkle`).
 
@@ -235,5 +239,6 @@ If we choose to add these later, a thin `telemetry.js` adapter can plug into rev
 - [x] **Milestone 4:** Daily Habit (`storage.js`, auto-resume, Daily Streak, Career Stats, Past Days Archive + Vault Seeds)
 - [x] **Milestone 5:** Static Social Sharing (`share.js`, `?duel=` challenge links, PNG Scorecard export, `$150` Arena & `SLIDER` bonus modes)
 - [x] **Milestone 6:** Top-Down Tabletop / Mini-RTS Battle Visualizer (`battlemap.js`, pre-baked `baseMm` scaled bases, mega-horde clustering, `1×/2×`, scrubber)
-- [x] **11th-Ed Data Promotion:** Live roster & rules engine now built from **40kdc-data** (11th Ed Core Rules v1.7, Dec 9 2026 MFM; 72/72 points verified) via `scripts/import-v2.mjs` → `scripts/build-live-roster.mjs` → `roster.js`; `v2/engine-v2.js` powers per-volley resolution; homebrew Great Gargant retired for **Gargantuan Squiggoth** (new hand-drawn doodle); "Powered by 40kdc-data" credit in About
+- [x] **11th-Ed Data Promotion:** Live roster & rules engine now built from **40kdc-data** (11th Ed Core Rules v1.7, Dec 9 2026 MFM; 72/72 points verified) via `scripts/import-roster.mjs` → `scripts/build-live-roster.mjs` → `roster.js`; `rules/engine-11e.js` powers per-volley resolution; homebrew Great Gargant retired for **Gargantuan Squiggoth** (new hand-drawn doodle); "Powered by 40kdc-data" credit in About
+- [x] **Portfolio Polish & Release Prep (`#3`–`#15`, `#17`–`#19`):** Interactive App Atlas (`app_atlas.html`), 3-step onboarding & plain-English verdicts, muted-by-default sound, OG/Twitter preview card, hardened `server.js` (Brotli/gzip, ETag 304, CSP, `/health`, cookieless `POST /api/event` + `npm run stats`), Close-Quarters VFX, lazy-loaded faction doodles, modular `ui/` and `styles/`, ESLint/Prettier + 19/19 offline tests + GitHub Actions CI, MIT & CC BY-NC 4.0 licenses, honest AI disclosure, portfolio case-study `README.md`, and QA bugfix commit `4a71fdf` (duplicate `init()`, `DMG D6+1`, 720p footer fit). `#16` audit/metadata complete; awaiting review before flipping public.
 - [ ] **Optional Future:** Live Backend Features *(deferred — preserves 100% static GitHub Pages)*
