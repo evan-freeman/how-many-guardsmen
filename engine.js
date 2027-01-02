@@ -1,17 +1,24 @@
 // 11th-Ed (Core Rules v1.7) weapon evaluator adapter, Monte Carlo Cage Match duel simulator, economy calculator,
 // and seeded 5-stage escalating Daily Dungeon / Endless Arena generator.
 import { UNITS, BOSS_IDS, DUNGEON_STAGES, ENGAGEMENTS, TWISTS, PAINT_PACES, RANKS, DAY_ONE_STR } from "./data.js";
-import { evaluateWeaponV2, selectActiveWeaponsV2, resolveVolleyV2, applyDamageV2 } from "./v2/engine-v2.js";
+import {
+  clamp,
+  hashString,
+  mulberry32,
+  parseDiceSpec,
+  evaluateWeaponV2,
+  selectActiveWeaponsV2,
+  resolveVolleyV2,
+  applyDamageV2,
+} from "./rules/engine-11e.js";
+
+export { clamp, hashString, mulberry32, parseDiceSpec };
 
 const GRAMS_PER_DIE = 4.2;
 const ML_PER_DIE_LOOSE = 6.3;
 const FIVE_GAL_ML = 18927;
 const DICE_PER_BUCKET = Math.floor(FIVE_GAL_ML / ML_PER_DIE_LOOSE);
 const INFANTRY_PER_NULN_POT = 45;
-
-export function clamp(v, lo, hi) {
-  return v < lo ? lo : v > hi ? hi : v;
-}
 
 export function getUnitById(id) {
   return UNITS.find((u) => u.id === id) || UNITS[0];
@@ -34,29 +41,6 @@ export function defaultMods() {
   };
 }
 
-// =========================================================================
-// SEEDED PRNG
-// =========================================================================
-export function hashString(str) {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export function getTodayDateStr() {
   const d = new Date();
   const y = d.getFullYear();
@@ -73,142 +57,7 @@ export function dayNumberFromDate(dateStr) {
 }
 
 // =========================================================================
-// DICE PARSER & SAMPLERS
-// =========================================================================
-const diceCache = new Map();
-
-export function parseDiceSpec(spec) {
-  const key = String(spec).trim().toUpperCase();
-  if (diceCache.has(key)) return diceCache.get(key);
-
-  let count = 0;
-  let sides = 0;
-  let bonus = 0;
-
-  const m = key.match(/^(\d*)D(\d+)(?:\s*\+\s*(\d+))?$/);
-  if (m) {
-    count = m[1] ? Number(m[1]) : 1;
-    sides = Number(m[2]);
-    bonus = m[3] ? Number(m[3]) : 0;
-  } else {
-    const n = Math.max(0, Number(key) || 1);
-    bonus = n;
-  }
-
-  const isFixed = count === 0;
-  const mean = isFixed ? bonus : count * ((sides + 1) / 2) + bonus;
-  const variance = isFixed ? 0 : count * ((sides * sides - 1) / 12);
-
-  // Build exact discrete distribution [[val, prob], ...]
-  let distPairs;
-  if (isFixed) {
-    distPairs = [[Math.max(0, Math.round(bonus)), 1]];
-  } else {
-    let probs = new Map([[0, 1]]);
-    for (let i = 0; i < count; i++) {
-      const next = new Map();
-      const inv = 1 / sides;
-      for (const [sum, p] of probs) {
-        for (let f = 1; f <= sides; f++) {
-          const k = sum + f;
-          next.set(k, (next.get(k) || 0) + p * inv);
-        }
-      }
-      probs = next;
-    }
-    distPairs = Array.from(probs.entries())
-      .map(([v, p]) => [v + bonus, p])
-      .sort((a, b) => a[0] - b[0]);
-  }
-
-  const sample = (rng) => {
-    if (isFixed) return bonus;
-    let s = bonus;
-    for (let i = 0; i < count; i++) s += 1 + Math.floor(rng() * sides);
-    return s;
-  };
-
-  const parsed = { key, count, sides, bonus, isFixed, mean, variance, distPairs, sample };
-  diceCache.set(key, parsed);
-  return parsed;
-}
-
-function baseWoundReq(s, t) {
-  if (s >= 2 * t) return 2;
-  if (s > t) return 3;
-  if (s === t) return 4;
-  if (s * 2 <= t) return 6;
-  return 5;
-}
-
-export function modifyDamage(d, dmgMod) {
-  if (dmgMod === "minus1") return Math.max(1, d - 1);
-  if (dmgMod === "halve") return Math.ceil(d / 2);
-  return d;
-}
-
-function binomialPMF(n, p) {
-  const out = new Float64Array(n + 1);
-  out[0] = 1;
-  for (let i = 0; i < n; i++) {
-    for (let k = i + 1; k >= 1; k--) {
-      out[k] = out[k] * (1 - p) + out[k - 1] * p;
-    }
-    out[0] *= 1 - p;
-  }
-  return out;
-}
-
-let spareGauss = null;
-function sampleNormal(rng) {
-  if (spareGauss !== null) {
-    const v = spareGauss;
-    spareGauss = null;
-    return v;
-  }
-  let u1 = rng();
-  if (u1 < 1e-12) u1 = 1e-12;
-  const u2 = rng();
-  const mag = Math.sqrt(-2.0 * Math.log(u1));
-  spareGauss = mag * Math.sin(2.0 * Math.PI * u2);
-  return mag * Math.cos(2.0 * Math.PI * u2);
-}
-
-function samplePoisson(lambda, rng) {
-  if (lambda <= 0) return 0;
-  if (lambda < 24) {
-    const L = Math.exp(-lambda);
-    let k = 0;
-    let p = 1;
-    do {
-      k++;
-      p *= rng();
-    } while (p > L);
-    return k - 1;
-  }
-  return Math.max(0, Math.round(lambda + Math.sqrt(lambda) * sampleNormal(rng)));
-}
-
-export function sampleBinomial(n, p, rng) {
-  if (n <= 0 || p <= 0) return 0;
-  if (p >= 1) return n;
-  if (n <= 10) {
-    let k = 0;
-    for (let i = 0; i < n; i++) {
-      if (rng() < p) k++;
-    }
-    return k;
-  }
-  const np = n * p;
-  if (np < 12) return Math.min(n, samplePoisson(np, rng));
-  const nq = n * (1 - p);
-  if (nq < 12) return Math.max(0, n - samplePoisson(nq, rng));
-  const std = Math.sqrt(n * p * (1 - p));
-  return clamp(Math.round(np + std * sampleNormal(rng)), 0, n);
-}
-
-// =========================================================================
-// 11TH-ED v1.7 WEAPON EVALUATOR (adapter over v2/engine-v2.js)
+// 11TH-ED v1.7 WEAPON EVALUATOR (adapter over rules/engine-11e.js)
 // Returns the legacy evaluator shape consumed by funnels, dice tray & dossiers.
 // =========================================================================
 export function toRulesMods(rawMods = {}) {
@@ -517,12 +366,11 @@ export function simulateDuel(sideA, sideB, rules = {}, options = {}) {
   const trials = options.trials ?? 1500;
   const maxTurns = options.maxTurns ?? 40;
   const rng = options.rng || mulberry32(options.seed ?? hashString(`${unitA.id}:${countA}:${unitB.id}:${countB}:${engagement}:${JSON.stringify(modsA)}:${JSON.stringify(modsB)}`));
-  spareGauss = null;
 
   const totalWA = countA * unitA.wounds;
   const totalWB = countB * unitB.wounds;
 
-  // 11th-Ed v1.7 rules per volley (v2/engine-v2.js); Cage Match sequencing: first player resolves,
+  // 11th-Ed v1.7 rules per volley (rules/engine-11e.js); Cage Match sequencing: first player resolves,
   // casualties are removed, survivors strike back. Fights First overrides melee order.
   const rulesModsA = toRulesMods(modsA);
   const rulesModsB = toRulesMods(modsB);
@@ -1639,17 +1487,6 @@ export function createDailyDungeonGenerator(dateStr = getTodayDateStr()) {
   };
 }
 
-export function generateDailyDungeon(dateStr = getTodayDateStr()) {
-  const gen = createDailyDungeonGenerator(dateStr);
-  gen.computeStage(4);
-  return {
-    dateStr: gen.dateStr,
-    dayNumber: gen.dayNumber,
-    bossId: gen.bossId,
-    stages: gen.stages,
-  };
-}
-
 export function generateEndlessDuel(rng = Math.random, prevKey = "") {
   const twistPool = Object.values(TWISTS);
   const allNonBossSolos = UNITS.filter((u) => isSoloUnit(u) && !BOSS_IDS.includes(u.id));
@@ -1763,182 +1600,6 @@ export function generateEndlessDuel(rng = Math.random, prevKey = "") {
     isBoss,
   };
   return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
-}
-
-export function generateDollarDuel(budgetUsd = 150, rng = Math.random, prevKey = "") {
-  const budget = Math.max(25, Math.round(budgetUsd));
-  let pool = UNITS.filter((u) => u.boxPrice <= budget + 30);
-  if (pool.length < 2) {
-    pool = [...UNITS].sort((a, b) => a.boxPrice - b.boxPrice).slice(0, 2);
-  }
-  const boxCount = (u) => Math.max(1, Math.round(budget / u.boxPrice)) * u.boxSize;
-  const twistPool = Object.values(TWISTS);
-  const cands = [];
-
-  for (let tries = 0; tries < 28; tries++) {
-    const uA = pickFrom(pool, rng);
-    const others = pool.filter((u) => u.id !== uA.id);
-    const uB = pickFrom(others, rng);
-    const pairKey = [uA.id, uB.id].sort().join(":");
-    if (pairKey === prevKey && tries < 10) continue;
-
-    const cA = boxCount(uA);
-    const cB = boxCount(uB);
-    const validTwists = filterValidTwists(twistPool, uA, uB);
-    const maybeTwist = rng() < 0.35 && validTwists.length ? pickFrom(validTwists, rng) : null;
-    const eng = maybeTwist ? maybeTwist.engagement : (rng() < 0.25 ? "melee" : "clash");
-    if (eng === "shootout" && (uA.ranged.length === 0 || uB.ranged.length === 0)) continue;
-    cands.push({
-      uA,
-      cA,
-      uB,
-      cB,
-      rules: { engagement: eng, modsA: maybeTwist?.mods || {}, modsB: maybeTwist?.mods || {} },
-      twist: maybeTwist,
-    });
-  }
-
-  const chosen = pickBalancedMatchup(
-    cands.length
-      ? cands
-      : [{ uA: pool[0], cA: boxCount(pool[0]), uB: pool[1], cB: boxCount(pool[1]), rules: { engagement: "clash", modsA: {}, modsB: {} }, twist: null }],
-    rng,
-    `dollar::${budget}::${Math.floor(rng() * 1e9)}`,
-    88
-  );
-  const sMeta = {
-    id: 0,
-    roman: "$",
-    name: `$${budget} ARENA`,
-    ptsLabel: `$${budget} USD`,
-    bounty: 1,
-    icon: "💵",
-    isBoss: false,
-    isDollar: true,
-  };
-  return buildFinalDuel(sMeta, chosen.uA, chosen.cA, chosen.uB, chosen.cB, chosen.rules, chosen.twist, rng);
-}
-
-export function generateSliderChallenge(rng = Math.random, prevKey = "") {
-  const bigPool = UNITS.filter((u) => u.isBig || u.pts >= 120);
-  let chosen = null;
-
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const uB = pickFrom(bigPool, rng);
-    const swarmPool = UNITS.filter((u) => !u.unique && !u.isBig && u.id !== uB.id && u.pts <= uB.pts / 3);
-    if (!swarmPool.length) continue;
-    const uA = pickFrom(swarmPool, rng);
-    const pairKey = `${uA.id}:${uB.id}`;
-    if (pairKey === prevKey && attempt < 6) continue;
-
-    const engRoll = rng();
-    const canShoot = uA.ranged.length > 0 && uB.ranged.length > 0;
-    const engagement = canShoot
-      ? (engRoll < 0.7 ? "clash" : engRoll < 0.85 ? "shootout" : "melee")
-      : (engRoll < 0.5 ? "melee" : "clash");
-    const rules = { engagement, modsA: {}, modsB: {} };
-
-    const winRateAt = (n) =>
-      simulateDuel(
-        { unit: uA, count: n },
-        { unit: uB, count: 1 },
-        rules,
-        { trials: 160, maxTurns: 40, seed: hashString(`slider::${uA.id}:${n}:${uB.id}:1:${engagement}`) }
-      ).winRateA;
-
-    const wr1 = winRateAt(1);
-    if (wr1 >= 0.55) continue;
-
-    let lo = 1;
-    let hi = Math.max(8, Math.round((uB.pts / uA.pts) * 1.4));
-    while (hi < 4096 && winRateAt(hi) < 0.55) {
-      lo = hi;
-      hi *= 2;
-    }
-    if (hi >= 4096 && winRateAt(hi) < 0.45) continue;
-
-    let bestN = hi;
-    let bestDiff = Math.abs(winRateAt(hi) - 0.5);
-    while (hi - lo > 1) {
-      const mid = Math.floor((lo + hi) / 2);
-      const wr = winRateAt(mid);
-      const diff = Math.abs(wr - 0.5);
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        bestN = mid;
-      }
-      if (wr < 0.5) lo = mid + 1;
-      else hi = mid;
-    }
-    for (const edge of [lo, hi]) {
-      const wr = winRateAt(edge);
-      const diff = Math.abs(wr - 0.5);
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        bestN = edge;
-      }
-    }
-
-    if ((bestN < 4 || bestN > 2500) && attempt < 8) continue;
-    chosen = { uA, uB, engagement, rules, exactCount: Math.max(1, bestN) };
-    break;
-  }
-
-  if (!chosen) {
-    const uA = getUnitById("cadian");
-    const uB = getUnitById("leman_russ");
-    chosen = { uA, uB, engagement: "clash", rules: { engagement: "clash", modsA: {}, modsB: {} }, exactCount: 30 };
-  }
-
-  const exactCount = chosen.exactCount;
-  const lowMult = 0.2 + rng() * 0.22;
-  const highMult = 1.65 + rng() * 1.15;
-  const minCount = Math.max(1, Math.floor(exactCount * lowMult));
-  const maxCount = Math.max(minCount + 10, Math.ceil(exactCount * highMult));
-  let startCount = Math.round((minCount + maxCount) / 2);
-  if (Math.abs(startCount - exactCount) <= 1 && maxCount - minCount > 4) {
-    startCount = Math.max(minCount, exactCount - Math.max(2, Math.round((maxCount - minCount) * 0.2)));
-  }
-
-  return {
-    unitA: chosen.uA,
-    unitB: chosen.uB,
-    countB: 1,
-    engagement: chosen.engagement,
-    twist: null,
-    exactCount,
-    minCount,
-    maxCount,
-    startCount,
-    rules: chosen.rules,
-  };
-}
-
-export function scoreSliderGuess(guessCount, exactCount, duel) {
-  const guess = Math.max(1, Math.round(guessCount));
-  const exact = Math.max(1, Math.round(exactCount));
-  const pctError = Math.abs(guess - exact) / exact;
-  const errPct = Math.round(pctError * 100);
-  const unitLabel = duel?.sideA?.unit ? duel.sideA.unit.plural.toUpperCase() : "UNITS";
-  const dirText = guess === exact ? "EXACT MATCH" : guess > exact ? `${errPct}% HIGH` : `${errPct}% LOW`;
-  const subtext = `50/50 LINE: ${fmtNum(exact)} ${unitLabel} (${dirText})`;
-
-  if (pctError <= 0.05) {
-    return { pctError, points: 1000, tier: "bullseye", stamp: "BULLSEYE!", subtext, emoji: "🎯" };
-  }
-  if (pctError <= 0.12) {
-    return { pctError, points: 850, tier: "sharp", stamp: "SHARP READ!", subtext, emoji: "🔥" };
-  }
-  if (pctError <= 0.22) {
-    return { pctError, points: 650, tier: "solid", stamp: "SOLID MATH!", subtext, emoji: "✅" };
-  }
-  if (pctError <= 0.35) {
-    return { pctError, points: 400, tier: "close", stamp: "ROUGHLY RIGHT", subtext, emoji: "🤔" };
-  }
-  if (pctError <= 0.55) {
-    return { pctError, points: 200, tier: "off", stamp: "WAY OFF!", subtext, emoji: "😬" };
-  }
-  return { pctError, points: 0, tier: "disastrous", stamp: "ORKEY MATH!", subtext, emoji: "💀" };
 }
 
 // =========================================================================

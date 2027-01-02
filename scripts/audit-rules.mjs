@@ -1,23 +1,23 @@
 #!/usr/bin/env node
 // Dakkle v2 Verification & Audit Suite:
-// 1. Hygiene, schema, and zero-GW-prose checks on v2/roster-v2.json
+// 1. Hygiene, schema, and zero-GW-prose checks on data/roster-11e.json
 // 2. Optional --verify-mfm: cross-checks all 72 units against official Dec 9, 2026 MFM v1.7
 //    embedded on https://40k-rules.warhammer-community.com/en/<faction>
 // 3. 18 deterministic unit tests covering every Dec 9, 2026 11th-Ed Core Rules v1.7 rule
 // 4. Full 72-unit v1 -> v2 diff table
-// 5. 12-matchup win-rate shift report comparing v1 engine.js vs v2/engine-v2.js
+// 5. 12-matchup win-rate shift report comparing v1 engine.js vs rules/engine-11e.js
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { UNITS as V1_UNITS } from "../data.js";
 import { simulateDuel } from "../engine.js";
-import { evaluateWeaponV2, selectActiveWeaponsV2, simulateDuelV2, applyDamageV2 } from "../v2/engine-v2.js";
+import { evaluateWeaponV2, selectActiveWeaponsV2, simulateDuelV2, applyDamageV2 } from "../rules/engine-11e.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
-const ROSTER_PATH = path.join(REPO_ROOT, "v2", "roster-v2.json");
-const SPEC_PATH = path.join(REPO_ROOT, "v2", "roster-spec.json");
+const ROSTER_PATH = path.join(REPO_ROOT, "data", "roster-11e.json");
+const SPEC_PATH = path.join(REPO_ROOT, "data", "roster-spec.json");
 
 const verifyMfm = process.argv.includes("--verify-mfm");
 const jsonOutIdx = process.argv.indexOf("--json-out");
@@ -82,7 +82,7 @@ function approx(a, b, tol = 1e-6, msg = "") {
 // =========================================================================
 // 1. HYGIENE & SCHEMA CHECK
 // =========================================================================
-function runHygieneChecks() {
+export function runHygieneChecks() {
   const issues = [];
   if (roster.units.length !== 72) issues.push(`Expected 72 units, got ${roster.units.length}`);
   if (V2_BY_ID.has("gargant")) issues.push("Retired homebrew unit 'gargant' must not exist in roster-v2.json");
@@ -705,7 +705,10 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

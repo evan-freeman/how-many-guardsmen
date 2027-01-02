@@ -1,21 +1,6 @@
-// Thin registry combining all 15 modular faction doodle sets (73 doodles).
-// Zero AI, zero external assets, zero mirrored speech-bubble text.
+// Lazy-loading registry for all 15 modular faction doodle sets (72 unique units).
+// Hand-coded SVG art (zero image generators, zero external assets, zero mirrored speech-bubble text).
 import { notebookBg, speechBubble, victoryOverlay } from "./doodles/core.js";
-import { IMPERIUM_TROOPS_DOODLES } from "./doodles/imperium_troops.js";
-import { IMPERIUM_HEAVY_DOODLES } from "./doodles/imperium_heavy.js";
-import { CHAOS_DOODLES } from "./doodles/chaos.js";
-import { XENOS_DOODLES } from "./doodles/xenos.js";
-import { VOTANN_AELDARI_DOODLES } from "./doodles/votann_aeldari.js";
-import { IMPERIUM_NEW_DOODLES } from "./doodles/imperium_new.js";
-import { CHAOS_NEW_DOODLES } from "./doodles/chaos_new.js";
-import { XENOS_NEW_DOODLES } from "./doodles/xenos_new.js";
-import { GSC_VOTANN_DOODLES } from "./doodles/gsc_votann.js";
-import { ELDAR_NEW_DOODLES } from "./doodles/eldar_new.js";
-import { IMPERIUM_HEROES_DOODLES } from "./doodles/imperium_heroes.js";
-import { IMPERIUM_WAR_DOODLES } from "./doodles/imperium_war.js";
-import { CHAOS_LEGIONS_DOODLES } from "./doodles/chaos_legions.js";
-import { XENOS_LEGIONS_DOODLES } from "./doodles/xenos_legions.js";
-import { ORKS_BEASTS_DOODLES } from "./doodles/orks_beasts.js";
 
 const VICTORY_FALLBACKS = {
   cadian: "CADIA STANDS!",
@@ -40,25 +25,148 @@ const VICTORY_FALLBACKS = {
   gargantuan_squiggoth: "BIGGA SQUIG!",
 };
 
-const DOODLES = {
-  ...IMPERIUM_TROOPS_DOODLES,
-  ...IMPERIUM_HEAVY_DOODLES,
-  ...CHAOS_DOODLES,
-  ...XENOS_DOODLES,
-  ...VOTANN_AELDARI_DOODLES,
-  ...IMPERIUM_NEW_DOODLES,
-  ...CHAOS_NEW_DOODLES,
-  ...XENOS_NEW_DOODLES,
-  ...GSC_VOTANN_DOODLES,
-  ...ELDAR_NEW_DOODLES,
-  ...IMPERIUM_HEROES_DOODLES,
-  ...IMPERIUM_WAR_DOODLES,
-  ...CHAOS_LEGIONS_DOODLES,
-  ...XENOS_LEGIONS_DOODLES,
-  ...ORKS_BEASTS_DOODLES,
+const FACTION_MODULES = {
+  imperium_troops: { path: "./doodles/imperium_troops.js", exportName: "IMPERIUM_TROOPS_DOODLES" },
+  imperium_heavy: { path: "./doodles/imperium_heavy.js", exportName: "IMPERIUM_HEAVY_DOODLES" },
+  imperium_new: { path: "./doodles/imperium_new.js", exportName: "IMPERIUM_NEW_DOODLES" },
+  imperium_heroes: { path: "./doodles/imperium_heroes.js", exportName: "IMPERIUM_HEROES_DOODLES" },
+  imperium_war: { path: "./doodles/imperium_war.js", exportName: "IMPERIUM_WAR_DOODLES" },
+  chaos: { path: "./doodles/chaos.js", exportName: "CHAOS_DOODLES" },
+  chaos_new: { path: "./doodles/chaos_new.js", exportName: "CHAOS_NEW_DOODLES" },
+  chaos_legions: { path: "./doodles/chaos_legions.js", exportName: "CHAOS_LEGIONS_DOODLES" },
+  xenos: { path: "./doodles/xenos.js", exportName: "XENOS_DOODLES" },
+  xenos_new: { path: "./doodles/xenos_new.js", exportName: "XENOS_NEW_DOODLES" },
+  xenos_legions: { path: "./doodles/xenos_legions.js", exportName: "XENOS_LEGIONS_DOODLES" },
+  orks_beasts: { path: "./doodles/orks_beasts.js", exportName: "ORKS_BEASTS_DOODLES" },
+  votann_aeldari: { path: "./doodles/votann_aeldari.js", exportName: "VOTANN_AELDARI_DOODLES" },
+  gsc_votann: { path: "./doodles/gsc_votann.js", exportName: "GSC_VOTANN_DOODLES" },
+  eldar_new: { path: "./doodles/eldar_new.js", exportName: "ELDAR_NEW_DOODLES" },
 };
 
-export const DOODLE_IDS = Object.keys(DOODLES);
+const UNIT_TO_MODULE = {
+  cadian: "imperium_troops",
+  krieg: "imperium_troops",
+  intercessor: "imperium_troops",
+  custodian: "imperium_troops",
+  deathwing: "imperium_troops",
+  guilliman: "imperium_heavy",
+  baneblade: "imperium_heavy",
+  castellan: "imperium_heavy",
+  warlord: "imperium_heavy",
+  sister: "imperium_new",
+  skitarii: "imperium_new",
+  paladin: "imperium_new",
+  leman_russ: "imperium_new",
+  redemptor: "imperium_new",
+  lion: "imperium_new",
+  sly_marbo: "imperium_heroes",
+  bullgryn: "imperium_heroes",
+  eversor: "imperium_heroes",
+  thunderwolf: "imperium_heroes",
+  sanguinary_guard: "imperium_heroes",
+  cawl: "imperium_heroes",
+  morvenn_vahl: "imperium_war",
+  helbrecht: "imperium_war",
+  land_raider: "imperium_war",
+  canis_rex: "imperium_war",
+  warhound: "imperium_war",
+  guo: "chaos",
+  mortarion: "chaos",
+  angron: "chaos",
+  abaddon: "chaos_new",
+  rubric: "chaos_new",
+  magnus: "chaos_new",
+  chaos_reaver: "chaos_new",
+  noise_marine: "chaos_legions",
+  fulgrim: "chaos_legions",
+  khorne_berzerker: "chaos_legions",
+  plague_marine: "chaos_legions",
+  bloodthirster: "chaos_legions",
+  lord_of_skulls: "chaos_legions",
+  gretchin: "xenos",
+  ork_boy: "xenos",
+  stompa: "xenos",
+  termagant: "xenos",
+  necron_warrior: "xenos",
+  nightbringer: "xenos",
+  fire_warrior: "xenos",
+  ghaz: "xenos_new",
+  carnifex: "xenos_new",
+  hierophant: "xenos_new",
+  crisis: "xenos_new",
+  manta: "xenos_new",
+  silent_king: "xenos_new",
+  squighog: "xenos_legions",
+  swarmlord: "xenos_legions",
+  kroot: "xenos_legions",
+  monolith: "xenos_legions",
+  gargantuan_squiggoth: "orks_beasts",
+  hearthkyn: "votann_aeldari",
+  einhyr: "votann_aeldari",
+  banshee: "votann_aeldari",
+  avatar: "votann_aeldari",
+  kabalite: "votann_aeldari",
+  neophyte: "gsc_votann",
+  aberrant: "gsc_votann",
+  patriarch: "gsc_votann",
+  beserk: "gsc_votann",
+  hekaton: "gsc_votann",
+  harlequin: "eldar_new",
+  incubi: "eldar_new",
+  lelith: "eldar_new",
+  wraithknight: "eldar_new",
+  phantom_titan: "eldar_new",
+};
+
+export const DOODLE_IDS = Object.keys(UNIT_TO_MODULE);
+
+const LOADED_DOODLES = Object.create(null);
+const loadedModules = new Set();
+const inflightModules = new Map();
+
+function normalizeId(unitId) {
+  return unitId === "marine" ? "intercessor" : unitId;
+}
+
+function loadModule(modKey) {
+  if (loadedModules.has(modKey)) return Promise.resolve();
+  if (inflightModules.has(modKey)) return inflightModules.get(modKey);
+  const meta = FACTION_MODULES[modKey];
+  if (!meta) return Promise.resolve();
+  const p = import(meta.path)
+    .then((mod) => {
+      const entries = mod[meta.exportName];
+      if (entries && typeof entries === "object") {
+        Object.assign(LOADED_DOODLES, entries);
+      }
+      loadedModules.add(modKey);
+    })
+    .finally(() => {
+      inflightModules.delete(modKey);
+    });
+  inflightModules.set(modKey, p);
+  return p;
+}
+
+export function ensureDoodlesLoaded(unitIds = []) {
+  const needed = new Set();
+  for (const id of unitIds) {
+    const key = normalizeId(id);
+    const modKey = UNIT_TO_MODULE[key] || "imperium_troops";
+    if (!loadedModules.has(modKey)) needed.add(modKey);
+  }
+  if (needed.size === 0) return Promise.resolve();
+  return Promise.all([...needed].map(loadModule)).then(() => undefined);
+}
+
+export function ensureAllDoodlesLoaded() {
+  return Promise.all(Object.keys(FACTION_MODULES).map(loadModule)).then(() => undefined);
+}
+
+export function isDoodleLoaded(unitId) {
+  const key = normalizeId(unitId);
+  return Boolean(LOADED_DOODLES[key]);
+}
 
 export function getUnitHeightIn(unit) {
   if (Number(unit?.heightIn) > 0) return Number(unit.heightIn);
@@ -108,9 +216,20 @@ function renderMarginRuler(clampedScale, heightIn, isB, isKO) {
     </g>`;
 }
 
+function renderLoadingPlaceholder(side) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" class="doodle-svg doodle-loading" role="img" aria-label="Loading doodle">
+    ${notebookBg()}
+    <ellipse cx="120" cy="228" rx="46" ry="8" fill="rgba(40,36,30,0.16)"/>
+    <circle cx="120" cy="126" r="28" fill="none" stroke="#6E6659" stroke-width="3" stroke-dasharray="10 8" opacity="0.55"/>
+    ${speechBubble("...", side, "idle")}
+  </svg>`;
+}
+
 export function renderDoodleSVG(unitId, side = "A", state = "idle", scaleOpts = null) {
-  const key = unitId === "marine" ? "intercessor" : unitId;
-  const doodle = DOODLES[key] || DOODLES.cadian;
+  const key = normalizeId(unitId);
+  const doodle = LOADED_DOODLES[key] || LOADED_DOODLES.cadian;
+  if (!doodle) return renderLoadingPlaceholder(side);
+
   const isB = side === "B";
   const isKO = state === "ko";
   const isVictory = state === "victory";
@@ -152,4 +271,9 @@ export function renderDoodleSVG(unitId, side = "A", state = "idle", scaleOpts = 
     ${ruler}
     ${speechBubble(bubbleText, side, normalizedState)}
   </svg>`;
+}
+
+export async function renderDoodleSVGAsync(unitId, side = "A", state = "idle", scaleOpts = null) {
+  await ensureDoodlesLoaded([unitId]);
+  return renderDoodleSVG(unitId, side, state, scaleOpts);
 }

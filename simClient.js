@@ -3,8 +3,6 @@
 import {
   createDailyDungeonGenerator,
   generateEndlessDuel,
-  generateDollarDuel,
-  generateSliderChallenge,
   simulateDuel,
   getUnitById,
   mulberry32,
@@ -31,8 +29,6 @@ export function createSimClient() {
 
   // Single-slot background pre-warm queues for instant Next progression
   let prewarmedEndless = null; // { prevKey, promise }
-  let prewarmedDollar = null; // { budgetUsd, prevKey, promise }
-  let prewarmedSlider = null; // { prevKey, promise }
   const prewarmTimers = new Set();
 
   const rejectAllPending = (reason) => {
@@ -111,15 +107,6 @@ export function createSimClient() {
       case "endless": {
         const seed = Number.isFinite(payload.seed) ? payload.seed : randomSeed();
         return serializeMatchupForTransfer(generateEndlessDuel(mulberry32(seed >>> 0), payload.prevKey || ""));
-      }
-      case "dollar": {
-        const seed = Number.isFinite(payload.seed) ? payload.seed : randomSeed();
-        const budget = Number.isFinite(payload.budgetUsd) ? payload.budgetUsd : 150;
-        return serializeMatchupForTransfer(generateDollarDuel(budget, mulberry32(seed >>> 0), payload.prevKey || ""));
-      }
-      case "slider": {
-        const seed = Number.isFinite(payload.seed) ? payload.seed : randomSeed();
-        return generateSliderChallenge(mulberry32(seed >>> 0), payload.prevKey || "");
       }
       case "simulate": {
         const { unitAId, countA, unitBId, countB, rules = {}, options = {} } = payload;
@@ -262,55 +249,6 @@ export function createSimClient() {
     return call("endless", { prevKey, seed: randomSeed() });
   }
 
-  function prewarmDollar(budgetUsd = 150, prevKey = "") {
-    if (prewarmedDollar) return;
-    scheduleTask(() => {
-      if (prewarmedDollar) return;
-      prewarmedDollar = {
-        budgetUsd,
-        prevKey,
-        promise: call("dollar", { budgetUsd, prevKey, seed: randomSeed() }).catch(() => null),
-      };
-    }, 60);
-  }
-
-  async function getNextDollar(budgetUsd = 150, prevKey = "") {
-    if (
-      prewarmedDollar &&
-      prewarmedDollar.budgetUsd === budgetUsd &&
-      (!prevKey || prewarmedDollar.prevKey === prevKey)
-    ) {
-      const slot = prewarmedDollar;
-      prewarmedDollar = null;
-      const val = await slot.promise;
-      if (val) return val;
-    }
-    prewarmedDollar = null;
-    return call("dollar", { budgetUsd, prevKey, seed: randomSeed() });
-  }
-
-  function prewarmSlider(prevKey = "") {
-    if (prewarmedSlider) return;
-    scheduleTask(() => {
-      if (prewarmedSlider) return;
-      prewarmedSlider = {
-        prevKey,
-        promise: call("slider", { prevKey, seed: randomSeed() }).catch(() => null),
-      };
-    }, 60);
-  }
-
-  async function getNextSlider(prevKey = "") {
-    if (prewarmedSlider && (!prevKey || prewarmedSlider.prevKey === prevKey)) {
-      const slot = prewarmedSlider;
-      prewarmedSlider = null;
-      const val = await slot.promise;
-      if (val) return val;
-    }
-    prewarmedSlider = null;
-    return call("slider", { prevKey, seed: randomSeed() });
-  }
-
   function simulateDuelAsync(unitAId, countA, unitBId, countB, rules = {}, options = {}) {
     return call("simulate", { unitAId, countA, unitBId, countB, rules, options });
   }
@@ -333,10 +271,6 @@ export function createSimClient() {
     prewarmDailyStage,
     getNextEndless,
     prewarmEndless,
-    getNextDollar,
-    prewarmDollar,
-    getNextSlider,
-    prewarmSlider,
     simulateDuelAsync,
     destroy,
   };

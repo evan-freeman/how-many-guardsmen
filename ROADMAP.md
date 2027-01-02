@@ -65,8 +65,8 @@ Actionable tasks live in GitHub Issues grouped under 4 milestones:
 
 ## Core Guardrails (Non-Negotiable Invariants)
 
-1. **100% static on GitHub Pages** — zero build step, zero backend server, pure ES modules + `localStorage` + URL-encoded share links.
-2. **Doodles-only, zero-AI visual identity** — bespoke SVG napkin/Flork comedy art with zero mirrored `<text>` inside horizontally flipped Side B `<g>` transforms.
+1. **Zero build step on Cloud Run** — pure ES modules + `localStorage` + URL-encoded share links served by a tiny zero-dependency allowlisted Node.js server (`server.js`).
+2. **Hand-coded SVG doodle identity** — no AI image generators; SVG napkin/Flork comedy art with zero mirrored `<text>` inside horizontally flipped Side B `<g>` transforms.
 3. **Single-click pick & fight** — clicking a contender card (or pressing `A`/`B`/`1`/`2`/`←`/`→`) immediately locks in and runs the `~1.15s` clash cadence.
 4. **Zero-scroll single-screen layout** — the entire active stage through `FLOOR N →` fits within a single viewport (`btnNext.bottom <= window.innerHeight`) on desktop (`1280×720`, `1280×800`) and mobile (`375×812`).
 5. **Minimalistic default, deep detail on demand** — punchy arcade stage by default; profiles, full receipts, career stats, and archives live cleanly inside `⚙ DETAILS`.

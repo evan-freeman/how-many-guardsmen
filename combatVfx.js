@@ -31,8 +31,8 @@ const MELEE_LIKE_PROJ = new Set(["cleave", "void_slash", "shovel", "spear"]);
 export function getRangedProfile(unit) {
   const ranged = Array.isArray(unit?.ranged) ? unit.ranged : [];
   const hasRanged = ranged.length > 0;
-  const nonBlast = ranged.filter((w) => !w.blast);
-  const hasBgnt = Boolean(unit?.isBig && nonBlast.length > 0);
+  const cqWeapons = ranged.filter((w) => w.closeQuarters || w.pistol);
+  const hasCloseQuarters = cqWeapons.length > 0;
   const hasTorrent = ranged.some((w) => w.torrent);
   const hasBlast = ranged.some((w) => w.blast);
   const hasPsychic =
@@ -59,29 +59,29 @@ export function getRangedProfile(unit) {
     }
   }
 
-  let bgntKind = null;
-  if (hasBgnt) {
-    const nbName = String(nonBlast[0]?.name || "");
-    if (nonBlast.some((w) => w.torrent)) {
-      bgntKind = "torrent";
+  let cqKind = null;
+  if (hasCloseQuarters) {
+    const cqName = String(cqWeapons[0]?.name || "");
+    if (cqWeapons.some((w) => w.torrent)) {
+      cqKind = "torrent";
     } else if (rangedKind === "cannon") {
-      if (/las/i.test(nbName)) bgntKind = "lasbeam";
-      else if (/melta/i.test(nbName)) bgntKind = "melta";
-      else if (/plasma/i.test(nbName)) bgntKind = "plasma";
-      else bgntKind = "bolt";
+      if (/las/i.test(cqName)) cqKind = "lasbeam";
+      else if (/melta/i.test(cqName)) cqKind = "melta";
+      else if (/plasma/i.test(cqName)) cqKind = "plasma";
+      else cqKind = "bolt";
     } else {
-      bgntKind = rangedKind;
+      cqKind = rangedKind || "bolt";
     }
   }
 
   return {
     hasRanged,
-    hasBgnt,
+    hasCloseQuarters,
     hasTorrent,
     hasBlast,
     hasPsychic,
     rangedKind,
-    bgntKind,
+    cqKind,
     torrentColor,
   };
 }

@@ -1,4 +1,4 @@
-// Smoke test: live engine on the 11th-Ed roster — daily dungeons, endless, dollar, slider, sample duels.
+// Smoke test: live engine on the 11th-Ed roster — daily dungeons, endless, sample duels.
 import * as E from "../engine.js";
 import { UNITS, BOSS_IDS } from "../data.js";
 
@@ -27,14 +27,12 @@ const g = E.createDailyDungeonGenerator("2026-12-31");
 const ser = E.serializeMatchupForTransfer(g.computeStage(0));
 structuredClone(ser);
 
-// Endless / dollar / slider
+// Endless
 const rng = E.mulberry32(42);
 for (let i = 0; i < 5; i++) {
   const m = E.generateEndlessDuel(rng, "");
   structuredClone(E.serializeMatchupForTransfer(m));
 }
-try { const m = E.generateDollarDuel(150, rng, ""); structuredClone(E.serializeMatchupForTransfer(m)); } catch (e) { console.log("dollar fail", e.message); problems++; }
-try { const m = E.generateSliderChallenge(rng, ""); structuredClone(E.serializeMatchupForTransfer(m)); } catch (e) { console.log("slider fail", e.message); problems++; }
 
 // Sanity duels
 const U = (id) => E.getUnitById(id);

@@ -2,8 +2,6 @@
 import {
   createDailyDungeonGenerator,
   generateEndlessDuel,
-  generateDollarDuel,
-  generateSliderChallenge,
   simulateDuel,
   getUnitById,
   mulberry32,
@@ -69,19 +67,6 @@ self.addEventListener("message", (event) => {
         const seed = Number.isFinite(payload.seed) ? payload.seed : Math.floor(Math.random() * 0xffffffff);
         const match = generateEndlessDuel(mulberry32(seed >>> 0), payload.prevKey || "");
         result = serializeMatchupForTransfer(match);
-        break;
-      }
-      case "dollar": {
-        const seed = Number.isFinite(payload.seed) ? payload.seed : Math.floor(Math.random() * 0xffffffff);
-        const budget = Number.isFinite(payload.budgetUsd) ? payload.budgetUsd : 150;
-        const match = generateDollarDuel(budget, mulberry32(seed >>> 0), payload.prevKey || "");
-        result = serializeMatchupForTransfer(match);
-        break;
-      }
-      case "slider": {
-        const seed = Number.isFinite(payload.seed) ? payload.seed : Math.floor(Math.random() * 0xffffffff);
-        const challenge = generateSliderChallenge(mulberry32(seed >>> 0), payload.prevKey || "");
-        result = challenge;
         break;
       }
       case "simulate": {

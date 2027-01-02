@@ -229,7 +229,7 @@ function generateFormation(side, unit, count, timeline, rngSeed) {
   const meleeProfile = getMeleeProfile(unit);
   const projectile = rangedProfile.rangedKind || unit?.projectile || "bolt";
   const hasRanged = rangedProfile.hasRanged;
-  const hasBgnt = rangedProfile.hasBgnt;
+  const hasCloseQuarters = rangedProfile.hasCloseQuarters;
   const isBig = Boolean(unit?.isBig) || (unit?.baseMm || 0) >= 80;
   const isTitan = isBig && isTitanSilhouette(unit);
 
@@ -366,7 +366,7 @@ function generateFormation(side, unit, count, timeline, rngSeed) {
     rangedProfile,
     meleeProfile,
     hasRanged,
-    hasBgnt,
+    hasCloseQuarters,
     tokens,
   };
 }
@@ -1433,7 +1433,7 @@ export function createBattleMap(containerEl, opts = {}) {
       phaseLabel = "⚡ CHARGING!";
       phaseCls = "is-phase-charge";
     } else {
-      phaseLabel = (sim.forceA.hasBgnt || sim.forceB.hasBgnt) ? "⚔️ MELEE · BIG GUNS" : "⚔️ MELEE BRAWL";
+      phaseLabel = (sim.forceA.hasCloseQuarters || sim.forceB.hasCloseQuarters) ? "⚔️ MELEE · CLOSE-QUARTERS" : "⚔️ MELEE BRAWL";
       phaseCls = "is-phase-melee";
     }
     const phaseKey = `${phaseCls}:${phaseLabel}`;
@@ -1525,14 +1525,14 @@ export function createBattleMap(containerEl, opts = {}) {
         const jitterX = (rng() - 0.5) * dst.tok.r * 0.7;
         const jitterY = (rng() - 0.5) * dst.tok.r * 0.7;
 
-        let shotWasBgnt = false;
+        let shotWasCq = false;
         let shotWasTorrent = false;
         let shotKind = kind;
         if (isMeleePhase) {
           // Close-quarters melee archetype swings; point-blank ranged only for Close-Quarters guns (11th Ed, matches engine.js)
-          if (i % 3 === 0 && attacker.hasBgnt && mode !== "melee") {
-            shotWasBgnt = true;
-            shotKind = rp.bgntKind || kind;
+          if (i % 3 === 0 && attacker.hasCloseQuarters && mode !== "melee") {
+            shotWasCq = true;
+            shotKind = rp.cqKind || kind;
             shotWasTorrent = shotKind === "torrent";
             if (u >= 0 && u <= 1) {
               if (shotWasTorrent) {
@@ -1601,7 +1601,7 @@ export function createBattleMap(containerEl, opts = {}) {
               shotKind === "titan_beam" ? "#ffe066" : "#ffae42",
               attacker.isBig ? 1.15 : 0.85
             );
-          } else if (isMeleePhase && !shotWasBgnt) {
+          } else if (isMeleePhase && !shotWasCq) {
             const hx = mp.kind === "axe" || mp.kind === "shovel" ? dst.x : lerp(src.x, dst.x, 0.72);
             const hy = mp.kind === "axe" || mp.kind === "shovel" ? dst.y : lerp(src.y, dst.y, 0.72);
             drawImpactFlash(ctx, hx, hy, hitU, "#fff3c4", attacker.isBig);

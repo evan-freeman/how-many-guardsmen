@@ -263,20 +263,18 @@ export function recordDuelResult({
   const stats = loadCareerStats();
   if (isArchive || mode === "challenge") return stats;
 
-  if (mode !== "slider") {
-    stats.duels += 1;
-    if (correct) stats.correct += 1;
+  stats.duels += 1;
+  if (correct) stats.correct += 1;
 
-    const fav = Number(favoritePct);
-    if (Number.isFinite(fav) && fav < 0.65) {
-      stats.upsetAttempts += 1;
-      if (correct) stats.upsetHits += 1;
-    }
+  const fav = Number(favoritePct);
+  if (Number.isFinite(fav) && fav < 0.65) {
+    stats.upsetAttempts += 1;
+    if (correct) stats.upsetHits += 1;
+  }
 
-    if (isBoss) {
-      stats.bossAttempts += 1;
-      if (correct) stats.bossClears += 1;
-    }
+  if (isBoss) {
+    stats.bossAttempts += 1;
+    if (correct) stats.bossClears += 1;
   }
 
   stats.totalUsd += toNonNegNum(usdTotal);

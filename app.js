@@ -19,7 +19,7 @@ import {
   fmtHours,
   clamp,
 } from "./engine.js";
-import { DOODLE_IDS, renderDoodleSVG, computePairScale, getUnitHeightIn } from "./doodles.js";
+import { DOODLE_IDS, renderDoodleSVG, computePairScale, getUnitHeightIn, ensureDoodlesLoaded, ensureAllDoodlesLoaded, isDoodleLoaded } from "./doodles.js";
 import { createDiceTray } from "./dicetray.js";
 import { sound } from "./audio.js";
 import { simClient } from "./simClient.js";
@@ -310,6 +310,13 @@ function renderFighterPortrait(slotEl, side, sideKey, salt, mood = "idle", scale
   if (slotEl.dataset.artKey === artKey && slotEl.childElementCount > 0) return;
   slotEl.dataset.artKey = artKey;
   slotEl.innerHTML = renderDoodleSVG(pid, sideKey, mood, scaleOpts);
+  if (!isDoodleLoaded(pid)) {
+    ensureDoodlesLoaded([pid]).then(() => {
+      if (slotEl.dataset.artKey === artKey) {
+        slotEl.innerHTML = renderDoodleSVG(pid, sideKey, mood, scaleOpts);
+      }
+    }).catch(() => {});
+  }
 }
 
 function extractBubble(svg) {
@@ -338,7 +345,8 @@ function unitSearchBlob(u) {
   return `${u.name} ${u.shortName} ${u.plural} ${u.faction} ${u.epicTitle || ""} ${u.id} ${wNames} ${badges}`.toLowerCase();
 }
 
-function renderRoster(initialUnitId = null) {
+async function renderRoster(initialUnitId = null) {
+  await ensureAllDoodlesLoaded();
   const shell = document.querySelector(".app-shell");
   if (!shell) return;
   document.title = "Unit Roster — Dakkle";
@@ -997,6 +1005,8 @@ async function loadDailyDate(dateStr, isArchive = false) {
       }
     }
 
+    await ensureDoodlesLoaded([res.stage.sideA.unit.id, res.stage.sideB.unit.id]);
+    if (mySeq !== loadSeq) return;
     setLoading(false);
     renderMain();
   } catch (err) {
@@ -1061,6 +1071,8 @@ async function loadIncomingChallenge(decoded) {
       scenario: classifyMatchupScenario(sA, sB),
       hook: buildMatchupHook(sA, sB),
     };
+    await ensureDoodlesLoaded([uA.id, uB.id]);
+    if (mySeq !== loadSeq) return;
     setLoading(false);
     renderMain();
   } catch {
@@ -1090,7 +1102,12 @@ async function enterEndlessMode(forceNew = false) {
     const match = await simClient.getNextEndless(state.endlessPrevKey);
     if (mySeq !== loadSeq) return;
     state.endlessMatch = match;
+    await ensureDoodlesLoaded([match.sideA.unit.id, match.sideB.unit.id]);
+    if (mySeq !== loadSeq) return;
     setLoading(false);
+  } else {
+    await ensureDoodlesLoaded([state.endlessMatch.sideA.unit.id, state.endlessMatch.sideB.unit.id]);
+    if (mySeq !== loadSeq) return;
   }
   renderMain();
 }
@@ -2562,15 +2579,15 @@ function triggerDuelClash(overrideResult = null) {
     }
 
     for (let i = 0; i < mCountA; i++) {
-      if (rpA.hasBgnt && i % 4 === 0) {
-        pushRanged(1, rpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + 430 + Math.random() * 250, 150 + Math.random() * 70, rpA.bgntKind);
+      if (rpA.hasCloseQuarters && i % 4 === 0) {
+        pushRanged(1, rpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + 430 + Math.random() * 250, 150 + Math.random() * 70, rpA.cqKind);
       } else {
         pushMelee(1, mpA, aOutX, aMidY, bMidX, bMidY, aRect.height, bRect.width, bRect.height, t0 + 430 + Math.random() * 250, 170 + Math.random() * 80);
       }
     }
     for (let i = 0; i < mCountB; i++) {
-      if (rpB.hasBgnt && i % 4 === 0) {
-        pushRanged(-1, rpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 450 + Math.random() * 230, 150 + Math.random() * 70, rpB.bgntKind);
+      if (rpB.hasCloseQuarters && i % 4 === 0) {
+        pushRanged(-1, rpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 450 + Math.random() * 230, 150 + Math.random() * 70, rpB.cqKind);
       } else {
         pushMelee(-1, mpB, bOutX, bMidY, aMidX, aMidY, bRect.height, aRect.width, aRect.height, t0 + 450 + Math.random() * 230, 170 + Math.random() * 80);
       }
@@ -2583,8 +2600,8 @@ function triggerDuelClash(overrideResult = null) {
       $("card-a").classList.add("atk-lunge-a");
       $("card-b").classList.add("atk-lunge-b");
       sound.playCounterSwipe();
-      if (rpA.hasBgnt || rpB.hasBgnt) {
-        const bp = rpA.hasBgnt ? rpA.bgntKind : rpB.bgntKind;
+      if (rpA.hasCloseQuarters || rpB.hasCloseQuarters) {
+        const bp = rpA.hasCloseQuarters ? rpA.cqKind : rpB.cqKind;
         sound.playVolley(bp || "bolt", 3);
       }
     }, 430));
@@ -2932,6 +2949,9 @@ async function advanceFloor() {
         });
       } catch {}
       if (mySeq !== loadSeq) return;
+      const bossId = state.dailyStages[4]?.sideA?.unit?.id || state.dailyStages[4]?.sideB?.unit?.id;
+      if (bossId) await ensureDoodlesLoaded([bossId]);
+      if (mySeq !== loadSeq) return;
       setLoading(false);
       state.phase = "scorecard";
       renderMain();
@@ -2954,8 +2974,14 @@ async function advanceFloor() {
         state.dailyStages[nextIdx] = res.stage;
       } catch {}
       if (mySeq !== loadSeq) return;
+      const nm = state.dailyStages[nextIdx];
+      if (nm) await ensureDoodlesLoaded([nm.sideA.unit.id, nm.sideB.unit.id]);
+      if (mySeq !== loadSeq) return;
       setLoading(false);
     } else {
+      const nm = state.dailyStages[nextIdx];
+      if (nm) await ensureDoodlesLoaded([nm.sideA.unit.id, nm.sideB.unit.id]);
+      if (mySeq !== loadSeq) return;
       if (nextIdx < 4) simClient.prewarmDailyStage(state.activeDateStr, nextIdx + 1);
     }
     renderMain();
@@ -3048,12 +3074,18 @@ function renderScorecard() {
         : bossWon
           ? "☠ BOSS SURVIVED"
           : "☠ BOSS FALLEN";
-    bossBox.innerHTML = `
+    const renderBoss = () => {
+      bossBox.innerHTML = `
       <div class="sc-boss-doodle ${bossCleared ? "is-ko" : "is-victory"}">${renderDoodleSVG(bossUnit.id, "B", mood)}</div>
       <div class="sc-boss-meta">
         <span class="sc-boss-pill font-display ${bossCleared ? "is-win" : "is-loss"}">${bossLabel}</span>
         <strong class="font-display">${bossUnit.shortName.toUpperCase()}</strong>
       </div>`;
+    };
+    renderBoss();
+    if (!isDoodleLoaded(bossUnit.id)) {
+      ensureDoodlesLoaded([bossUnit.id]).then(renderBoss).catch(() => {});
+    }
   }
 
   const plasticEl = $("sc-plastic-bar");
@@ -3137,6 +3169,7 @@ async function exportScorecardPNG() {
   btn.textContent = "⏳ RENDERING...";
   try {
     const { results, total, cleared, rank, totalUsd, bossUnit, bossCleared } = getScorecardSummary();
+    await ensureDoodlesLoaded([bossUnit.id]);
     const bossSvg = renderDoodleSVG(bossUnit.id, "B", bossCleared ? "ko" : "victory");
     const outcome = await shareOrDownloadScorecardPNG({
       dayNumber: state.dungeonMeta.dayNumber,

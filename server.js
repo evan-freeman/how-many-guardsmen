@@ -23,10 +23,7 @@ const ALLOWED_FILES = new Set([
   "simClient.js",
   "storage.js",
   "roster.js",
-  "v2/workbench.html",
-  "v2/workbench.js",
-  "v2/engine-v2.js",
-  "v2/roster-v2.json",
+  "rules/engine-11e.js",
 ]);
 
 const DOODLE_FILE_RE = /^doodles\/[A-Za-z0-9_-]+\.js$/;
@@ -49,9 +46,6 @@ function resolvePublicFile(rawPathname, searchParams = null) {
     return null;
   }
   if (pathname === "/") {
-    if (searchParams && searchParams.get("v2") === "1") {
-      return path.join(ROOT, "v2", "workbench.html");
-    }
     return path.join(ROOT, "index.html");
   }
   const rel = pathname.replace(/^\/+/, "");
