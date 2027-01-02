@@ -1,0 +1,911 @@
+/* ==================== MOBILE (<= 720px, ZERO-SCROLL DEFAULT) ==================== */
+@media (max-width: 720px) {
+  .hide-sm {
+    display: none;
+  }
+
+  .app-shell {
+    padding: 5px 7px 6px;
+    gap: 5px;
+  }
+
+  .game-view {
+    gap: 5px;
+  }
+
+  /* Compact 2-row header with thumb-friendly tap targets */
+  .topbar {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "title right"
+      "mode score";
+    gap: 4px 6px;
+    padding-bottom: 5px;
+  }
+
+  .topbar-left {
+    display: contents;
+  }
+
+  .brand-lockup {
+    grid-area: title;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .brand-crest {
+    width: 24px;
+    height: 13px;
+    flex-shrink: 0;
+  }
+
+  .app-title {
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .app-tagline {
+    font-size: 0.48rem;
+    letter-spacing: 0.12em;
+  }
+
+  .topbar-right {
+    grid-area: right;
+    gap: 3px;
+  }
+
+  .mode-switch {
+    grid-area: mode;
+    justify-self: start;
+    padding: 2px;
+  }
+
+  .mode-pill {
+    font-size: 0.64rem;
+    padding: 4px 7px;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .score-plate {
+    grid-area: score;
+    justify-self: end;
+    font-size: 0.66rem;
+    padding: 4px 8px;
+    min-height: 30px;
+  }
+
+  .icon-btn {
+    min-height: 30px;
+    min-width: 28px;
+    padding: 4px 6px;
+    font-size: 0.62rem;
+  }
+
+  .math-bar {
+    gap: 4px;
+    padding: 3px 6px;
+  }
+
+  .math-bar-btn,
+  .math-bar-link {
+    min-height: 30px;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 7px;
+    font-size: 0.63rem;
+  }
+
+  /* Slim icon+roman stepper */
+  .dungeon-track {
+    gap: 4px;
+    min-height: 27px;
+  }
+
+  .dungeon-node {
+    padding: 3px 2px;
+    font-size: 0.68rem;
+  }
+
+  .dungeon-node-name {
+    display: none;
+  }
+
+  .endless-strip {
+    padding: 3px 8px;
+    font-size: 0.64rem;
+    min-height: 26px;
+    white-space: nowrap;
+  }
+
+  .twist-chip {
+    font-size: 0.64rem;
+    padding: 1px 6px;
+    white-space: nowrap;
+  }
+
+  /* Compact arena */
+  .arena-frame {
+    padding: 6px 6px 7px;
+  }
+
+  .arena-frame.boss-stage {
+    border-width: 2px;
+    border-top-width: 3px;
+  }
+
+  .encounter-banner {
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+  .encounter-banner.is-marquee {
+    margin: -6px -6px 6px;
+    padding: 4px 8px;
+  }
+
+  .encounter-main {
+    gap: 5px;
+  }
+
+  .encounter-pill {
+    font-size: 0.63rem;
+    padding: 1px 6px;
+  }
+
+  .encounter-desc {
+    font-size: 0.63rem;
+  }
+
+  .vs-grid {
+    gap: 6px;
+    padding-left: 4px;
+    padding-right: 6px;
+  }
+
+  .card-stack,
+  body[data-phase="pick"] .card-stack {
+    max-width: none;
+  }
+
+  .card-stack.stack-squad::before {
+    transform: translate(3px, 3px);
+  }
+  .card-stack.stack-horde::before {
+    transform: translate(2px, 2px);
+  }
+  .card-stack.stack-horde::after {
+    transform: translate(4px, 4px);
+  }
+  .card-stack.stack-swarm::before {
+    transform: translate(2px, 2px);
+  }
+  .card-stack.stack-swarm::after {
+    transform: translate(4px, 4px);
+    box-shadow: 2px 2px 0 0 #776948, 2px 2px 0 1.5px var(--ink);
+  }
+  .card-stack-b.stack-swarm::after {
+    box-shadow: 2px 2px 0 0 #380b08, 2px 2px 0 1.5px var(--ink);
+  }
+
+  .fighter-card {
+    max-width: none;
+    padding: 5px 5px 6px;
+    border-width: 2px;
+  }
+
+  .fighter-card.is-champ,
+  .fighter-card.is-boss {
+    border-width: 2px;
+  }
+
+  .fighter-card.selected {
+    transform: translateY(-1px) scale(1.01);
+  }
+
+  .count-crest {
+    top: -9px;
+    left: -4px;
+    min-width: 34px;
+    padding: 1px 6px;
+    font-size: 0.94rem;
+    border-width: 2px;
+  }
+
+  .card-b .count-crest {
+    left: auto;
+    right: -4px;
+  }
+
+  .count-crest.is-solo {
+    min-width: 28px;
+    padding: 1px 5px;
+    font-size: 0.78rem;
+  }
+
+  .rivet {
+    width: 5px;
+    height: 5px;
+  }
+
+  .pick-ribbon {
+    font-size: 0.625rem;
+    padding: 1px 5px;
+    right: 2px;
+    top: -8px;
+  }
+
+  .card-b .pick-ribbon {
+    left: 2px;
+  }
+
+  /* Steady phase-independent doodle framing across pick, clashing, reveal, and floors */
+  .portrait-wrap {
+    display: flex;
+    flex-direction: column;
+    aspect-ratio: auto;
+    border-width: 1.5px;
+  }
+
+  .count-pill,
+  .card-b .count-pill {
+    position: static;
+    width: 100%;
+    border-radius: 0;
+    border-width: 1.5px 0 0 0;
+    box-shadow: none;
+    text-align: center;
+    font-size: 0.625rem;
+    padding: 1.5px 4px;
+  }
+
+  .portrait-slot {
+    width: 100%;
+    height: 136px;
+    aspect-ratio: auto;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--napkin);
+    overflow: hidden;
+  }
+.doodle-svg {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+  }
+
+  .card-cta {
+    font-size: 0.625rem;
+    padding: 2px 9px;
+    margin-top: 4px;
+    line-height: 1.2;
+  }
+
+  .fighter-card:not(.selectable) .card-cta {
+    display: inline-flex;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .cta-key {
+    display: none;
+  }
+
+  .fighter-meta {
+    padding-top: 3px;
+  }
+
+  .fighter-name {
+    font-size: 0.74rem;
+    line-height: 1.12;
+    min-height: 2.24em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-wrap: break-word;
+  }
+
+  .hp-wrap {
+    padding-top: 3px;
+  }
+
+  .hp-track {
+    height: 9px;
+  }
+
+  .hp-text {
+    font-size: 0.625rem;
+    text-align: center;
+    padding-right: 0;
+    min-height: 1.15em;
+  }
+
+  .vs-emblem-wrap {
+    min-width: 36px;
+    max-width: 52px;
+  }
+
+  .vs-emblem {
+    font-size: 1.38rem;
+  }
+
+  .vs-bounty {
+    font-size: 0.625rem;
+    padding: 2px 4px;
+    max-width: 50px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.1;
+  }
+
+  /* Mobile in-place clash status slot matches #stamp-overlay height so Dice Tray never jumps */
+  .clash-banner-slot {
+    display: none;
+  }
+
+  body[data-phase="clashing"] .clash-banner-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    min-height: 44px;
+    margin: 5px auto 0;
+    padding: 4px 12px;
+    border-radius: 3px;
+    border: 1.5px solid var(--auspex-dark);
+    background: linear-gradient(180deg, #1b2420 0%, #131916 100%);
+    color: var(--auspex);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+  }
+
+  body.math-mode[data-phase="clashing"] .clash-banner-slot {
+    border-color: var(--crt-green);
+    background: #06140b;
+    color: var(--crt-bright);
+  }
+
+  body[data-phase="clashing"] #pick-prompt {
+    display: none !important;
+  }
+
+  /* Dock mobile verdict stamp below the cards with fixed height matching .clash-banner-slot */
+  .stamp-overlay {
+    position: static;
+    height: 44px;
+    min-height: 44px;
+    margin: 5px auto 0;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .rubber-stamp {
+    padding: 3px 12px;
+    border-width: 2.5px;
+    border-radius: 7px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  }
+
+  .rubber-stamp.tier-victory,
+  .rubber-stamp.tier-bullseye,
+  .rubber-stamp.tier-solid { --stamp-rot: -2deg; }
+  .rubber-stamp.tier-close_call,
+  .rubber-stamp.tier-sharp,
+  .rubber-stamp.tier-close { --stamp-rot: 2deg; }
+  .rubber-stamp.tier-wiped,
+  .rubber-stamp.tier-off,
+  .rubber-stamp.tier-disastrous { --stamp-rot: -2.5deg; }
+
+  .stamp-main {
+    font-size: 1.02rem;
+    letter-spacing: 0.06em;
+    line-height: 1;
+  }
+
+  .stamp-sub {
+    font-size: 0.6rem;
+    line-height: 1.05;
+    margin-top: 1px;
+  }
+
+  /* Compact dice tray */
+  .dice-tray-panel {
+    margin-top: 4px;
+    padding: 4px 6px;
+    gap: 3px;
+  }
+
+  .dice-tray-title {
+    font-size: 0.64rem;
+  }
+
+  .dice-tray-phase {
+    font-size: 0.625rem;
+    padding: 1px 5px;
+  }
+
+  .tray-btn {
+    min-height: 32px;
+    padding: 3px 7px;
+    font-size: 0.65rem;
+  }
+
+  .dice-telemetry {
+    grid-template-columns: 1.38fr 1.04fr 0.72fr 0.96fr;
+    gap: 2px;
+  }
+
+  .dice-stat {
+    flex-direction: column;
+    gap: 1px;
+    padding: 2px 1px;
+    line-height: 1.08;
+  }
+
+  .dice-stat-lbl {
+    font-size: 0.625rem;
+  }
+
+  .dice-stat strong {
+    max-width: 100%;
+    font-size: 0.625rem;
+  }
+
+  /* Compact prompt */
+  .pick-prompt {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+
+  .prompt-keys {
+    display: none;
+  }
+
+  /* Ultra-compact reveal deck (stays horizontal!) */
+  .deck-panel {
+    padding: 6px 8px 7px;
+  }
+
+  .winprob-side {
+    font-size: 0.68rem;
+  }
+
+  .winprob-center {
+    display: none;
+  }
+
+  .pts-badge {
+    font-size: 0.66rem;
+    padding: 2px 7px;
+  }
+
+  .winprob-track {
+    height: 9px;
+  }
+
+  body.math-mode .why-verdict {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .wallet-verdict {
+    font-size: 0.63rem;
+  }
+
+  .reveal-footer {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 2px;
+  }
+
+  .details-pill {
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 0.72rem;
+  }
+
+  .arcade-btn {
+    width: auto;
+    padding: 7px 12px;
+    font-size: 0.88rem;
+  }
+
+  .next-cta {
+    max-width: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    min-height: 44px;
+    padding: 7px 10px;
+    font-size: 0.94rem;
+    letter-spacing: 0.04em;
+  }
+
+  .receipt-cols {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .receipt-vs {
+    display: none;
+  }
+
+  .dossier-grid,
+  .dual-funnel-grid,
+  .aw-grid,
+  .lab-sides {
+    grid-template-columns: 1fr;
+  }
+
+  .mc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scorecard-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    font-size: 0.72rem;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .scorecard-cost-col {
+    display: none;
+  }
+
+  .sc-boss-doodle {
+    width: 64px;
+    height: 64px;
+  }
+
+  .site-footer {
+    font-size: 0.53rem;
+    line-height: 1.15;
+    padding: 1px 2px 0;
+  }
+}
+
+/* Desktop compact height viewports (e.g., 1280x720) — zero-scroll Pick, Reveal, Battle, Math & Scorecard */
+@media (min-width: 721px) and (max-height: 780px) {
+  .app-shell {
+    padding: 3px 12px 3px;
+    gap: 4px;
+  }
+  .game-view {
+    gap: 4px;
+  }
+  .arena-frame {
+    padding: 5px 12px 6px;
+  }
+  .encounter-banner {
+    margin-bottom: 18px;
+  }
+  .encounter-banner.is-marquee {
+    margin: -5px -12px 16px;
+    padding: 4px 12px;
+  }
+  .arena-frame:has(#inline-battle-wrap:not(.hidden)) .encounter-banner {
+    margin-bottom: 6px;
+  }
+  .inline-battle-wrap {
+    max-width: 688px;
+  }
+  .app-shell:has(.special-strip:not(.hidden)) .inline-battle-wrap {
+    max-width: 620px;
+  }
+  body.math-mode .inline-battle-wrap {
+    max-width: 600px;
+  }
+  body.math-mode .app-shell:has(.special-strip:not(.hidden)) .inline-battle-wrap {
+    max-width: 560px;
+  }
+  body.math-mode #math-bar {
+    padding: 2px 8px;
+    gap: 4px;
+  }
+  body.math-mode .math-bar-btn,
+  body.math-mode .math-bar-link {
+    padding: 2px 8px;
+    font-size: 0.65rem;
+  }
+  .special-strip {
+    padding: 2px 10px;
+  }
+  .special-strip-btn {
+    min-height: 22px;
+    padding: 1px 8px;
+  }
+  body[data-phase="pick"] .card-stack {
+    max-width: clamp(238px, 41vh, 290px);
+  }
+  body:not([data-phase="pick"]) .card-stack {
+    max-width: 178px;
+  }
+  body.math-mode:not([data-phase="pick"]) .card-stack {
+    max-width: 162px;
+  }
+  body:not([data-phase="pick"]) .app-shell:has(.special-strip:not(.hidden)) .card-stack {
+    max-width: 160px;
+  }
+  body.math-mode:not([data-phase="pick"]) .app-shell:has(.special-strip:not(.hidden)) .card-stack {
+    max-width: 148px;
+  }
+  body:not([data-phase="pick"]) .fighter-name {
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+  }
+  body:not([data-phase="pick"]) .count-crest {
+    left: -6px;
+    min-width: 32px;
+    padding: 1px 5px;
+    font-size: 0.86rem;
+  }
+  body:not([data-phase="pick"]) .card-b .count-crest {
+    left: auto;
+    right: -6px;
+  }
+  body:not([data-phase="pick"]) .count-crest.is-solo {
+    min-width: 26px;
+    padding: 1px 4px;
+    font-size: 0.76rem;
+  }
+  body:not([data-phase="pick"]) .pick-ribbon {
+    right: 2px;
+    top: -7px;
+    padding: 1px 4px;
+    font-size: 0.625rem;
+  }
+  body:not([data-phase="pick"]) .card-b .pick-ribbon {
+    right: auto;
+    left: 2px;
+  }
+  .app-shell:has(.special-strip:not(.hidden)) .encounter-banner {
+    margin-bottom: 18px;
+  }
+  .app-shell:has(.special-strip:not(.hidden)) .dice-tray-panel {
+    margin-top: 3px;
+    padding: 3px 8px;
+  }
+  .fighter-card {
+    padding: 5px 6px 5px;
+  }
+  .dice-tray-panel {
+    margin-top: 4px;
+    padding: 4px 8px 4px;
+    gap: 2px;
+  }
+  body.math-mode .dice-tray-panel {
+    margin-top: 2px;
+    padding: 3px 8px;
+  }
+  body.math-mode .tray-btn {
+    min-height: 24px;
+    padding: 2px 8px;
+  }
+  .deck-panel {
+    padding: 5px 12px 6px;
+  }
+  .reveal-panel {
+    gap: 3px;
+  }
+  .why-verdict,
+  .wallet-verdict {
+    font-size: 0.7rem;
+    line-height: 1.15;
+  }
+  .details-pill,
+  .next-cta {
+    min-height: 40px;
+  }
+  .scorecard-panel {
+    padding: 10px 16px 9px;
+    gap: 5px;
+  }
+  .sc-boss-showcase {
+    padding: 4px 12px;
+    gap: 10px;
+  }
+  .sc-boss-doodle {
+    width: 66px;
+    height: 66px;
+  }
+  .scorecard-total {
+    font-size: 2.55rem;
+  }
+  .scorecard-floors {
+    font-size: 0.76rem;
+    margin-top: -2px;
+  }
+  .scorecard-rank {
+    padding: 2px 10px;
+    font-size: 0.85rem;
+  }
+  .scorecard-quip {
+    font-size: 0.74rem;
+    margin-top: -2px;
+  }
+  .sc-plastic-bar {
+    padding: 2px 10px;
+    font-size: 0.68rem;
+  }
+  .emoji-strip {
+    font-size: 1.35rem;
+    line-height: 1.1;
+  }
+  .scorecard-list {
+    gap: 3px;
+  }
+  .scorecard-row {
+    padding: 4px 10px;
+    font-size: 0.74rem;
+  }
+  .scorecard-actions .arcade-btn,
+  .sc-primary-cta {
+    min-height: 38px;
+    padding: 6px 16px;
+    font-size: 0.92rem;
+  }
+  .scorecard-links {
+    gap: 16px;
+  }
+  .scorecard-links .nerd-link {
+    font-size: 0.74rem;
+    padding: 2px;
+  }
+  .site-footer {
+    font-size: 0.58rem;
+    line-height: 1.15;
+    padding-top: 1px;
+  }
+}
+
+/* Narrow desktop / tablet landscape (721px-859px): keep single-row topbar unclipped and stamp off card names */
+@media (min-width: 721px) and (max-width: 859px) {
+  .topbar {
+    gap: 6px;
+  }
+  .topbar-left {
+    gap: 6px;
+  }
+  .topbar-right {
+    gap: 4px;
+  }
+  .app-title {
+    font-size: 1rem;
+  }
+  .mode-pill {
+    padding: 4px 7px;
+    font-size: 0.68rem;
+  }
+  .score-plate {
+    padding: 3px 8px;
+    font-size: 0.72rem;
+  }
+  .icon-btn {
+    padding: 4px 7px;
+    font-size: 0.68rem;
+  }
+  .stamp-overlay {
+    position: static;
+    margin: 5px auto 0;
+    padding: 0;
+    align-items: center;
+  }
+  .rubber-stamp {
+    padding: 3px 12px;
+    border-width: 3px;
+    border-radius: 7px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  }
+  .rubber-stamp.tier-victory,
+  .rubber-stamp.tier-bullseye,
+  .rubber-stamp.tier-solid { --stamp-rot: -2deg; }
+  .rubber-stamp.tier-close_call,
+  .rubber-stamp.tier-sharp,
+  .rubber-stamp.tier-close { --stamp-rot: 2deg; }
+  .rubber-stamp.tier-wiped,
+  .rubber-stamp.tier-off,
+  .rubber-stamp.tier-disastrous { --stamp-rot: -2.5deg; }
+  .stamp-main {
+    font-size: 1.15rem;
+    letter-spacing: 0.06em;
+  }
+  .stamp-sub {
+    font-size: 0.64rem;
+    margin-top: 1px;
+  }
+}
+
+/* Ultra-short mobile viewports (e.g., iPhone SE 375x667) */
+@media (max-width: 720px) and (max-height: 740px) {
+  .app-shell {
+    padding: 3px 7px 4px;
+    gap: 3px;
+  }
+  .game-view {
+    gap: 3px;
+  }
+  .special-strip {
+    padding: 2px 7px;
+    font-size: 0.625rem;
+  }
+  .encounter-banner.is-marquee {
+    margin: -6px -6px 5px;
+  }
+  .portrait-slot {
+    height: 96px;
+  }
+  .app-shell:has(.special-strip:not(.hidden)) .portrait-slot {
+    height: 92px;
+  }
+  .card-cta {
+    padding: 1.5px 9px;
+    margin-top: 3px;
+  }
+  body[data-phase="clashing"] .clash-banner-slot,
+  .stamp-overlay {
+    height: 38px;
+    min-height: 38px;
+    margin: 3px auto 0;
+  }
+  .rubber-stamp {
+    padding: 2px 10px;
+  }
+  .stamp-main {
+    font-size: 0.94rem;
+  }
+  .dice-tray-panel {
+    margin-top: 3px;
+    padding: 3px 5px;
+    gap: 2px;
+  }
+  .tray-btn {
+    min-height: 28px;
+  }
+  .deck-panel {
+    padding: 5px 8px 5px;
+  }
+  .reveal-panel {
+    gap: 3px;
+  }
+  .why-verdict,
+  .wallet-verdict {
+    font-size: 0.625rem;
+    line-height: 1.15;
+  }
+  .details-pill,
+  .next-cta {
+    min-height: 38px;
+  }
+  body:not(.math-mode) .site-footer {
+    font-size: 0.5rem;
+    line-height: 1.12;
+  }
+}
+
+/* Taller mobile viewports keep top chrome and cards anchored; Pick leaves clean space below for Reveal/Dice Tray */
+
+@media (max-width: 520px) {
+  body.math-mode .tray-title-unit,
+  body.math-mode .tray-title-weapon,
+  body.math-mode .tray-ratio-sep {
+    display: none;
+  }
+  body.math-mode .tray-ratio-side {
+    display: inline;
+  }
+}
+

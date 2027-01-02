@@ -9,7 +9,6 @@ const host = process.env.K_SERVICE ? "0.0.0.0" : "127.0.0.1";
 
 const ALLOWED_FILES = new Set([
   "index.html",
-  "styles.css",
   "app.js",
   "audio.js",
   "battlemap.js",
@@ -27,6 +26,8 @@ const ALLOWED_FILES = new Set([
 ]);
 
 const DOODLE_FILE_RE = /^doodles\/[A-Za-z0-9_-]+\.js$/;
+const UI_FILE_RE = /^ui\/[A-Za-z0-9_-]+\.js$/;
+const STYLE_FILE_RE = /^styles\/[A-Za-z0-9_-]+\.css$/;
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -49,7 +50,7 @@ function resolvePublicFile(rawPathname, searchParams = null) {
     return path.join(ROOT, "index.html");
   }
   const rel = pathname.replace(/^\/+/, "");
-  if (!ALLOWED_FILES.has(rel) && !DOODLE_FILE_RE.test(rel)) {
+  if (!ALLOWED_FILES.has(rel) && !DOODLE_FILE_RE.test(rel) && !UI_FILE_RE.test(rel) && !STYLE_FILE_RE.test(rel)) {
     return null;
   }
   const resolved = path.resolve(ROOT, rel);
